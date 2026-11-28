@@ -46,14 +46,16 @@ namespace CryoTray.Services
         private readonly TelemetryRingBuffer _ringBuffer = new(3600);
         private readonly ProcessorPerformanceReader _processorPerformance = new();
         private readonly Dictionary<IHardware, CachedDriveMetadata> _driveMetadata = new();
+        private readonly Dictionary<IHardware, string> _hardwareIdentifiers = new();
         private readonly object _gpuListLock = new();
         private List<GpuDeviceOption> _availableGpus = new();
+        private static readonly List<CoreTelemetry> EmptyCoreList = new(0);
         private CancellationTokenSource? _cts;
         private bool _isInitialized;
         private bool _openedWithPawnIo;
         private DateTime _lastStorageRefreshUtc;
-        private IReadOnlyList<DriveTelemetry> _lastStorageDrives = Array.Empty<DriveTelemetry>();
-        private IReadOnlyList<FanTelemetry> _lastFans = Array.Empty<FanTelemetry>();
+        private List<DriveTelemetry> _lastStorageDrives = new(0);
+        private List<FanTelemetry> _lastFans = new(0);
 
         public TelemetryRingBuffer RingBuffer => _ringBuffer;
         public HardwareSnapshot CurrentSnapshot { get; private set; } = new();
@@ -1123,7 +1125,7 @@ namespace CryoTray.Services
                              hardware.HardwareType == HardwareType.GpuAmd ||
                              hardware.HardwareType == HardwareType.GpuIntel)
                     {
-                        gpus.Add(ReadGpuTelemetry(hardware));
+                        gpus.Add(ReadGpuTelemetry(hardware, GetHardwareIdentifier(hardware)));
                     }
                     else if (hardware.HardwareType == HardwareType.Storage)
                     {
@@ -1162,26 +1164,38 @@ namespace CryoTray.Services
             if (peak.HasValue && double.IsFinite(peak.Value) && peak.Value > 0)
             {
                 double roundedPeak = Math.Round(peak.Value, 1);
-                int physicalCores = Math.Max(1, _cpuCores > 0 ? _cpuCores : Environment.ProcessorCount);
-                var cores = BuildCoreTemperatures(cpuSensors, roundedPeak, physicalCores);
-                int maxDisplayed = cores.Max(c => c.DisplayTemp);
-
-                foreach (var core in cores)
+                bool buildCores = TelemetryPollPolicy.IsInteractive(demand) || (demand & TelemetryDemand.Tray) == 0;
+                if (buildCores)
                 {
-                    core.IsHottest = core.DisplayTemp == maxDisplayed;
-                }
+                    int physicalCores = Math.Max(1, _cpuCores > 0 ? _cpuCores : Environment.ProcessorCount);
+                    var cores = BuildCoreTemperatures(cpuSensors, roundedPeak, physicalCores);
+                    int maxDisplayed = cores.Max(c => c.DisplayTemp);
 
-                snapshot.PeakCpuTemp = roundedPeak;
-                snapshot.MaxCoreTemp = maxDisplayed;
-                snapshot.CpuTemp = maxDisplayed;
-                snapshot.CpuCoresTelemetry = cores;
+                    foreach (var core in cores)
+                    {
+                        core.IsHottest = core.DisplayTemp == maxDisplayed;
+                    }
+
+                    snapshot.PeakCpuTemp = roundedPeak;
+                    snapshot.MaxCoreTemp = maxDisplayed;
+                    snapshot.CpuTemp = maxDisplayed;
+                    snapshot.CpuCoresTelemetry = cores;
+                }
+                else
+                {
+                    int scalarTemp = (int)Math.Round(roundedPeak);
+                    snapshot.PeakCpuTemp = roundedPeak;
+                    snapshot.MaxCoreTemp = scalarTemp;
+                    snapshot.CpuTemp = scalarTemp;
+                    snapshot.CpuCoresTelemetry = EmptyCoreList;
+                }
             }
             else
             {
                 snapshot.PeakCpuTemp = double.NaN;
                 snapshot.MaxCoreTemp = double.NaN;
                 snapshot.CpuTemp = double.NaN;
-                snapshot.CpuCoresTelemetry = new List<CoreTelemetry>();
+                snapshot.CpuCoresTelemetry = EmptyCoreList;
             }
 
             var clockValues = cpuSensors.Clocks
@@ -1285,15 +1299,49 @@ namespace CryoTray.Services
 
             snapshot.StorageDrives = readStorage
                 ? drives
-                : new List<DriveTelemetry>(_lastStorageDrives);
+                : _lastStorageDrives;
             snapshot.Fans = readFans
                 ? fans
-                : new List<FanTelemetry>(_lastFans);
+                : _lastFans;
             return snapshot;
+        }
+
+        private string GetHardwareIdentifier(IHardware hardware)
+        {
+            if (_hardwareIdentifiers.TryGetValue(hardware, out string? cached))
+            {
+                return cached;
+            }
+
+            string resolved = hardware.Identifier.ToString();
+            _hardwareIdentifiers[hardware] = resolved;
+            return resolved;
         }
 
         private void UpdateAvailableGpus(IReadOnlyList<GpuTelemetry> gpus)
         {
+            lock (_gpuListLock)
+            {
+                if (_availableGpus.Count == gpus.Count)
+                {
+                    bool allMatch = true;
+                    for (int i = 0; i < gpus.Count; i++)
+                    {
+                        if (!string.Equals(_availableGpus[i].Identifier, gpus[i].Identifier, StringComparison.Ordinal) ||
+                            !string.Equals(_availableGpus[i].Name, gpus[i].Name, StringComparison.Ordinal))
+                        {
+                            allMatch = false;
+                            break;
+                        }
+                    }
+
+                    if (allMatch)
+                    {
+                        return;
+                    }
+                }
+            }
+
             var duplicateCounts = gpus
                 .GroupBy(g => g.Name, StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(g => g.Key, g => g.Count(), StringComparer.OrdinalIgnoreCase);
@@ -1448,7 +1496,7 @@ namespace CryoTray.Services
             return 1;
         }
 
-        private static GpuTelemetry ReadGpuTelemetry(IHardware hardware)
+        private static GpuTelemetry ReadGpuTelemetry(IHardware hardware, string? cachedIdentifier = null)
         {
             string name = hardware.Name?.Trim() ?? "";
             string vendor = ResolveGpuVendor(hardware.HardwareType, name);
@@ -1622,7 +1670,7 @@ namespace CryoTray.Services
 
             return new GpuTelemetry
             {
-                Identifier = hardware.Identifier.ToString(),
+                Identifier = cachedIdentifier ?? hardware.Identifier.ToString(),
                 Name = name,
                 Vendor = vendor,
                 IsDiscrete = IsDiscreteGpu(hardware.HardwareType, name),
@@ -1829,7 +1877,7 @@ namespace CryoTray.Services
                 MountedTotalSpaceGb = mountedTotalGb,
                 PhysicalDriveNumber = metadata.PhysicalDriveNumber,
                 SerialNumber = metadata.SerialNumber,
-                HardwareIdentifier = hardware.Identifier.ToString(),
+                HardwareIdentifier = GetHardwareIdentifier(hardware),
                 IsSolidState = metadata.IsSolidState
             };
         }

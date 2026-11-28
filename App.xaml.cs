@@ -301,6 +301,8 @@ namespace CryoTray
             PowerPlanService.Instance.PlanDrifted += OnPowerPlanDrifted;
 
             RefreshTelemetryDemandBaseline();
+            MemoryTrimService.Instance.StartIdleMonitor(
+                () => !_isExiting && !TelemetryPollPolicy.IsInteractive(TelemetryDemandTracker.Instance.Current));
             HardwareMonitorService.Instance.TelemetryUpdated += OnTelemetryUpdated;
             HardwareMonitorService.Instance.Start();
             DownloadTimerService.Instance.WarningStarted += OnDownloadTimerWarningStarted;
@@ -1150,13 +1152,22 @@ namespace CryoTray
             // The tray tooltip and menu consume live values even when badges are hidden.
             TelemetryDemand demand = TelemetryDemand.Tray;
 
-            if (!settings.DisableAllNotifications &&
-                (!settings.MuteTemperatureAlerts ||
-                 settings.FanHealthAlertsEnabled ||
-                 settings.StorageHealthAlertsEnabled ||
-                 settings.GpuDeltaAlertsEnabled))
+            if (!settings.DisableAllNotifications)
             {
-                demand |= TelemetryDemand.Alerts;
+                if (!settings.MuteTemperatureAlerts || settings.GpuDeltaAlertsEnabled)
+                {
+                    demand |= TelemetryDemand.TempAlerts;
+                }
+
+                if (settings.FanHealthAlertsEnabled)
+                {
+                    demand |= TelemetryDemand.FanAlerts;
+                }
+
+                if (settings.StorageHealthAlertsEnabled)
+                {
+                    demand |= TelemetryDemand.StorageAlerts;
+                }
             }
 
             if (settings.AutoRamOptimizeEnabled)

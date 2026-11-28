@@ -1,5 +1,13 @@
 # CONTEXT
 
+## Background RAM Growth Optimization & Idle Trim Guard (2026-11-28)
+
+- `CryoTray.csproj` enables `<GarbageCollectionAdaptationMode>1</GarbageCollectionAdaptationMode>` (DATAS) and `<RetainVMGarbageCollection>false</RetainVMGarbageCollection>` so unused Gen2/LOH segments release back to Windows cleanly between bursts.
+- `MemoryTelemetryService.TryQuerySystemMemoryListWithSize` uses `stackalloc byte[bufferSize]` (`<= 4096` guard) instead of `Marshal.AllocHGlobal` + `new byte[]`, giving zero heap allocations per 2s poll.
+- `TelemetryDemand` separates `TempAlerts` (`512`), `FanAlerts` (`1024`), and `StorageAlerts` (`2048`) while preserving `Alerts` (`128`) backwards compatibility in existing tests; `App.RefreshTelemetryDemandBaseline` composes only enabled alert flags so disabled fan/storage alerts skip background LHM Fan/Storage updates and 30s `DriveInfo.GetDrives()`.
+- `HardwareMonitorService.ReadHardware` skips `BuildCoreTemperatures` (`CpuCoresTelemetry = EmptyCoreList`) while `!TelemetryPollPolicy.IsInteractive(demand)`, caches `IHardware.Identifier` in `_hardwareIdentifiers`, short-circuits unchanged GPU option rebuilding in `UpdateAvailableGpus`, and omits redundant `GpuTemps`/`GpuLoads`/`GpuPowers` arrays in `TelemetrySample.FromSnapshot` when `Gpus.Count <= 1` (`TryGetGpu*` resolves identically via `PrimaryGpuIdentifier` + scalars).
+- `MemoryTrimService.StartIdleMonitor` (`5 min` timer) calls `ScheduleTrim` only when `!_isExiting && !TelemetryPollPolicy.IsInteractive` AND `WorkingSet64 > 26 MB` (`ShouldTrimIdleWorkingSet`), stopping cleanly in `CancelPending(shuttingDown: true)`.
+
 ## CLI Control & Single-Instance Named-Pipe IPC (2026-11-28)
 
 - `CliCommandService` leaves `/autostart`, `/test`, `/test-unit`, `/test-updates`, `/dump`, and `/uninstall-cleanup` untouched (`IsCliInvocation == false`). Valid CLI invocations bypass `ActivateEventName` on `!createdNew` so macros never pop open `MainWindow`.

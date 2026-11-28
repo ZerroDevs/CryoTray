@@ -6,6 +6,12 @@ Reuse these before adding a duplicate helper. Update this file when adding share
 
 - Remaining candidates without contracts: chart peak/threshold insights, quiet hours, battery health/runtime, native tray hosting, and tray layout self-check.
 
+## Background RAM Optimization & Idle Trim Contracts (2026-11-28)
+
+- `MemoryTrimService.Instance.StartIdleMonitor(Func<bool>, Func<long>?)` + pure `MemoryTrimService.ShouldTrimIdleWorkingSet(long workingSetBytes, bool isInteractive)`: 5-minute thresholded (`> 26 MB`) background working-set trim guard disposed via `CancelPending(shuttingDown: true)`.
+- `TelemetryDemand.TempAlerts` / `FanAlerts` / `StorageAlerts` in `TelemetryDemandTracker` & `TelemetryPollPolicy`: granular alert demand flags separating scalar temperature checks from Fan and Storage/`DriveInfo` polls.
+- `TelemetrySample.FromSnapshot` single-GPU fast path + `HardwareMonitorService.GetHardwareIdentifier(IHardware)`: canonical scalar-backed single-GPU ring-buffer entries and cached hardware identifiers.
+
 ## CLI control & single-instance IPC contracts (2026-11-28)
 
 - `CliCommandService.Instance` (`StartServer`, `StopServer`, `Dispose`) + pure/client helpers (`TryParseArgs`, `ResolveProfileForCli`, `GetUsageText`, `SendToRunningInstance`, `WriteCliConsoleOutput`, `CreateCurrentUserPipeSecurity`): sole CLI argument parser, profile alias resolver, and named-pipe IPC router (`CryoTray-Cli-Pipe-99210`); routes `/cooling`, `/profile`, `/ram-optimize`, `/overlay`, `/status`, `/help` into `App.ExecuteCliCommandAsync` without opening the dashboard.

@@ -15,12 +15,17 @@ namespace CryoTray.Services
         public static readonly TimeSpan StartupDelay = TimeSpan.FromSeconds(2.5);
         public static readonly TimeSpan InteractionCooldown = TimeSpan.FromMilliseconds(1200);
         public static readonly TimeSpan MinDeactivatedInterval = TimeSpan.FromSeconds(5);
+        public static readonly TimeSpan IdleMonitorInterval = TimeSpan.FromMinutes(5);
+        public const long IdleWorkingSetThresholdBytes = 26L * 1024L * 1024L;
 
         private static MemoryTrimService? _instance;
         public static MemoryTrimService Instance => _instance ??= new MemoryTrimService();
 
         private readonly object _lock = new();
         private Timer? _debounceTimer;
+        private Timer? _idleMonitorTimer;
+        private Func<bool>? _idleCanTrimPredicate;
+        private Func<long>? _idleWorkingSetProvider;
         private int _trimInFlight;
         private long _lastTrimCompletedUtcTicks;
         private long _suppressUntilUtcTicks;
@@ -134,11 +139,16 @@ namespace CryoTray.Services
         public void CancelPending(bool shuttingDown = false)
         {
             Timer? timer;
+            Timer? idleTimer = null;
             lock (_lock)
             {
                 if (shuttingDown)
                 {
                     _shuttingDown = true;
+                    idleTimer = _idleMonitorTimer;
+                    _idleMonitorTimer = null;
+                    _idleCanTrimPredicate = null;
+                    _idleWorkingSetProvider = null;
                 }
 
                 _pendingGeneration++;
@@ -147,6 +157,65 @@ namespace CryoTray.Services
             }
 
             timer?.Dispose();
+            idleTimer?.Dispose();
+        }
+
+        public static bool ShouldTrimIdleWorkingSet(long workingSetBytes, bool isInteractive) =>
+            !isInteractive && workingSetBytes > IdleWorkingSetThresholdBytes;
+
+        public void StartIdleMonitor(Func<bool> canTrimPredicate, Func<long>? workingSetProvider = null)
+        {
+            lock (_lock)
+            {
+                if (_shuttingDown)
+                {
+                    return;
+                }
+
+                _idleCanTrimPredicate = canTrimPredicate;
+                _idleWorkingSetProvider = workingSetProvider ?? ReadCurrentProcessWorkingSetBytes;
+                _idleMonitorTimer?.Dispose();
+                _idleMonitorTimer = new Timer(OnIdleMonitorElapsed, null, IdleMonitorInterval, IdleMonitorInterval);
+            }
+        }
+
+        private void OnIdleMonitorElapsed(object? state)
+        {
+            Func<bool>? predicate;
+            Func<long>? wsProvider;
+            lock (_lock)
+            {
+                if (_shuttingDown)
+                {
+                    return;
+                }
+
+                predicate = _idleCanTrimPredicate;
+                wsProvider = _idleWorkingSetProvider;
+            }
+
+            try
+            {
+                if (predicate == null || !predicate())
+                {
+                    return;
+                }
+
+                long ws = wsProvider != null ? wsProvider() : ReadCurrentProcessWorkingSetBytes();
+                if (ShouldTrimIdleWorkingSet(ws, isInteractive: false))
+                {
+                    ScheduleTrim(TimeSpan.FromMilliseconds(250), skipIfRecentlyTrimmed: true);
+                }
+            }
+            catch
+            {
+            }
+        }
+
+        private static long ReadCurrentProcessWorkingSetBytes()
+        {
+            using var proc = Process.GetCurrentProcess();
+            return proc.WorkingSet64;
         }
 
         internal void ResetForTest()

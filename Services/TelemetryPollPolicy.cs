@@ -15,7 +15,10 @@ namespace CryoTray.Services
         private const TelemetryDemand BackgroundDemand =
             TelemetryDemand.Tray |
             TelemetryDemand.Alerts |
-            TelemetryDemand.Memory;
+            TelemetryDemand.Memory |
+            TelemetryDemand.TempAlerts |
+            TelemetryDemand.FanAlerts |
+            TelemetryDemand.StorageAlerts;
 
         private const TelemetryDemand StorageDemand =
             TelemetryDemand.Dashboard |
@@ -23,14 +26,16 @@ namespace CryoTray.Services
             TelemetryDemand.SystemInfo |
             TelemetryDemand.StressTest |
             TelemetryDemand.Csv |
-            TelemetryDemand.Alerts;
+            TelemetryDemand.Alerts |
+            TelemetryDemand.StorageAlerts;
 
         private const TelemetryDemand FanDemand =
             TelemetryDemand.Dashboard |
             TelemetryDemand.Settings |
             TelemetryDemand.SystemInfo |
             TelemetryDemand.StressTest |
-            TelemetryDemand.Alerts;
+            TelemetryDemand.Alerts |
+            TelemetryDemand.FanAlerts;
 
         public static bool IsInteractive(TelemetryDemand demand) =>
             (demand & InteractiveDemand) != 0;

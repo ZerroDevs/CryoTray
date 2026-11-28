@@ -97,6 +97,7 @@ namespace CryoTray.Tests
             allPassed &= TestIdleTimersMemoryTrimAndFastSystemInfo();
             allPassed &= TestCryoBootStartupManagerAndDelayEngine();
             allPassed &= TestCliControlParserAndIpcPipe();
+            allPassed &= TestBackgroundMemoryOptimizationContracts();
             allPassed &= FollowUpVerificationTests.RunNonElevatedChecks();
 
             Console.WriteLine("==================================================");
@@ -177,6 +178,7 @@ namespace CryoTray.Tests
             allPassed &= TestIdleTimersMemoryTrimAndFastSystemInfo();
             allPassed &= TestCryoBootStartupManagerAndDelayEngine();
             allPassed &= TestCliControlParserAndIpcPipe();
+            allPassed &= TestBackgroundMemoryOptimizationContracts();
             allPassed &= FollowUpVerificationTests.RunNonElevatedChecks();
             allPassed &= UpdateVerificationTests.RunNonElevatedChecks();
 
@@ -7199,6 +7201,106 @@ namespace CryoTray.Tests
                 }
 
                 server.StopServer();
+                Console.WriteLine("PASSED");
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"FAILED: {ex.Message}");
+                return false;
+            }
+        }
+
+        private static bool TestBackgroundMemoryOptimizationContracts()
+        {
+            Console.Write("[TEST] Background RAM Growth Optimization Contracts... ");
+            try
+            {
+                // 1. Single-GPU TelemetrySample must omit redundant per-GPU arrays while preserving TryGet* lookups.
+                var singleGpuSnap = new HardwareSnapshot
+                {
+                    CpuTemp = 48.0,
+                    GpuIdentifier = "/gpu-nvidia/0",
+                    GpuName = "NVIDIA RTX",
+                    GpuTemp = 42.0,
+                    GpuLoad = 12.5,
+                    GpuPowerWatts = 22,
+                    Gpus = new List<GpuTelemetry>
+                    {
+                        new()
+                        {
+                            Identifier = "/gpu-nvidia/0",
+                            Name = "NVIDIA RTX",
+                            Temperature = 42.0,
+                            Load = 12.5,
+                            PowerWatts = 22
+                        }
+                    }
+                };
+                var singleSample = TelemetrySample.FromSnapshot(singleGpuSnap, "Balanced");
+                if (singleSample.GpuTemps != null || singleSample.GpuLoads != null || singleSample.GpuPowers != null)
+                {
+                    throw new Exception("Single-GPU sample should not allocate GpuTemps/GpuLoads/GpuPowers arrays.");
+                }
+                if (!singleSample.TryGetGpuTemp("/gpu-nvidia/0", out double gTemp) || Math.Abs(gTemp - 42.0) > 0.01 ||
+                    !singleSample.TryGetGpuLoad("/gpu-nvidia/0", out double gLoad) || Math.Abs(gLoad - 12.5) > 0.01 ||
+                    !singleSample.TryGetGpuPower("/gpu-nvidia/0", out double gWatt) || Math.Abs(gWatt - 22.0) > 0.01)
+                {
+                    throw new Exception("Single-GPU TryGet* scalar fallback mismatch.");
+                }
+
+                // Multi-GPU still preserves per-GPU arrays cleanly.
+                var dualGpuSnap = HardwareMonitorService.CloneSnapshot(singleGpuSnap);
+                dualGpuSnap.Gpus = new List<GpuTelemetry>
+                {
+                    singleGpuSnap.Gpus[0],
+                    new() { Identifier = "/gpu-amd/0", Name = "iGPU", Temperature = 36.0, Load = 1.0, PowerWatts = 4 }
+                };
+                var dualSample = TelemetrySample.FromSnapshot(dualGpuSnap);
+                if (dualSample.GpuTemps == null || dualSample.GpuTemps.Length != 2 ||
+                    !dualSample.TryGetGpuTemp("/gpu-amd/0", out double secTemp) || Math.Abs(secTemp - 36.0) > 0.01)
+                {
+                    throw new Exception("Multi-GPU sample array tracking failed.");
+                }
+
+                // 2. Granular TempAlerts avoids storage/fan polling while keeping Alerts backwards-compatible.
+                var tempOnlyDemand = TelemetryDemand.Tray | TelemetryDemand.TempAlerts;
+                if (TelemetryPollPolicy.GetInterval(tempOnlyDemand) != TimeSpan.FromSeconds(2))
+                {
+                    throw new Exception("TempAlerts must stay on 2s background cadence.");
+                }
+                if (TelemetryPollPolicy.ShouldReadStorage(tempOnlyDemand) || TelemetryPollPolicy.ShouldReadFans(tempOnlyDemand))
+                {
+                    throw new Exception("TempAlerts alone must not trigger storage/fan hardware reads.");
+                }
+                if (!TelemetryPollPolicy.ShouldReadStorage(TelemetryDemand.Tray | TelemetryDemand.StorageAlerts) ||
+                    !TelemetryPollPolicy.ShouldReadFans(TelemetryDemand.Tray | TelemetryDemand.FanAlerts))
+                {
+                    throw new Exception("Granular FanAlerts/StorageAlerts flags failed to enable corresponding polling.");
+                }
+
+                // 3. Stackalloc MemoryTelemetryService breakdown succeeds live.
+                if (!MemoryTelemetryService.TryReadBreakdown(out var breakdown) || breakdown.TotalUsableBytes == 0)
+                {
+                    throw new Exception("MemoryTelemetryService stackalloc query failed.");
+                }
+
+                // 4. MemoryTrimService idle threshold rules.
+                long belowThreshold = 20L * 1024L * 1024L;
+                long aboveThreshold = 32L * 1024L * 1024L;
+                if (MemoryTrimService.ShouldTrimIdleWorkingSet(aboveThreshold, isInteractive: true))
+                {
+                    throw new Exception("Idle trim threshold must return false when UI is interactive.");
+                }
+                if (MemoryTrimService.ShouldTrimIdleWorkingSet(belowThreshold, isInteractive: false))
+                {
+                    throw new Exception("Idle trim threshold must remain false below 26 MB.");
+                }
+                if (!MemoryTrimService.ShouldTrimIdleWorkingSet(aboveThreshold, isInteractive: false))
+                {
+                    throw new Exception("Idle trim threshold must trigger when non-interactive and above 26 MB.");
+                }
+
                 Console.WriteLine("PASSED");
                 return true;
             }

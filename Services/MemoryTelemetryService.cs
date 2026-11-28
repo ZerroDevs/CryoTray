@@ -140,7 +140,7 @@ namespace CryoTray.Services
             return false;
         }
 
-        private static bool TryQueryMemoryListWithSize(
+        private static unsafe bool TryQueryMemoryListWithSize(
             int bufferSize,
             out ulong freePages,
             out ulong modifiedPages,
@@ -152,44 +152,46 @@ namespace CryoTray.Services
             standbyPages = 0;
             returnLength = 0;
 
-            IntPtr buffer = Marshal.AllocHGlobal(bufferSize);
-            try
+            if (bufferSize <= 0 || bufferSize > 4096)
             {
-                int status = NativeMethods.NtQuerySystemInformation(
+                return false;
+            }
+
+            byte* stackPtr = stackalloc byte[bufferSize];
+            IntPtr buffer = (IntPtr)stackPtr;
+            int status = NativeMethods.NtQuerySystemInformation(
+                NativeMethods.SystemMemoryListInformation,
+                buffer,
+                bufferSize,
+                out returnLength);
+
+            if ((status == NativeMethods.STATUS_PRIVILEGE_NOT_HELD || status == NativeMethods.STATUS_ACCESS_DENIED) &&
+                Interlocked.Exchange(ref _pageListPrivilegeAttempted, 1) == 0)
+            {
+                _ = NativeMethods.RtlAdjustPrivilege(
+                    NativeMethods.SeProfileSingleProcessPrivilege,
+                    true,
+                    false,
+                    out _);
+
+                status = NativeMethods.NtQuerySystemInformation(
                     NativeMethods.SystemMemoryListInformation,
                     buffer,
                     bufferSize,
                     out returnLength);
-
-                if ((status == NativeMethods.STATUS_PRIVILEGE_NOT_HELD || status == NativeMethods.STATUS_ACCESS_DENIED) &&
-                    Interlocked.Exchange(ref _pageListPrivilegeAttempted, 1) == 0)
-                {
-                    _ = NativeMethods.RtlAdjustPrivilege(
-                        NativeMethods.SeProfileSingleProcessPrivilege,
-                        true,
-                        false,
-                        out _);
-
-                    status = NativeMethods.NtQuerySystemInformation(
-                        NativeMethods.SystemMemoryListInformation,
-                        buffer,
-                        bufferSize,
-                        out returnLength);
-                }
-
-                if (status != 0)
-                {
-                    return false;
-                }
-
-                byte[] managed = new byte[bufferSize];
-                Marshal.Copy(buffer, managed, 0, bufferSize);
-                return ParseSystemMemoryListBuffer(managed, IntPtr.Size, out freePages, out modifiedPages, out standbyPages);
             }
-            finally
+
+            if (status != 0)
             {
-                Marshal.FreeHGlobal(buffer);
+                return false;
             }
+
+            return ParseSystemMemoryListBuffer(
+                new ReadOnlySpan<byte>(stackPtr, bufferSize),
+                IntPtr.Size,
+                out freePages,
+                out modifiedPages,
+                out standbyPages);
         }
 
         internal static bool ParseSystemMemoryListBuffer(

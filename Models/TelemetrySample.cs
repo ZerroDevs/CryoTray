@@ -54,7 +54,9 @@ namespace CryoTray.Models
             KeyValuePair<string, double>[]? gpuTemps = null;
             KeyValuePair<string, double>[]? gpuLoads = null;
             KeyValuePair<string, double>[]? gpuPowers = null;
-            if (snapshot.Gpus is { Count: > 0 } gpus)
+            // Single-GPU snapshots resolve identically via PrimaryGpuIdentifier + scalar fields,
+            // avoiding 3 array allocations per RingBuffer entry across 3,600 samples.
+            if (snapshot.Gpus is { Count: > 1 } gpus)
             {
                 gpuTemps = new KeyValuePair<string, double>[gpus.Count];
                 gpuLoads = new KeyValuePair<string, double>[gpus.Count];

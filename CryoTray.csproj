@@ -12,6 +12,8 @@
     <Platforms>AnyCPU;x64</Platforms>
     <PlatformTarget>x64</PlatformTarget>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <GarbageCollectionAdaptationMode>1</GarbageCollectionAdaptationMode>
+    <RetainVMGarbageCollection>false</RetainVMGarbageCollection>
     <AssemblyName>CryoTray</AssemblyName>
     <RootNamespace>CryoTray</RootNamespace>
     <ApplicationIcon>Images\CryoTray.ico</ApplicationIcon>

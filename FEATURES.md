@@ -2,7 +2,9 @@
 
 Exhaustive catalog of CryoTray features. Check before planning or adding features to enforce zero duplication.
 
-- **Runtime support (2026-11-25)**: The app targets `net10.0-windows` (LTS, supported to 2028-11-14) after .NET 8 left support on 2026-11-10. Release builds stay self-contained `win-x64`, so users install nothing extra, and no feature changed.
+- **Runtime support (2026-11-25)**: The app targets `net10.0-windows` (LTS, supported to 2028-11-14) after .NET 8 left support on 2026-11-10. Release builds stay self-contained `win-x64` with .NET DATAS dynamic heap contraction (`GarbageCollectionAdaptationMode=1`, `RetainVMGarbageCollection=false`), so users install nothing extra while idle background memory stays flat.
+
+- **Background Memory Growth Fix & Idle Trim Monitor (2026-11-28)**: Eliminated continuous 2s allocation churn in `HardwareMonitorService`/`MemoryTelemetryService` (`stackalloc` NT memory list query, scalar-only CPU temp in background, cached hardware IDs/GPU lists, single-GPU `TelemetrySample` scalar fast path saving 10,800 RingBuffer arrays, granular `TempAlerts`/`FanAlerts`/`StorageAlerts` polling), plus a `5-minute` `MemoryTrimService` idle monitor trimming Working Set automatically whenever non-interactive background RAM exceeds `26 MB`.
 
 - **CLI Control & Stream Deck Automation (2026-11-28)**: Single-instance launch supports `/cooling on|off|toggle`, `/profile <key>` (built-in keys, hyphen/case aliases, `ext:<guid>`, raw GUIDs, or pinned plan names), `/ram-optimize`, `/overlay on|off|toggle`, `/status`, and `/help` over a user-SID ACL named pipe (`CryoTray-Cli-Pipe-99210`, `0%` idle IOCP wait) without popping up the dashboard, or cold-starting silently into tray when closed.
 

@@ -15,7 +15,10 @@ namespace CryoTray.Services
         Csv = 32,
         Tray = 64,
         Alerts = 128,
-        Memory = 256
+        Memory = 256,
+        TempAlerts = 512,
+        FanAlerts = 1024,
+        StorageAlerts = 2048
     }
 
     /// <summary>
