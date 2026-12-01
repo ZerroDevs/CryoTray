@@ -1,5 +1,10 @@
 # CONTEXT
 
+## v0.0.112 release published (2026-12-01)
+
+- Commit `473560f` (`release: prepare v0.0.112`) pushed tag `v0.0.112` via GitHub Actions Release run `46626521297` (`2026-12-01T10:29:21Z`): `CryoTray-Setup-0.0.112.exe` (`48,623,708` B), `CryoTray-Lite-Setup-0.0.112.exe` (`7,531,043` B), `CryoTray-0.0.112-win-x64.zip` (`68,082,885` B), `CryoTray-Lite-0.0.112-win-x64.zip` (`6,453,071` B), `CryoTray-Update-0.0.112-win-x64.zip` (`68,097,091` B), `CryoTray-Patch-0.0.112-from-0.0.111.zip` (`1,351,548` B), `CryoTray-Lite-Patch-0.0.112-from-0.0.111.zip` (`1,348,318` B), and `.sha256` files.
+- `docs/js/config.js` `SEED_RELEASE` and `docs/index.html` static fallbacks point to `v0.0.112` with exact published sizes and timestamp (`README.md`, `CONTRIBUTING.md`, `SECURITY.md`, `docs/js/i18n.js` EN/AR `390` keys, and `release-notes/0.0.112.md` updated cleanly).
+
 ## One-Click Game Ready Mode (2026-12-01)
 
 - `GameReadyService` is deliberately runtime-only (defaults `IsActive = false` at launch, matching `KeepAwakeService`), snapshotting `PowerPlanService.Instance.ActiveProfile?.Key` before switching to `ResolveTargetProfile(settings)` (`PreferredGamingProfile`, falling back to `GamingHighProfile`), running a non-blocking Standby-only `MemoryOptimizerService.OptimizeAsync(..., overrideFreeWorkingSets: false, overrideClearStandby: true)` sweep, and holding `0.5 ms` via `TimerResolutionService.EvaluateHoldPolicy`.
