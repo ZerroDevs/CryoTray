@@ -248,8 +248,8 @@ namespace CryoTray.Services
                 return profile.SchemeGuid;
             }
 
-            bool duplicated = TryRunPowerCfg(
-                $"/duplicatescheme {BalancedGuid:D} {profile.SchemeGuid:D}");
+            bool duplicated = TryDuplicateSchemeNative(BalancedGuid, profile.SchemeGuid) ||
+                TryRunPowerCfg($"/duplicatescheme {BalancedGuid:D} {profile.SchemeGuid:D}");
             if (!duplicated && !IsSchemeInstalled(profile.SchemeGuid))
             {
                 return Guid.Empty;
@@ -258,6 +258,41 @@ namespace CryoTray.Services
             RenameScheme(profile.SchemeGuid, profile.SchemeName);
 
             return IsSchemeInstalled(profile.SchemeGuid) ? profile.SchemeGuid : Guid.Empty;
+        }
+
+        /// <summary>
+        /// Duplicates a Windows power scheme directly into a deterministic destination GUID via powrprof.dll
+        /// without spawning an external powercfg.exe child process.
+        /// </summary>
+        internal static bool TryDuplicateSchemeNative(Guid sourceGuid, Guid destinationGuid)
+        {
+            const uint errorSuccess = 0;
+            const uint errorAlreadyExists = 183;
+
+            IntPtr initialPtr = Marshal.AllocHGlobal(Marshal.SizeOf<Guid>());
+            IntPtr destPtr = initialPtr;
+            try
+            {
+                Marshal.StructureToPtr(destinationGuid, initialPtr, fDeleteOld: false);
+                uint status = NativeMethods.PowerDuplicateScheme(
+                    IntPtr.Zero,
+                    ref sourceGuid,
+                    ref destPtr);
+                return status == errorSuccess || status == errorAlreadyExists;
+            }
+            catch
+            {
+                return false;
+            }
+            finally
+            {
+                if (destPtr != IntPtr.Zero && destPtr != initialPtr)
+                {
+                    NativeMethods.LocalFree(destPtr);
+                }
+
+                Marshal.FreeHGlobal(initialPtr);
+            }
         }
 
         public void RefreshState() => RefreshState(forceSchemeEnumeration: false);

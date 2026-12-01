@@ -272,26 +272,26 @@ const STRESS_PROFILES = [
 
 
 const SEED_RELEASE = {
-  tag: "v0.0.110",
-  publishedAt: "2026-11-27T04:47:37Z",
-  htmlUrl: "https://github.com/ZerroDevs/CryoTray/releases/tag/v0.0.110",
+  tag: "v0.0.111",
+  publishedAt: "2026-12-01T00:00:00Z",
+  htmlUrl: "https://github.com/ZerroDevs/CryoTray/releases/tag/v0.0.111",
   setup: {
-    name: "CryoTray-Setup-0.0.110.exe",
+    name: "CryoTray-Setup-0.0.111.exe",
     size: 48562467,
-    url: "https://github.com/ZerroDevs/CryoTray/releases/download/v0.0.110/CryoTray-Setup-0.0.110.exe",
-    shaUrl: "https://github.com/ZerroDevs/CryoTray/releases/download/v0.0.110/CryoTray-Setup-0.0.110.exe.sha256"
+    url: "https://github.com/ZerroDevs/CryoTray/releases/download/v0.0.111/CryoTray-Setup-0.0.111.exe",
+    shaUrl: "https://github.com/ZerroDevs/CryoTray/releases/download/v0.0.111/CryoTray-Setup-0.0.111.exe.sha256"
   },
   liteSetup: {
-    name: "CryoTray-Lite-Setup-0.0.110.exe",
+    name: "CryoTray-Lite-Setup-0.0.111.exe",
     size: 7480002,
-    url: "https://github.com/ZerroDevs/CryoTray/releases/download/v0.0.110/CryoTray-Lite-Setup-0.0.110.exe",
-    shaUrl: "https://github.com/ZerroDevs/CryoTray/releases/download/v0.0.110/CryoTray-Lite-Setup-0.0.110.exe.sha256"
+    url: "https://github.com/ZerroDevs/CryoTray/releases/download/v0.0.111/CryoTray-Lite-Setup-0.0.111.exe",
+    shaUrl: "https://github.com/ZerroDevs/CryoTray/releases/download/v0.0.111/CryoTray-Lite-Setup-0.0.111.exe.sha256"
   },
   zip: {
-    name: "CryoTray-0.0.110-win-x64.zip",
+    name: "CryoTray-0.0.111-win-x64.zip",
     size: 68010099,
-    url: "https://github.com/ZerroDevs/CryoTray/releases/download/v0.0.110/CryoTray-0.0.110-win-x64.zip",
-    shaUrl: "https://github.com/ZerroDevs/CryoTray/releases/download/v0.0.110/CryoTray-0.0.110-win-x64.zip.sha256"
+    url: "https://github.com/ZerroDevs/CryoTray/releases/download/v0.0.111/CryoTray-0.0.111-win-x64.zip",
+    shaUrl: "https://github.com/ZerroDevs/CryoTray/releases/download/v0.0.111/CryoTray-0.0.111-win-x64.zip.sha256"
   }
 };
 

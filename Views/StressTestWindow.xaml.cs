@@ -49,6 +49,9 @@ namespace CryoTray.Views
         private bool _autoPhaseSwitchedToOn;
         private PowerProfileDefinition? _autoCompareRestoreProfile;
         private int? _lastPowerWatts;
+        private Task _planSwitchChain = Task.CompletedTask;
+        private int _pendingToggleSwitchCount;
+        private int _pauseWorkersCount;
 
         internal readonly record struct StressCoolingComparison(
             bool HasOffPhase,
@@ -781,7 +784,7 @@ namespace CryoTray.Views
                 _autoCompareManagedPlan = true;
                 if (PowerPlanService.Instance.IsCoolingModeActive)
                 {
-                    PowerPlanService.Instance.SetCoolingMode(false);
+                    QueuePlanSwitch(() => PowerPlanService.Instance.SetCoolingMode(false), lockToggleButton: false);
                 }
             }
             UpdateAutoPhaseDisplay(0);
@@ -822,6 +825,10 @@ namespace CryoTray.Views
                         if ((iterations & 0x3FF) == 0)
                         {
                             Volatile.Write(ref iterationCounts[workerIndex], iterations);
+                            while (ShouldPauseWorker(Volatile.Read(ref _pauseWorkersCount), token.IsCancellationRequested))
+                            {
+                                Thread.Sleep(10);
+                            }
                         }
                     }
 
@@ -866,11 +873,11 @@ namespace CryoTray.Views
             {
                 if (restoreProfile != null)
                 {
-                    PowerPlanService.Instance.SwitchToProfile(restoreProfile);
+                    QueuePlanSwitch(() => PowerPlanService.Instance.SwitchToProfile(restoreProfile), lockToggleButton: false);
                 }
                 else if (PowerPlanService.Instance.IsCoolingModeActive)
                 {
-                    PowerPlanService.Instance.SetCoolingMode(false);
+                    QueuePlanSwitch(() => PowerPlanService.Instance.SetCoolingMode(false), lockToggleButton: false);
                 }
             }
 
@@ -984,15 +991,83 @@ namespace CryoTray.Views
                 if (switchToOn)
                 {
                     _autoPhaseSwitchedToOn = true;
-                    PowerPlanService.Instance.SetCoolingMode(true);
+                    QueuePlanSwitch(() => PowerPlanService.Instance.SetCoolingMode(true), lockToggleButton: false);
                 }
 
                 UpdateAutoPhaseDisplay(elapsed);
             }
         }
 
+        internal static bool ShouldPauseWorker(int pauseWorkersCount, bool cancellationRequested)
+        {
+            return pauseWorkersCount > 0 && !cancellationRequested;
+        }
+
+        private void QueuePlanSwitch(Action switchAction, bool lockToggleButton)
+        {
+            if (lockToggleButton)
+            {
+                _pendingToggleSwitchCount++;
+                if (BtnToggleCooling != null)
+                {
+                    BtnToggleCooling.IsEnabled = false;
+                }
+            }
+
+            Task previousSwitch = _planSwitchChain;
+            _planSwitchChain = RunPlanSwitchAsync(previousSwitch, switchAction, lockToggleButton);
+        }
+
+        private async Task RunPlanSwitchAsync(Task previousSwitch, Action switchAction, bool lockToggleButton)
+        {
+            try
+            {
+                try
+                {
+                    await previousSwitch.ConfigureAwait(false);
+                }
+                catch
+                {
+                    // Previous failure must not stall subsequent switches.
+                }
+
+                Interlocked.Increment(ref _pauseWorkersCount);
+                try
+                {
+                    await Task.Run(switchAction).ConfigureAwait(false);
+                }
+                finally
+                {
+                    Interlocked.Decrement(ref _pauseWorkersCount);
+                }
+            }
+            catch
+            {
+                // Ignore transient OS plan switch errors so UI recovers cleanly.
+            }
+            finally
+            {
+                if (lockToggleButton && !Dispatcher.HasShutdownStarted && !Dispatcher.HasShutdownFinished)
+                {
+                    _ = Dispatcher.BeginInvoke(new Action(() =>
+                    {
+                        _pendingToggleSwitchCount = Math.Max(0, _pendingToggleSwitchCount - 1);
+                        if (!_isClosing && _pendingToggleSwitchCount == 0 && BtnToggleCooling != null)
+                        {
+                            BtnToggleCooling.IsEnabled = true;
+                        }
+                    }));
+                }
+            }
+        }
+
         private void BtnToggleCooling_Click(object sender, RoutedEventArgs e)
         {
+            if (_pendingToggleSwitchCount > 0)
+            {
+                return;
+            }
+
             if (_autoCompareActive)
             {
                 _autoCompareActive = false;
@@ -1001,7 +1076,7 @@ namespace CryoTray.Views
                 UpdateAutoPhaseDisplay(0);
             }
 
-            PowerPlanService.Instance.ToggleCoolingMode();
+            QueuePlanSwitch(() => PowerPlanService.Instance.ToggleCoolingMode(), lockToggleButton: true);
         }
 
         private void BtnCopySummary_Click(object sender, RoutedEventArgs e)

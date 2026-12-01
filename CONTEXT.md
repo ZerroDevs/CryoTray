@@ -1,5 +1,11 @@
 # CONTEXT
 
+## Non-Blocking Stress Test Cooling Switch & Win32 Power Duplication (2026-12-01)
+
+- `PowerPlanService.SwitchToProfile` calls `DeleteOtherCryoTraySchemes`, so toggling between CryoTray schemes recreates the target scheme GUID via `EnsureProfileScheme`. Previously `EnsureProfileScheme` unconditionally spawned `powercfg.exe /duplicatescheme` (`TryRunPowerCfg`, `PowerCfgTimeoutMs = 15000`) while `StressTestWindow` ran `BtnToggleCooling_Click` synchronously on the UI thread under 100% CPU saturation (`AllCores`), freezing the UI for 15–30s.
+- `PowerPlanService.TryDuplicateSchemeNative(BalancedGuid, profile.SchemeGuid)` allocates a 16-byte HGlobal holding the target GUID and passes `ref destPtr` (`non-NULL`) into `NativeMethods.PowerDuplicateScheme` so `powrprof.dll` duplicates directly in-process (`TryRunPowerCfg` kept strictly as fallback).
+- `StressTestWindow.QueuePlanSwitch` serializes every `StressTestWindow` plan mutation (`BtnToggleCooling_Click`, `StartTest` Auto A/B start, `Timer_Tick` midpoint, `StopTest` restore) onto a FIFO `_planSwitchChain` `Task.Run` while `_pauseWorkersCount` causes `CryoTray-Stress-*` workers to sleep `10ms` cleanly at `(iterations & 0x3FF) == 0` until the OS switch completes. `_isClosing` guards `Dispatcher.BeginInvoke` UI restoration cleanly if the window closes mid-switch.
+
 ## Background RAM Growth Optimization & Idle Trim Guard (2026-11-28)
 
 - `CryoTray.csproj` enables `<GarbageCollectionAdaptationMode>1</GarbageCollectionAdaptationMode>` (DATAS) and `<RetainVMGarbageCollection>false</RetainVMGarbageCollection>` so unused Gen2/LOH segments release back to Windows cleanly between bursts.

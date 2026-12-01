@@ -243,6 +243,22 @@ namespace CryoTray.Tests
                 // Test reset behavior
                 pps.ResetCryoTraySchemeToDefault();
 
+                // Verify in-process PowerDuplicateScheme P/Invoke duplicates to a deterministic GUID cleanly.
+                var nativeTestGuid = new Guid("c7a00099-0000-4000-8000-000000000099");
+                try
+                {
+                    NativeMethods.PowerDeleteScheme(IntPtr.Zero, ref nativeTestGuid);
+                    if (!PowerPlanService.TryDuplicateSchemeNative(PowerPlanService.BalancedGuid, nativeTestGuid) ||
+                        !pps.GetInstalledSchemes().Any(s => s.Guid == nativeTestGuid))
+                    {
+                        throw new Exception("TryDuplicateSchemeNative failed to create deterministic scheme.");
+                    }
+                }
+                finally
+                {
+                    NativeMethods.PowerDeleteScheme(IntPtr.Zero, ref nativeTestGuid);
+                }
+
                 Console.WriteLine($"PASSED (GUID: {coolingGuid}, Name: {found.Name})");
                 return true;
             }
@@ -2788,6 +2804,13 @@ namespace CryoTray.Tests
                     throw new Exception("Worker thread count resolution mismatch.");
                 }
 
+                if (Views.StressTestWindow.ShouldPauseWorker(0, false) ||
+                    !Views.StressTestWindow.ShouldPauseWorker(1, false) ||
+                    Views.StressTestWindow.ShouldPauseWorker(2, true))
+                {
+                    throw new Exception("Stress worker pause gate predicate failed.");
+                }
+
                 if (Views.StressTestWindow.ShouldTriggerThermalCutoff(false, 99.0) ||
                     Views.StressTestWindow.ShouldTriggerThermalCutoff(true, 94.9) ||
                     !Views.StressTestWindow.ShouldTriggerThermalCutoff(true, 95.0) ||
@@ -2840,6 +2863,8 @@ namespace CryoTray.Tests
                             loadCombo.Items.Count != 3 ||
                             stw.FindName("ChkAutoCompare") == null ||
                             stw.FindName("BtnCopySummary") == null ||
+                            stw.FindName("BtnToggleCooling") is not System.Windows.Controls.Button toggleBtn ||
+                            !toggleBtn.IsEnabled ||
                             stw.FindName("TxtTestPeakTemp") == null ||
                             stw.FindName("TxtTestWatts") == null)
                         {

@@ -236,6 +236,13 @@ namespace CryoTray.Services
 
         [DllImport("powrprof.dll", SetLastError = true)]
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+        public static extern uint PowerDuplicateScheme(
+            IntPtr RootPowerKey,
+            ref Guid SourceSchemeGuid,
+            ref IntPtr DestinationSchemeGuid);
+
+        [DllImport("powrprof.dll", SetLastError = true)]
+        [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
         public static extern uint PowerDeleteScheme(IntPtr RootPowerKey, ref Guid SchemeGuid);
 
         [DllImport("powrprof.dll", SetLastError = true)]

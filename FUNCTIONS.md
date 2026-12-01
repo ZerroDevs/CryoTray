@@ -6,6 +6,11 @@ Reuse these before adding a duplicate helper. Update this file when adding share
 
 - Remaining candidates without contracts: chart peak/threshold insights, quiet hours, battery health/runtime, native tray hosting, and tray layout self-check.
 
+## Stress Test Non-Blocking Switch & Win32 Power Duplication Contracts (2026-12-01)
+
+- `PowerPlanService.TryDuplicateSchemeNative(Guid sourceGuid, Guid destinationGuid)` + `NativeMethods.PowerDuplicateScheme(IntPtr, ref Guid, ref IntPtr)`: in-process `powrprof.dll` scheme duplication into a deterministic GUID (`ERROR_SUCCESS`/`ERROR_ALREADY_EXISTS`), used first by `EnsureProfileScheme` before `TryRunPowerCfg`.
+- `StressTestWindow.ShouldPauseWorker(int pauseWorkersCount, bool cancellationRequested)` & `QueuePlanSwitch(Action, bool lockToggleButton)`: serialized FIFO background task queue (`_planSwitchChain`) pausing `CryoTray-Stress-*` worker loops (`_pauseWorkersCount`) while executing OS power switches off the UI thread (`BtnToggleCooling` guarded by `_pendingToggleSwitchCount`).
+
 ## Background RAM Optimization & Idle Trim Contracts (2026-11-28)
 
 - `MemoryTrimService.Instance.StartIdleMonitor(Func<bool>, Func<long>?)` + pure `MemoryTrimService.ShouldTrimIdleWorkingSet(long workingSetBytes, bool isInteractive)`: 5-minute thresholded (`> 26 MB`) background working-set trim guard disposed via `CancelPending(shuttingDown: true)`.
