@@ -1,5 +1,10 @@
 # CONTEXT
 
+## v0.0.113 delta patch release published (2026-12-01)
+
+- Commit `15c1422` (`release: prepare v0.0.113`) pushed tag `v0.0.113` via GitHub Actions Release run `46631358430` (`2026-12-01T10:58:21Z`): `CryoTray-Lite-Patch-0.0.113-from-0.0.112.zip` (`1,357,585` B), `CryoTray-Patch-0.0.113-from-0.0.112.zip` (`1,360,811` B), full installers/zips, and `.sha256` files. Verified live `v0.0.112` `UpdateService` selects & validates the Lite delta patch (`CryoTray.deps.json`, `CryoTray.dll`, `CryoTray.exe`, `VERSION`) with `0.0.113` optimization symbols intact.
+- `docs/js/config.js` `SEED_RELEASE` and `docs/index.html` static fallbacks point to `v0.0.113` with exact published sizes and timestamp (`2026-12-01T10:58:21Z`).
+
 ## Runtime RAM, CPU, Disk & Native Startup Optimizations (2026-12-01)
 
 - `ActivityLogService`: once `_events.Count == MaxEvents` (`50`), `FlushPendingLocked` appends batched JSONL lines without rewriting until `_diskEventCount + _pendingAppends.Count >= MaxEvents + RewriteSlack` (`100`) or `compact: true` on `FlushPendingWrites(true)` at exit.
