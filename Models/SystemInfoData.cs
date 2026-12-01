@@ -22,6 +22,9 @@ namespace CryoTray.Models
         public string WindowsUptime { get; set; } = "";
         public string StartupSpeed { get; set; } = "";
         public string TempStats { get; set; } = "";
+        public string BatteryHealthSummary { get; set; } = "";
+        public string BatteryPowerSummary { get; set; } = "";
+        public string BatteryCoolingGainSummary { get; set; } = "";
         public string FanSpeeds { get; set; } = "";
         public string Monitors { get; set; } = "";
         public string Network { get; set; } = "";

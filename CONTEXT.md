@@ -1,5 +1,17 @@
 # CONTEXT
 
+## One-Click Game Ready Mode (2026-12-01)
+
+- `GameReadyService` is deliberately runtime-only (defaults `IsActive = false` at launch, matching `KeepAwakeService`), snapshotting `PowerPlanService.Instance.ActiveProfile?.Key` before switching to `ResolveTargetProfile(settings)` (`PreferredGamingProfile`, falling back to `GamingHighProfile`), running a non-blocking Standby-only `MemoryOptimizerService.OptimizeAsync(..., overrideFreeWorkingSets: false, overrideClearStandby: true)` sweep, and holding `0.5 ms` via `TimerResolutionService.EvaluateHoldPolicy`.
+- Deactivating `GameReadyService` (via Tray checkbox, `ActiveUtilityBar` Stop, `/game-ready off`, or `ReleaseForExit()`) clears `IsActive`, releases the `0.5 ms` hold so `TimerResolutionService` reverts cleanly to `TimerResolutionMode` (`Off`/`AutopilotOnly`/`AlwaysOn`), and restores the previous power profile unless `AutopilotService.Instance.CurrentState.IsActive` owns the plan. Idle auto-updates stay paused while `GameReadyService.Instance.IsActive`.
+
+## Delta Micro-Patches, Idle Auto-Update, Laptop Battery Health & Chart Guides (2026-12-01)
+
+- `release.yml` builds `CryoTray-Patch-<ver>-from-<prev>.zip` (Full) and `CryoTray-Lite-Patch-<ver>-from-<prev>.zip` (Lite) via `New-DeltaPatchPackage` whenever `$previousTag` exists cleanly. `UpdateService.TryCreateRelease` picks matching `-Patch-<ver>-from-<CurrentVersion>.zip` when installed version matches `baseVersion` and stores full `Setup`/`Update` on `ReleaseInfo` fallback properties so `DownloadAsync` falls back transparently if `ValidateUpdateManifest` rejects base mismatch.
+- `App.TryRunIdleAutoUpdateIfDue()` gates background download + silent `/autostart` updater launch strictly via `UpdateService.CanRunIdleAutoUpdate(BuildIdleAutoUpdateConditions())`: requires `AutomaticUpdateChecks && AutoInstallUpdates`, `IsSafeApplicationLocation`, no active `StressTestWindow` / `Autopilot` / fullscreen game / `DownloadTimerService` / `StartupDelayService` / busy `StorageCleanupWindow` / open modal/interactive UI / critical battery (`< 15%`), re-validating idle conditions after download before calling `UpdateBackupService` + `LaunchUpdater(..., silentRestart: true)`.
+- `BatteryTelemetryService.ReadStaticSpecs` caches WMI battery design/full-charge Wh and cycle count per session strictly on demand (zero background timer polls); `ReadLivePowerState` queries `CallNtPowerInformation(5)` (`SYSTEM_BATTERY_STATE`); `ComputeCoolingRuntimeGain` derives runtime difference strictly from existing `TelemetrySample.CpuPowerWatts`/`GpuPowerWatts` ON vs OFF averages (`>= 5` samples each).
+- `MainWindow` renders `HighTempThresholdCpu` / `HighTempThresholdGpu` dashed guides inside `ChartVisualHost._gridVisual` (re-drawn only when `gridSig` changes) and `FindChartPeak` dot + edge-clamped label inside `_dataVisual`.
+
 ## v0.0.111 release published (2026-12-01)
 
 - Commit `a5cf266` (`release: prepare v0.0.111`) pushed tag `v0.0.111` via GitHub Actions Release run `46617567852` (`2026-12-01T09:35:44Z`): `CryoTray-Setup-0.0.111.exe` (`48,610,884` bytes), `CryoTray-Lite-Setup-0.0.111.exe` (`7,518,330` bytes), `CryoTray-0.0.111-win-x64.zip` (`68,064,735` bytes), `CryoTray-Lite-0.0.111-win-x64.zip` (`6,434,919` bytes), `CryoTray-Update-0.0.111-win-x64.zip` (`68,078,938` bytes), and `.sha256` files.

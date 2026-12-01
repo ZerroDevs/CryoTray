@@ -73,6 +73,7 @@ namespace CryoTray.Tray
         private MenuItem? _itemKeepAwakeIndefinite;
         private MenuItem? _itemKeepAwakeStop;
         private MenuItem? _itemKeepAwakeDisplayOff;
+        private MenuItem? _itemGameReady;
         private MenuItem? _itemDownloadTimer;
         private MenuItem? _itemStress;
         private MenuItem? _itemOverlayClickThrough;
@@ -112,6 +113,7 @@ namespace CryoTray.Tray
 
         public event Action? OnOpenDashboardRequested;
         public event Action? OnToggleCoolingRequested;
+        public event Action? OnToggleGameReadyRequested;
         public event Action<string>? OnPowerProfileRequested;
         public event Action<TimeSpan>? OnPauseCoolingRequested;
         public event Action? OnCancelCoolingPauseRequested;
@@ -394,6 +396,7 @@ namespace CryoTray.Tray
             _itemKeepAwake.Items.Add(_itemKeepAwakeStop);
             _itemKeepAwake.Items.Add(_itemKeepAwakeDisplayOff);
 
+            _itemGameReady = CreateMenuItem("Game Ready Mode", () => OnToggleGameReadyRequested?.Invoke(), isCheckable: true);
             _itemDownloadTimer = CreateMenuItem("Smart Download Timer", () => OnToggleDownloadTimerRequested?.Invoke(), isCheckable: true);
             _itemStress = CreateMenuItem("CPU Temperature Test", () => OnOpenStressTestRequested?.Invoke());
             _itemOverlayClickThrough = CreateMenuItem("Click-Through Overlay", () => OnToggleOverlayClickThroughRequested?.Invoke(), isCheckable: true);
@@ -403,6 +406,7 @@ namespace CryoTray.Tray
             menu.Items.Add(_itemOpen);
             menu.Items.Add(CreateSeparator());
             menu.Items.Add(_itemCooling);
+            menu.Items.Add(_itemGameReady);
             menu.Items.Add(_itemPowerProfiles);
             menu.Items.Add(_itemPauseCooling);
             menu.Items.Add(_itemKeepAwake);
@@ -500,6 +504,10 @@ namespace CryoTray.Tray
             }
 
             var s = SettingsService.Instance.Current;
+            if (_itemGameReady != null)
+            {
+                _itemGameReady.IsChecked = GameReadyService.Instance.IsActive;
+            }
             _itemOverlayClickThrough!.IsChecked = s.OverlayClickThrough;
             _itemDownloadTimer!.IsChecked = s.DownloadTimerEnabled;
             RefreshPowerProfileChecks();
@@ -547,6 +555,17 @@ namespace CryoTray.Tray
             });
         }
 
+        public void RefreshGameReadyCheck()
+        {
+            Dispatch(() =>
+            {
+                if (_itemGameReady != null)
+                {
+                    _itemGameReady.IsChecked = GameReadyService.Instance.IsActive;
+                }
+            });
+        }
+
         public void ApplyLanguage()
         {
             if (_disposed)
@@ -570,6 +589,11 @@ namespace CryoTray.Tray
 
                 _itemOpen!.Header = LocalizationService.Get("Tray_OpenDashboard");
                 _itemCooling!.Header = LocalizationService.Get("Tray_ToggleCooling");
+                if (_itemGameReady != null)
+                {
+                    _itemGameReady.Header = LocalizationService.Get("Tray_GameReady");
+                    _itemGameReady.IsChecked = GameReadyService.Instance.IsActive;
+                }
                 _itemPowerProfiles!.Header = LocalizationService.Get("Tray_PowerProfile");
                 RefreshPowerProfileMenu(force: true);
                 _itemPause15m!.Header = LocalizationService.Get("Tray_Pause15m");

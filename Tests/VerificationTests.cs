@@ -98,6 +98,8 @@ namespace CryoTray.Tests
             allPassed &= TestCryoBootStartupManagerAndDelayEngine();
             allPassed &= TestCliControlParserAndIpcPipe();
             allPassed &= TestBackgroundMemoryOptimizationContracts();
+            allPassed &= TestBatteryHealthAndChartGuidesContracts();
+            allPassed &= TestGameReadyModeContracts();
             allPassed &= FollowUpVerificationTests.RunNonElevatedChecks();
 
             Console.WriteLine("==================================================");
@@ -179,6 +181,8 @@ namespace CryoTray.Tests
             allPassed &= TestCryoBootStartupManagerAndDelayEngine();
             allPassed &= TestCliControlParserAndIpcPipe();
             allPassed &= TestBackgroundMemoryOptimizationContracts();
+            allPassed &= TestBatteryHealthAndChartGuidesContracts();
+            allPassed &= TestGameReadyModeContracts();
             allPassed &= FollowUpVerificationTests.RunNonElevatedChecks();
             allPassed &= UpdateVerificationTests.RunNonElevatedChecks();
 
@@ -7324,6 +7328,281 @@ namespace CryoTray.Tests
                 if (!MemoryTrimService.ShouldTrimIdleWorkingSet(aboveThreshold, isInteractive: false))
                 {
                     throw new Exception("Idle trim threshold must trigger when non-interactive and above 26 MB.");
+                }
+
+                Console.WriteLine("PASSED");
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"FAILED: {ex.Message}");
+                return false;
+            }
+        }
+
+        private static bool TestBatteryHealthAndChartGuidesContracts()
+        {
+            Console.Write("[TEST] Battery health, cooling gain, chart threshold/peak & AutoInstall toggle... ");
+            try
+            {
+                // 1. Default AutoInstallUpdates setting stays conservative false (opt-in)
+                var defaults = new AppSettings();
+                if (defaults.AutoInstallUpdates)
+                {
+                    throw new Exception("AppSettings.AutoInstallUpdates should default to false.");
+                }
+
+                // 2. Win32 SYSTEM_BATTERY_STATE rate/capacity parsing
+                var discharging = BatteryTelemetryService.ParseSystemBatteryState(
+                    batteryPresent: true,
+                    charging: false,
+                    discharging: true,
+                    maxCapacityMwh: 50000,
+                    remainingCapacityMwh: 25000,
+                    rateMw: 14500,
+                    estimatedSeconds: 6200);
+                if (!discharging.Available ||
+                    !discharging.IsDischarging ||
+                    Math.Abs((discharging.ChargeOrDischargeWatts ?? 0) - (-14.5)) > 0.05 ||
+                    discharging.EstimatedRemaining == null)
+                {
+                    throw new Exception("Discharging battery state parse failed.");
+                }
+
+                var charging = BatteryTelemetryService.ParseSystemBatteryState(
+                    batteryPresent: true,
+                    charging: true,
+                    discharging: false,
+                    maxCapacityMwh: 50000,
+                    remainingCapacityMwh: 30000,
+                    rateMw: 38000,
+                    estimatedSeconds: uint.MaxValue);
+                if (!charging.Available ||
+                    !charging.IsCharging ||
+                    Math.Abs((charging.ChargeOrDischargeWatts ?? 0) - 38.0) > 0.05 ||
+                    charging.EstimatedRemaining != null)
+                {
+                    throw new Exception("Charging battery state parse failed.");
+                }
+
+                // 3. Wear % & Cooling runtime gain math
+                if (BatteryTelemetryService.ComputeWearPercent(50000, 42500) != 15 ||
+                    BatteryTelemetryService.ComputeWearPercent(0, 42500) != null)
+                {
+                    throw new Exception("Battery wear percent computation failed.");
+                }
+
+                var samples = new List<TelemetrySample>();
+                for (int i = 0; i < 6; i++)
+                {
+                    samples.Add(new TelemetrySample
+                    {
+                        CpuTemp = 72 + i,
+                        CpuPowerWatts = 28,
+                        CoolingModeActive = false
+                    });
+                    samples.Add(new TelemetrySample
+                    {
+                        CpuTemp = 58 + i,
+                        CpuPowerWatts = 14,
+                        CoolingModeActive = true
+                    });
+                }
+
+                var gain = BatteryTelemetryService.ComputeCoolingRuntimeGain(
+                    samples,
+                    batteryBasisWh: 40.0,
+                    liveDischargeWatts: 18.0,
+                    currentlyCooling: true);
+                if (!gain.HasComparison || gain.PowerSavedWatts <= 10.0 || gain.ExtraRuntime.TotalMinutes < 30.0)
+                {
+                    throw new Exception("Cooling runtime gain failed on valid dual-phase samples.");
+                }
+
+                var singlePhaseGain = BatteryTelemetryService.ComputeCoolingRuntimeGain(
+                    samples.Where(s => s.CoolingModeActive).ToList(),
+                    batteryBasisWh: 40.0);
+                if (singlePhaseGain.HasComparison)
+                {
+                    throw new Exception("Cooling runtime gain must require both ON and OFF samples.");
+                }
+
+                // 4. SystemInfo battery formatting (desktop hidden vs laptop shown)
+                var noBat = new BatteryTelemetry(false, 0, false, true);
+                if (!string.IsNullOrEmpty(SystemInfoQueryService.FormatBatteryHealthSummary(noBat, default)) ||
+                    !string.IsNullOrEmpty(SystemInfoQueryService.FormatBatteryPowerSummary(noBat, default)))
+                {
+                    throw new Exception("Desktop without battery must suppress battery summary lines.");
+                }
+
+                var laptop = new BatteryTelemetry(true, 62, false, false);
+                var specs = new BatteryStaticSpecs(true, 50.0, 42.5, 15, 180);
+                string healthSummary = SystemInfoQueryService.FormatBatteryHealthSummary(laptop, specs);
+                string powerSummary = SystemInfoQueryService.FormatBatteryPowerSummary(laptop, discharging);
+                string gainSummary = SystemInfoQueryService.FormatBatteryCoolingGainSummary(laptop, discharging, specs, samples, true);
+                if (!healthSummary.Contains("85%", StringComparison.Ordinal) ||
+                    !powerSummary.Contains("14.5", StringComparison.Ordinal) ||
+                    !gainSummary.Contains("14.0", StringComparison.Ordinal))
+                {
+                    throw new Exception($"Unexpected battery SystemInfo summaries:\n{healthSummary}\n{powerSummary}\n{gainSummary}");
+                }
+
+                // 5. Chart threshold mapping & peak finder
+                double yTop = Views.MainWindow.MapChartValueToY(95, 30, 95, 100, 8);
+                double yBottom = Views.MainWindow.MapChartValueToY(30, 30, 95, 100, 8);
+                if (Math.Abs(yTop - 8.0) > 0.01 || Math.Abs(yBottom - 92.0) > 0.01)
+                {
+                    throw new Exception($"Chart Y mapping mismatch: top={yTop}, bottom={yBottom}");
+                }
+
+                var peakSamples = new List<TelemetrySample>
+                {
+                    new() { CpuTemp = 50 },
+                    new() { CpuTemp = double.NaN },
+                    new() { CpuTemp = 84.5 },
+                    new() { CpuTemp = 71 }
+                };
+                var peak = Views.MainWindow.FindChartPeak(peakSamples, s => s.CpuTemp);
+                if (peak.Index != 2 || Math.Abs(peak.Value - 84.5) > 0.001)
+                {
+                    throw new Exception($"Chart peak finder mismatch: index={peak.Index}, value={peak.Value}");
+                }
+
+                // 6. STA SettingsWindow AutoInstallUpdates toggle presence
+                Exception? staEx = null;
+                var staThread = new Thread(() =>
+                {
+                    var sw = new Views.SettingsWindow();
+                    try
+                    {
+                        if (sw.FindName("ChkAutoInstallUpdates") is not System.Windows.Controls.CheckBox autoInstallChk ||
+                            sw.FindName("ChkAutomaticUpdates") is not System.Windows.Controls.CheckBox)
+                        {
+                            throw new Exception("SettingsWindow missing ChkAutoInstallUpdates or ChkAutomaticUpdates.");
+                        }
+
+                        sw.ApplyNotificationControlStatesForTest(automaticUpdates: false);
+                        if (autoInstallChk.IsEnabled)
+                        {
+                            throw new Exception("ChkAutoInstallUpdates must be disabled when automatic checks are off.");
+                        }
+
+                        sw.ApplyNotificationControlStatesForTest(automaticUpdates: true);
+                        if (!autoInstallChk.IsEnabled)
+                        {
+                            throw new Exception("ChkAutoInstallUpdates must be enabled when automatic checks are on.");
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        staEx = ex;
+                    }
+                    finally
+                    {
+                        sw.Close();
+                        System.Windows.Threading.Dispatcher.CurrentDispatcher.InvokeShutdown();
+                    }
+                });
+                staThread.SetApartmentState(ApartmentState.STA);
+                staThread.Start();
+                staThread.Join();
+                if (staEx != null)
+                {
+                    throw staEx;
+                }
+
+                Console.WriteLine("PASSED");
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"FAILED: {ex.Message}");
+                return false;
+            }
+        }
+
+        private static bool TestGameReadyModeContracts()
+        {
+            Console.Write("[TEST] Game Ready Mode (plan, timer 0.5ms policy, CLI, ActiveUtilityBar)... ");
+            try
+            {
+                var settings = new AppSettings { PreferredGamingProfile = "GamingUltimate" };
+                var target = GameReadyService.ResolveTargetProfile(settings);
+                if (!string.Equals(target.Key, PowerProfiles.GamingUltimateProfile.Key, StringComparison.Ordinal))
+                {
+                    throw new Exception($"Expected GamingUltimate target, got '{target.Key}'.");
+                }
+
+                var fallbackSettings = new AppSettings { PreferredGamingProfile = "Cooling" };
+                var fallbackTarget = GameReadyService.ResolveTargetProfile(fallbackSettings);
+                if (!string.Equals(fallbackTarget.Key, PowerProfiles.GamingHighProfile.Key, StringComparison.Ordinal))
+                {
+                    throw new Exception($"Cooling preference must fall back to GamingHigh, got '{fallbackTarget.Key}'.");
+                }
+
+                if (!string.Equals(GameReadyService.ResolveRestoreProfileKey(false, "Eco", settings), "Eco", StringComparison.Ordinal) ||
+                    GameReadyService.ResolveRestoreProfileKey(true, "Eco", settings) != null)
+                {
+                    throw new Exception("ResolveRestoreProfileKey failed Autopilot guard.");
+                }
+
+                var holdFromOff = TimerResolutionService.EvaluateHoldPolicy(
+                    TimerResolutionMode.Off,
+                    autopilotActive: false,
+                    gameReadyActive: true,
+                    configuredHundredNs: 10000,
+                    pauseOnBattery: true,
+                    onBattery: false);
+                if (!holdFromOff.ShouldHold || holdFromOff.DesiredHundredNs != 5000 || holdFromOff.PausedForBattery)
+                {
+                    throw new Exception("Game Ready must engage 0.5ms (5000) timer resolution even when configured Off.");
+                }
+
+                var batteryPaused = TimerResolutionService.EvaluateHoldPolicy(
+                    TimerResolutionMode.Off,
+                    autopilotActive: false,
+                    gameReadyActive: true,
+                    configuredHundredNs: 10000,
+                    pauseOnBattery: true,
+                    onBattery: true);
+                if (batteryPaused.ShouldHold || !batteryPaused.PausedForBattery)
+                {
+                    throw new Exception("Game Ready timer hold must respect pauseOnBattery on battery.");
+                }
+
+                var reverted = TimerResolutionService.EvaluateHoldPolicy(
+                    TimerResolutionMode.AlwaysOn,
+                    autopilotActive: false,
+                    gameReadyActive: false,
+                    configuredHundredNs: 10000,
+                    pauseOnBattery: true,
+                    onBattery: false);
+                if (!reverted.ShouldHold || reverted.DesiredHundredNs != 10000)
+                {
+                    throw new Exception("Timer resolution must revert cleanly to configured target after Game Ready ends.");
+                }
+
+                var (barText, barKind, barActive) = Views.MainWindow.FormatActiveUtilityDisplay(
+                    null, null, null, null, gameReadyActive: true);
+                string stopTip = Views.MainWindow.ResolveActiveUtilityStopTooltip("gameready");
+                if (!barActive || barKind != "gameready" ||
+                    string.IsNullOrWhiteSpace(barText) ||
+                    string.IsNullOrWhiteSpace(stopTip) ||
+                    stopTip == "Main_ActiveTimer_StopGameReady")
+                {
+                    throw new Exception($"ActiveUtilityBar Game Ready formatting failed: text='{barText}', kind='{barKind}', tip='{stopTip}'.");
+                }
+
+                var parseToggle = CliCommandService.TryParseArgs(new[] { "/game-ready" });
+                var parseOn = CliCommandService.TryParseArgs(new[] { "/game-ready", "on" });
+                var parseOff = CliCommandService.TryParseArgs(new[] { "/game-ready", "off" });
+                var parseBad = CliCommandService.TryParseArgs(new[] { "/game-ready", "invalid" });
+                if (!parseToggle.IsValid || parseToggle.Request?.Kind != CliCommandKind.GameReadyToggle ||
+                    !parseOn.IsValid || parseOn.Request?.Kind != CliCommandKind.GameReadyOn ||
+                    !parseOff.IsValid || parseOff.Request?.Kind != CliCommandKind.GameReadyOff ||
+                    parseBad.IsValid)
+                {
+                    throw new Exception("CLI /game-ready parsing mismatch.");
                 }
 
                 Console.WriteLine("PASSED");

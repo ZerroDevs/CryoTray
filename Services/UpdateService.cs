@@ -26,12 +26,31 @@ namespace CryoTray.Services
         Rollback
     }
 
+    public sealed record AutoUpdateIdleConditions(
+        bool AutomaticUpdateChecks,
+        bool AutoInstallUpdates,
+        bool IsApplicationLocationSafe,
+        bool IsStressRunning,
+        bool IsAutopilotActive,
+        bool IsFullscreenAppActive,
+        bool IsDownloadTimerArmed,
+        bool IsBootQueueRunning,
+        bool IsStorageCleanupBusy,
+        bool IsInteractiveUiOpen,
+        bool IsCriticalLowBattery);
+
     public sealed class ReleaseInfo
     {
         public ReleaseInfo(string version, string tagName, string releaseUrl,
             string releaseNotes, string assetName, string assetDownloadUrl,
             UpdateAssetKind assetKind, string checksumName, string checksumDownloadUrl,
-            bool isPrerelease = false)
+            bool isPrerelease = false,
+            bool isDeltaPatch = false,
+            string fallbackAssetName = "",
+            string fallbackAssetDownloadUrl = "",
+            UpdateAssetKind fallbackAssetKind = UpdateAssetKind.Archive,
+            string fallbackChecksumName = "",
+            string fallbackChecksumDownloadUrl = "")
         {
             Version = version;
             TagName = tagName;
@@ -43,6 +62,12 @@ namespace CryoTray.Services
             ChecksumName = checksumName;
             ChecksumDownloadUrl = checksumDownloadUrl;
             IsPrerelease = isPrerelease;
+            IsDeltaPatch = isDeltaPatch;
+            FallbackAssetName = fallbackAssetName;
+            FallbackAssetDownloadUrl = fallbackAssetDownloadUrl;
+            FallbackAssetKind = fallbackAssetKind;
+            FallbackChecksumName = fallbackChecksumName;
+            FallbackChecksumDownloadUrl = fallbackChecksumDownloadUrl;
         }
 
         public string Version { get; }
@@ -55,6 +80,36 @@ namespace CryoTray.Services
         public string ChecksumName { get; }
         public string ChecksumDownloadUrl { get; }
         public bool IsPrerelease { get; }
+        public bool IsDeltaPatch { get; }
+        public string FallbackAssetName { get; }
+        public string FallbackAssetDownloadUrl { get; }
+        public UpdateAssetKind FallbackAssetKind { get; }
+        public string FallbackChecksumName { get; }
+        public string FallbackChecksumDownloadUrl { get; }
+
+        public bool HasFallbackAsset =>
+            !string.IsNullOrWhiteSpace(FallbackAssetName) &&
+            !string.IsNullOrWhiteSpace(FallbackAssetDownloadUrl);
+
+        public ReleaseInfo CreateFallbackRelease()
+        {
+            if (!HasFallbackAsset)
+            {
+                return this;
+            }
+
+            return new ReleaseInfo(
+                Version,
+                TagName,
+                ReleaseUrl,
+                ReleaseNotes,
+                FallbackAssetName,
+                FallbackAssetDownloadUrl,
+                FallbackAssetKind,
+                FallbackChecksumName,
+                FallbackChecksumDownloadUrl,
+                IsPrerelease);
+        }
     }
 
     public sealed class PreparedUpdate
@@ -366,14 +421,19 @@ namespace CryoTray.Services
                 return null;
             }
 
-            var asset = SelectAsset(root, installed);
-            if (asset == null)
+            var fallbackAsset = SelectAsset(root, installed);
+            var deltaAsset = SelectDeltaPatchAsset(root, CurrentVersion);
+            var primaryAsset = deltaAsset ?? fallbackAsset;
+            if (primaryAsset == null)
             {
                 error = installed ? "Update_NoInstaller" : "Update_NoDownload";
                 return null;
             }
 
-            var checksum = SelectChecksumAsset(root, asset.Name);
+            var checksum = SelectChecksumAsset(root, primaryAsset.Name);
+            var fallbackChecksum = deltaAsset != null && fallbackAsset != null
+                ? SelectChecksumAsset(root, fallbackAsset.Name)
+                : null;
             string releaseUrl = root.TryGetProperty("html_url", out var urlElement)
                 ? urlElement.GetString() ?? string.Empty
                 : string.Empty;
@@ -389,12 +449,18 @@ namespace CryoTray.Services
                 tagName,
                 releaseUrl,
                 NormalizeReleaseNotes(body),
-                asset.Name,
-                asset.Url,
-                asset.Kind,
+                primaryAsset.Name,
+                primaryAsset.Url,
+                primaryAsset.Kind,
                 checksum?.Name ?? string.Empty,
                 checksum?.Url ?? string.Empty,
-                isPrerelease);
+                isPrerelease,
+                isDeltaPatch: deltaAsset != null,
+                fallbackAssetName: deltaAsset != null && fallbackAsset != null ? fallbackAsset.Name : string.Empty,
+                fallbackAssetDownloadUrl: deltaAsset != null && fallbackAsset != null ? fallbackAsset.Url : string.Empty,
+                fallbackAssetKind: deltaAsset != null && fallbackAsset != null ? fallbackAsset.Kind : UpdateAssetKind.Archive,
+                fallbackChecksumName: fallbackChecksum?.Name ?? string.Empty,
+                fallbackChecksumDownloadUrl: fallbackChecksum?.Url ?? string.Empty);
         }
 
         public static bool IsNewer(string candidate, string current)
@@ -413,6 +479,28 @@ namespace CryoTray.Services
         }
 
         public async Task<PreparedUpdate> DownloadAsync(
+            ReleaseInfo release,
+            IProgress<UpdateDownloadProgress>? progress,
+            CancellationToken cancellationToken)
+        {
+            try
+            {
+                return await DownloadSingleReleaseAssetAsync(release, progress, cancellationToken)
+                    .ConfigureAwait(false);
+            }
+            catch (Exception ex) when (
+                release.IsDeltaPatch &&
+                release.HasFallbackAsset &&
+                ex is not OperationCanceledException)
+            {
+                return await DownloadSingleReleaseAssetAsync(
+                    release.CreateFallbackRelease(),
+                    progress,
+                    cancellationToken).ConfigureAwait(false);
+            }
+        }
+
+        private async Task<PreparedUpdate> DownloadSingleReleaseAssetAsync(
             ReleaseInfo release,
             IProgress<UpdateDownloadProgress>? progress,
             CancellationToken cancellationToken)
@@ -470,8 +558,8 @@ namespace CryoTray.Services
             string manifestPath = Path.Combine(payloadDirectory, "update-manifest.json");
             if (!File.Exists(manifestPath))
             {
-                if (release.AssetName.Contains(
-                    "Update", StringComparison.OrdinalIgnoreCase))
+                if (release.AssetName.Contains("Update", StringComparison.OrdinalIgnoreCase) ||
+                    release.AssetName.Contains("-Patch-", StringComparison.OrdinalIgnoreCase))
                 {
                     throw new InvalidOperationException(
                         LocalizationService.Get("Update_ManifestMissing"));
@@ -482,11 +570,22 @@ namespace CryoTray.Services
             else
             {
                 ValidateUpdateManifest(
-                    manifestPath, payloadDirectory, release.Version);
+                    manifestPath, payloadDirectory, release.Version, CurrentVersion);
             }
 
-            AuthenticodeVerifier.VerifyOrAllowUnsigned(
-                Path.Combine(payloadDirectory, "CryoTray.exe"));
+            string payloadExe = Path.Combine(payloadDirectory, "CryoTray.exe");
+            if (File.Exists(payloadExe))
+            {
+                AuthenticodeVerifier.VerifyOrAllowUnsigned(payloadExe);
+            }
+            else
+            {
+                string payloadDll = Path.Combine(payloadDirectory, "CryoTray.dll");
+                if (File.Exists(payloadDll))
+                {
+                    AuthenticodeVerifier.VerifyOrAllowUnsigned(payloadDll);
+                }
+            }
             return new PreparedUpdate(
                 UpdateAssetKind.Archive,
                 payloadDirectory,
@@ -537,7 +636,8 @@ namespace CryoTray.Services
         public static void LaunchUpdater(
             PreparedUpdate update,
             string? updateId = null,
-            string? backupDirectory = null)
+            string? backupDirectory = null,
+            bool silentRestart = false)
         {
             if (update.Kind != UpdateAssetKind.Rollback)
             {
@@ -660,6 +760,12 @@ namespace CryoTray.Services
                     : string.Empty);
             startInfo.ArgumentList.Add("-LogPath");
             startInfo.ArgumentList.Add(UpdateStorage.LogPath);
+            startInfo.ArgumentList.Add("-CurrentVersion");
+            startInfo.ArgumentList.Add(CurrentVersion);
+            if (silentRestart)
+            {
+                startInfo.ArgumentList.Add("-SilentRestart");
+            }
 
             using var updaterProcess = Process.Start(startInfo);
             if (updaterProcess == null)
@@ -814,6 +920,65 @@ namespace CryoTray.Services
             return File.Exists(Path.Combine(AppContext.BaseDirectory, "coreclr.dll"));
         }
 
+        internal static bool CanRunIdleAutoUpdate(AutoUpdateIdleConditions conditions)
+        {
+            return conditions.AutomaticUpdateChecks &&
+                conditions.AutoInstallUpdates &&
+                conditions.IsApplicationLocationSafe &&
+                !conditions.IsStressRunning &&
+                !conditions.IsAutopilotActive &&
+                !conditions.IsFullscreenAppActive &&
+                !conditions.IsDownloadTimerArmed &&
+                !conditions.IsBootQueueRunning &&
+                !conditions.IsStorageCleanupBusy &&
+                !conditions.IsInteractiveUiOpen &&
+                !conditions.IsCriticalLowBattery;
+        }
+
+        internal static ReleaseAsset? SelectDeltaPatchAsset(
+            JsonElement root,
+            string currentVersion,
+            bool? isSelfContainedOverride = null)
+        {
+            if (!TryParseVersion(currentVersion, out Version currentParsed) ||
+                !root.TryGetProperty("assets", out var assets) ||
+                assets.ValueKind != JsonValueKind.Array)
+            {
+                return null;
+            }
+
+            bool isSelfContained = isSelfContainedOverride ?? IsSelfContainedRuntime();
+            string baseSuffix = $"-from-{currentParsed.ToString(3)}.zip";
+            string editionPrefix = isSelfContained ? "CryoTray-Patch-" : "CryoTray-Lite-Patch-";
+
+            foreach (var asset in assets.EnumerateArray())
+            {
+                if (!asset.TryGetProperty("name", out var nameElement) ||
+                    !asset.TryGetProperty("browser_download_url", out var urlElement))
+                {
+                    continue;
+                }
+
+                string? name = nameElement.GetString();
+                string? url = urlElement.GetString();
+                if (string.IsNullOrWhiteSpace(name) ||
+                    string.IsNullOrWhiteSpace(url) ||
+                    !Uri.TryCreate(url, UriKind.Absolute, out var uri) ||
+                    uri.Scheme != Uri.UriSchemeHttps)
+                {
+                    continue;
+                }
+
+                if (name.StartsWith(editionPrefix, StringComparison.OrdinalIgnoreCase) &&
+                    name.EndsWith(baseSuffix, StringComparison.OrdinalIgnoreCase))
+                {
+                    return new ReleaseAsset(name, url, UpdateAssetKind.Archive);
+                }
+            }
+
+            return null;
+        }
+
         internal static ReleaseAsset? SelectAsset(JsonElement root, bool installed)
         {
             return SelectAsset(root, installed, IsSelfContainedRuntime());
@@ -877,6 +1042,9 @@ namespace CryoTray.Services
             static bool IsLiteAsset(ReleaseAsset asset) =>
                 asset.Name.Contains("-Lite", StringComparison.OrdinalIgnoreCase);
 
+            static bool IsDeltaPatchAsset(ReleaseAsset asset) =>
+                asset.Name.Contains("-Patch-", StringComparison.OrdinalIgnoreCase);
+
             if (installed)
             {
                 return candidates.FirstOrDefault(asset =>
@@ -885,7 +1053,10 @@ namespace CryoTray.Services
             }
 
             var variantArchives = candidates
-                .Where(asset => asset.Kind == UpdateAssetKind.Archive && IsLiteAsset(asset) == !isSelfContained)
+                .Where(asset =>
+                    asset.Kind == UpdateAssetKind.Archive &&
+                    !IsDeltaPatchAsset(asset) &&
+                    IsLiteAsset(asset) == !isSelfContained)
                 .ToList();
 
             var updateArchive = variantArchives.FirstOrDefault(asset =>
@@ -899,21 +1070,27 @@ namespace CryoTray.Services
 
             return candidates.FirstOrDefault(asset =>
                     asset.Kind == UpdateAssetKind.Archive &&
+                    !IsDeltaPatchAsset(asset) &&
                     asset.Name.Contains("update", StringComparison.OrdinalIgnoreCase))
-                ?? candidates.FirstOrDefault(asset => asset.Kind == UpdateAssetKind.Archive)
+                ?? candidates.FirstOrDefault(asset => asset.Kind == UpdateAssetKind.Archive && !IsDeltaPatchAsset(asset))
                 ?? candidates.FirstOrDefault(asset => asset.Kind == UpdateAssetKind.Executable);
         }
 
         private static string? FindPayloadDirectory(string extractDirectory)
         {
-            if (File.Exists(Path.Combine(extractDirectory, "CryoTray.exe")))
+            static bool HasPayloadMarker(string dir) =>
+                File.Exists(Path.Combine(dir, "CryoTray.exe")) ||
+                File.Exists(Path.Combine(dir, "CryoTray.dll")) ||
+                File.Exists(Path.Combine(dir, "update-manifest.json"));
+
+            if (HasPayloadMarker(extractDirectory))
             {
                 return extractDirectory;
             }
 
             foreach (string directory in Directory.GetDirectories(extractDirectory))
             {
-                if (File.Exists(Path.Combine(directory, "CryoTray.exe")))
+                if (HasPayloadMarker(directory))
                 {
                     return directory;
                 }
@@ -1110,7 +1287,8 @@ namespace CryoTray.Services
         internal static void ValidateUpdateManifest(
             string manifestPath,
             string payloadDirectory,
-            string expectedVersion)
+            string expectedVersion,
+            string? currentVersion = null)
         {
             try
             {
@@ -1120,6 +1298,12 @@ namespace CryoTray.Services
                 {
                     throw new FormatException("Manifest root is not an object.");
                 }
+
+                string kind = root.TryGetProperty("kind", out var kindElement) &&
+                              kindElement.ValueKind == JsonValueKind.String
+                    ? kindElement.GetString() ?? "full"
+                    : "full";
+                bool isDelta = string.Equals(kind, "delta", StringComparison.OrdinalIgnoreCase);
 
                 string version = root.TryGetProperty("version", out var versionElement) &&
                                  versionElement.ValueKind == JsonValueKind.String
@@ -1131,6 +1315,27 @@ namespace CryoTray.Services
                     StringComparison.OrdinalIgnoreCase))
                 {
                     throw new FormatException("Manifest version does not match the release.");
+                }
+
+                if (isDelta)
+                {
+                    string baseVersion = root.TryGetProperty("baseVersion", out var baseElement) &&
+                                         baseElement.ValueKind == JsonValueKind.String
+                        ? baseElement.GetString() ?? string.Empty
+                        : string.Empty;
+                    if (string.IsNullOrWhiteSpace(baseVersion))
+                    {
+                        throw new FormatException("Delta manifest baseVersion is missing.");
+                    }
+
+                    if (!string.IsNullOrWhiteSpace(currentVersion) &&
+                        !string.Equals(
+                            baseVersion.TrimStart('v'),
+                            currentVersion.TrimStart('v'),
+                            StringComparison.OrdinalIgnoreCase))
+                    {
+                        throw new FormatException("Delta manifest baseVersion does not match installed version.");
+                    }
                 }
 
                 if (!root.TryGetProperty("files", out var filesElement) ||
@@ -1162,7 +1367,14 @@ namespace CryoTray.Services
                     files.Add(relative);
                 }
 
-                if (!files.Contains("CryoTray.exe"))
+                if (isDelta)
+                {
+                    if (!files.Contains("CryoTray.dll") && !files.Contains("CryoTray.exe"))
+                    {
+                        throw new FormatException("Delta manifest does not contain CryoTray.dll or CryoTray.exe.");
+                    }
+                }
+                else if (!files.Contains("CryoTray.exe"))
                 {
                     throw new FormatException("Manifest does not contain CryoTray.exe.");
                 }
@@ -1814,7 +2026,9 @@ namespace CryoTray.Services
                 [Parameter(Mandatory=$false)][string]$BackupPath = '',
                 [Parameter(Mandatory=$false)][string]$UpdateId = '',
                 [Parameter(Mandatory=$false)][string]$CompletionPath = '',
-                [Parameter(Mandatory=$true)][string]$LogPath
+                [Parameter(Mandatory=$true)][string]$LogPath,
+                [Parameter(Mandatory=$false)][string]$CurrentVersion = '',
+                [Parameter(Mandatory=$false)][switch]$SilentRestart
             )
 
             $ErrorActionPreference = 'Stop'
@@ -2054,6 +2268,14 @@ namespace CryoTray.Services
                         if ([string]$manifest.version -ne $ExpectedVersion) {
                             throw 'The update manifest version does not match the release.'
                         }
+                        $isDeltaManifest = ($null -ne $manifest.kind) -and ([string]$manifest.kind -ieq 'delta')
+                        if ($isDeltaManifest) {
+                            if ([string]::IsNullOrWhiteSpace([string]$manifest.baseVersion) -or
+                                (-not [string]::IsNullOrWhiteSpace($CurrentVersion) -and
+                                 ([string]$manifest.baseVersion).TrimStart('v') -ine $CurrentVersion.TrimStart('v'))) {
+                                throw 'The delta update baseVersion does not match the installed CryoTray version.'
+                            }
+                        }
                         if ($null -eq $manifest.hashes) {
                             throw 'The update manifest has no file hashes.'
                         }
@@ -2092,7 +2314,12 @@ namespace CryoTray.Services
                             throw 'The update manifest contains no files.'
                         }
                         $exeDestination = Join-Path $TargetDirectory 'CryoTray.exe'
-                        if (-not ($copyEntries | Where-Object { $_.Destination -ieq $exeDestination })) {
+                        $dllDestination = Join-Path $TargetDirectory 'CryoTray.dll'
+                        if ($isDeltaManifest) {
+                            if (-not ($copyEntries | Where-Object { $_.Destination -ieq $exeDestination -or $_.Destination -ieq $dllDestination })) {
+                                throw 'The delta manifest does not contain CryoTray.dll or CryoTray.exe.'
+                            }
+                        } elseif (-not ($copyEntries | Where-Object { $_.Destination -ieq $exeDestination })) {
                             throw 'The update manifest does not contain CryoTray.exe.'
                         }
 
@@ -2115,6 +2342,15 @@ namespace CryoTray.Services
                         }
 
                         Complete-UpdateMarker
+                        if ($isDeltaManifest -and -not [string]::IsNullOrWhiteSpace($ExpectedVersion)) {
+                            $uninstallKey = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{8F3B9A12-4D6E-4C2B-9A1F-7E5D3C1B8A90}_is1'
+                            if (Test-Path -LiteralPath $uninstallKey) {
+                                try {
+                                    Set-ItemProperty -LiteralPath $uninstallKey -Name 'DisplayVersion' -Value $ExpectedVersion -ErrorAction SilentlyContinue
+                                } catch {
+                                }
+                            }
+                        }
                     } else {
                         Get-ChildItem -LiteralPath $PackagePath -Force | ForEach-Object {
                             Assert-NoReparse $PackagePath $_.FullName
@@ -2158,12 +2394,22 @@ namespace CryoTray.Services
                     Complete-UpdateMarker
                     Write-UpdateLog 'Installer completed.'
                     Start-Sleep -Milliseconds 700
-                    Start-Process -FilePath $ExePath -WorkingDirectory $TargetDirectory
+                    $restartArgs = if ($SilentRestart) { @('/autostart') } else { @() }
+                    if ($restartArgs.Count -gt 0) {
+                        Start-Process -FilePath $ExePath -WorkingDirectory $TargetDirectory -ArgumentList $restartArgs
+                    } else {
+                        Start-Process -FilePath $ExePath -WorkingDirectory $TargetDirectory
+                    }
                     Write-UpdateLog 'Updated app restarted after installer.'
                     exit 0
                 }
 
-                Start-Process -FilePath $ExePath -WorkingDirectory $TargetDirectory
+                $archiveRestartArgs = if ($SilentRestart) { @('/autostart') } else { @() }
+                if ($archiveRestartArgs.Count -gt 0) {
+                    Start-Process -FilePath $ExePath -WorkingDirectory $TargetDirectory -ArgumentList $archiveRestartArgs
+                } else {
+                    Start-Process -FilePath $ExePath -WorkingDirectory $TargetDirectory
+                }
                 Write-UpdateLog 'Update applied and CryoTray restarted.'
             } catch {
                 Write-UpdateLog ("Update failed: " + $_.Exception.Message)

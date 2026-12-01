@@ -1,9 +1,9 @@
 ; CryoTray installer script (Inno Setup 6)
 ; Build from the repository root with build-installer.ps1, or directly:
-;   ISCC.exe /DAppVersion=0.0.111 Installer\CryoTray.iss
+;   ISCC.exe /DAppVersion=0.0.112 Installer\CryoTray.iss
 
 #ifndef AppVersion
-#define AppVersion "0.0.111"
+#define AppVersion "0.0.112"
 #endif
 
 #ifndef Variant

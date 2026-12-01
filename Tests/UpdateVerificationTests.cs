@@ -144,6 +144,34 @@ namespace CryoTray.Tests
                 Assert(UpdateService.SelectAsset(dualDoc.RootElement, installed: false, isSelfContained: false)?.Name == "CryoTray-Lite-0.0.104-win-x64.zip");
                 Assert(UpdateService.SelectAsset(dualDoc.RootElement, installed: false, isSelfContained: true)?.Name == "CryoTray-Update-0.0.104-win-x64.zip");
 
+                // Delta micro-patch selection when currentVersion matches -from-<ver>
+                const string deltaJson = """
+                {
+                  "assets": [
+                    { "name": "CryoTray-Patch-0.0.112-from-0.0.111.zip", "browser_download_url": "https://github.com/ZerroDevs/CryoTray/releases/download/v0.0.112/CryoTray-Patch-0.0.112-from-0.0.111.zip" },
+                    { "name": "CryoTray-Lite-Patch-0.0.112-from-0.0.111.zip", "browser_download_url": "https://github.com/ZerroDevs/CryoTray/releases/download/v0.0.112/CryoTray-Lite-Patch-0.0.112-from-0.0.111.zip" },
+                    { "name": "CryoTray-Setup-0.0.112.exe", "browser_download_url": "https://github.com/ZerroDevs/CryoTray/releases/download/v0.0.112/CryoTray-Setup-0.0.112.exe" }
+                  ]
+                }
+                """;
+                using var deltaDoc = JsonDocument.Parse(deltaJson);
+                Assert(UpdateService.SelectDeltaPatchAsset(deltaDoc.RootElement, "0.0.111", isSelfContainedOverride: true)?.Name == "CryoTray-Patch-0.0.112-from-0.0.111.zip");
+                Assert(UpdateService.SelectDeltaPatchAsset(deltaDoc.RootElement, "0.0.111", isSelfContainedOverride: false)?.Name == "CryoTray-Lite-Patch-0.0.112-from-0.0.111.zip");
+                Assert(UpdateService.SelectDeltaPatchAsset(deltaDoc.RootElement, "0.0.109", isSelfContainedOverride: true) == null);
+
+                // Idle auto-update safety guardrails
+                var readyIdle = new AutoUpdateIdleConditions(true, true, true, false, false, false, false, false, false, false, false);
+                Assert(UpdateService.CanRunIdleAutoUpdate(readyIdle));
+                Assert(!UpdateService.CanRunIdleAutoUpdate(readyIdle with { AutoInstallUpdates = false }));
+                Assert(!UpdateService.CanRunIdleAutoUpdate(readyIdle with { IsStressRunning = true }));
+                Assert(!UpdateService.CanRunIdleAutoUpdate(readyIdle with { IsAutopilotActive = true }));
+                Assert(!UpdateService.CanRunIdleAutoUpdate(readyIdle with { IsFullscreenAppActive = true }));
+                Assert(!UpdateService.CanRunIdleAutoUpdate(readyIdle with { IsDownloadTimerArmed = true }));
+                Assert(!UpdateService.CanRunIdleAutoUpdate(readyIdle with { IsBootQueueRunning = true }));
+                Assert(!UpdateService.CanRunIdleAutoUpdate(readyIdle with { IsStorageCleanupBusy = true }));
+                Assert(!UpdateService.CanRunIdleAutoUpdate(readyIdle with { IsInteractiveUiOpen = true }));
+                Assert(!UpdateService.CanRunIdleAutoUpdate(readyIdle with { IsCriticalLowBattery = true }));
+
                 const string uninstallOnlyJson = """
                 {
                   "assets": [
@@ -209,6 +237,27 @@ namespace CryoTray.Tests
                 try { UpdateService.ValidateUpdateManifest(manifestPath, tempDir, "0.0.104"); }
                 catch (InvalidOperationException) { rejectedTamperedHash = true; }
                 Assert(rejectedTamperedHash);
+
+                // Delta manifest validation with CryoTray.dll only + baseVersion check
+                string dllPath = Path.Combine(tempDir, "CryoTray.dll");
+                File.WriteAllText(dllPath, "delta-dll");
+                string dllHash = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(dllPath))).ToLowerInvariant();
+                string deltaManifestPath = Path.Combine(tempDir, "delta-manifest.json");
+                File.WriteAllText(deltaManifestPath, JsonSerializer.Serialize(new
+                {
+                    kind = "delta",
+                    baseVersion = "0.0.111",
+                    version = "0.0.112",
+                    files = new[] { "CryoTray.dll" },
+                    hashes = new Dictionary<string, string> { ["CryoTray.dll"] = dllHash },
+                    delete = Array.Empty<string>()
+                }));
+                UpdateService.ValidateUpdateManifest(deltaManifestPath, tempDir, "0.0.112", "0.0.111");
+
+                bool rejectedBaseMismatch = false;
+                try { UpdateService.ValidateUpdateManifest(deltaManifestPath, tempDir, "0.0.112", "0.0.110"); }
+                catch (InvalidOperationException) { rejectedBaseMismatch = true; }
+                Assert(rejectedBaseMismatch);
 
                 Console.WriteLine("PASSED");
                 return true;

@@ -2607,6 +2607,15 @@
                                FontSize="11"
                                TextWrapping="Wrap"
                                Margin="0,4,0,4"/>
+                    <CheckBox x:Name="ChkAutoInstallUpdates"
+                              Content="{DynamicResource Settings_AutoInstallUpdates}"
+                              Checked="SettingChanged"
+                              Unchecked="SettingChanged"/>
+                    <TextBlock Text="{DynamicResource Settings_AutoInstallUpdatesDesc}"
+                               Foreground="{DynamicResource TextTertiaryBrush}"
+                               FontSize="11"
+                               TextWrapping="Wrap"
+                               Margin="0,0,0,6"/>
                     <CheckBox x:Name="ChkSaveRollbackOnUpdate"
                               Content="{DynamicResource Settings_SaveRollbackOnUpdate}"
                               Checked="SettingChanged"

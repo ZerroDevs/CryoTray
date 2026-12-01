@@ -37,6 +37,7 @@ namespace CryoTray.Views
         private bool _confirmVisible;
         private int _scanVersion;
 
+        internal bool IsOperationBusy => _isScanning || _isCleaning;
         internal bool IsConfirmationVisibleForTest => _confirmVisible;
         internal bool IsClosedForTest => _isClosed;
         internal Func<string, bool>? ClosePromptForTest { get; set; }

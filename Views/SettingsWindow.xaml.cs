@@ -445,6 +445,7 @@ namespace CryoTray.Views
                 ? Visibility.Visible
                 : Visibility.Collapsed;
             ChkAutomaticUpdates.IsChecked = s.AutomaticUpdateChecks;
+            ChkAutoInstallUpdates.IsChecked = s.AutoInstallUpdates;
             ChkSaveRollbackOnUpdate.IsChecked = s.SaveRollbackOnUpdate;
             SelectComboByTag(CmbUpdateChannel, s.UpdateChannel);
             UpdateNotificationControlStates();
@@ -2318,6 +2319,7 @@ namespace CryoTray.Views
             s.PowerPlanDriftNoticeEnabled = ChkPowerPlanDriftNotice.IsChecked == true;
             s.ShowBatteryStatus = ChkShowBatteryStatus.IsChecked == true;
             s.AutomaticUpdateChecks = ChkAutomaticUpdates.IsChecked == true;
+            s.AutoInstallUpdates = ChkAutoInstallUpdates.IsChecked == true;
             s.SaveRollbackOnUpdate = ChkSaveRollbackOnUpdate.IsChecked == true;
             s.UpdateChannel = ReadComboTag(CmbUpdateChannel, "Stable");
 
@@ -2507,6 +2509,20 @@ namespace CryoTray.Views
                     ? Visibility.Visible
                     : Visibility.Collapsed;
             }
+
+            if (ChkAutoInstallUpdates != null)
+            {
+                ChkAutoInstallUpdates.IsEnabled = ChkAutomaticUpdates?.IsChecked == true;
+            }
+        }
+
+        internal void ApplyNotificationControlStatesForTest(bool automaticUpdates)
+        {
+            if (ChkAutomaticUpdates != null)
+            {
+                ChkAutomaticUpdates.IsChecked = automaticUpdates;
+            }
+            UpdateNotificationControlStates();
         }
 
         private void FanNamesToggle_Changed(object sender, RoutedEventArgs e)

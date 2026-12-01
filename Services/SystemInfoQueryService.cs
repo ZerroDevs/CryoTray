@@ -119,6 +119,18 @@ namespace CryoTray.Services
                         : LocalizationService.Get("Common_NotReported"))
                     : LocalizationService.Get("System_LoadingBootLog"),
                 TempStats = BuildTempStatsText(settings),
+                BatteryHealthSummary = FormatBatteryHealthSummary(
+                    BatteryTelemetryService.Read(),
+                    default),
+                BatteryPowerSummary = FormatBatteryPowerSummary(
+                    BatteryTelemetryService.Read(),
+                    BatteryTelemetryService.ReadLivePowerState()),
+                BatteryCoolingGainSummary = FormatBatteryCoolingGainSummary(
+                    BatteryTelemetryService.Read(),
+                    BatteryTelemetryService.ReadLivePowerState(),
+                    default,
+                    HardwareMonitorService.Instance.RingBuffer.GetRecentSamples(HardwareMonitorService.Instance.RingBuffer.Capacity),
+                    PowerPlanService.Instance.IsCoolingModeActive),
                 Monitors = cachedMonitors ?? LocalizationService.Get("System_LoadingMonitors"),
                 Network = cachedNetwork ?? LocalizationService.Get("System_LoadingNetwork"),
                 SystemErrors = hasBsod
@@ -210,6 +222,11 @@ namespace CryoTray.Services
                 }, cancellationToken)
                 : Task.FromResult<GpuDiagnosticsService.StaticGpuAdapterInfo?>(null);
 
+            var batterySummary = BatteryTelemetryService.Read();
+            Task<BatteryStaticSpecs> batterySpecsTask = batterySummary.HasBattery
+                ? Task.Run(() => BatteryTelemetryService.ReadStaticSpecs(forceRefresh), cancellationToken)
+                : Task.FromResult(default(BatteryStaticSpecs));
+
             await Task.WhenAll(
                 cpuTask,
                 osTask,
@@ -218,7 +235,8 @@ namespace CryoTray.Services
                 networkTask,
                 storageTask,
                 logCountersTask,
-                gpuStaticTask).ConfigureAwait(false);
+                gpuStaticTask,
+                batterySpecsTask).ConfigureAwait(false);
 
             cancellationToken.ThrowIfCancellationRequested();
 
@@ -229,6 +247,8 @@ namespace CryoTray.Services
             string network = await networkTask.ConfigureAwait(false);
             List<StorageInfoItem> storageDevices = await storageTask.ConfigureAwait(false);
             var logCounters = await logCountersTask.ConfigureAwait(false);
+            var batterySpecs = await batterySpecsTask.ConfigureAwait(false);
+            var batteryLive = batterySummary.HasBattery ? BatteryTelemetryService.ReadLivePowerState() : default;
             IReadOnlyList<string> gpuNames = needStaticGpu
                 ? GpuDiagnosticsService.GetCachedControllerNames()
                 : (cachedGpus ?? Array.Empty<string>());
@@ -274,6 +294,14 @@ namespace CryoTray.Services
                     ? LocalizationService.Format("System_SecondsFormat", $"{bootSeconds:0.0}")
                     : LocalizationService.Get("Common_NotReported"),
                 TempStats = BuildTempStatsText(liveSettings),
+                BatteryHealthSummary = FormatBatteryHealthSummary(batterySummary, batterySpecs),
+                BatteryPowerSummary = FormatBatteryPowerSummary(batterySummary, batteryLive),
+                BatteryCoolingGainSummary = FormatBatteryCoolingGainSummary(
+                    batterySummary,
+                    batteryLive,
+                    batterySpecs,
+                    HardwareMonitorService.Instance.RingBuffer.GetRecentSamples(HardwareMonitorService.Instance.RingBuffer.Capacity),
+                    PowerPlanService.Instance.IsCoolingModeActive),
                 Monitors = monitors,
                 Network = network,
                 SystemErrors = logCounters.BsodCount.HasValue
@@ -645,6 +673,109 @@ namespace CryoTray.Services
             }
 
             return LocalizationService.Get("Common_NotReported");
+        }
+
+        internal static string FormatBatteryHealthSummary(BatteryTelemetry summary, BatteryStaticSpecs specs)
+        {
+            if (!summary.HasBattery || !specs.Available)
+            {
+                return "";
+            }
+
+            int wear = specs.WearPercent ?? 0;
+            int health = Math.Clamp(100 - wear, 0, 100);
+            string baseText = LocalizationService.Format(
+                "System_BatteryHealthFormat",
+                health,
+                wear,
+                specs.FullChargedCapacityWh,
+                specs.DesignedCapacityWh);
+            if (specs.CycleCount.HasValue && specs.CycleCount.Value > 0)
+            {
+                baseText = $"{baseText} · {LocalizationService.Format("System_BatteryHealthCyclesSuffix", specs.CycleCount.Value)}";
+            }
+            return baseText;
+        }
+
+        internal static string FormatBatteryPowerSummary(BatteryTelemetry summary, BatteryLivePowerState live)
+        {
+            if (!summary.HasBattery)
+            {
+                return "";
+            }
+
+            var parts = new List<string>
+            {
+                $"{summary.Percent}%",
+                BatteryTelemetryService.GetStateLabel(summary)
+            };
+
+            if (live.Available && live.ChargeOrDischargeWatts.HasValue)
+            {
+                double w = live.ChargeOrDischargeWatts.Value;
+                if (w < -0.1)
+                {
+                    parts.Add(LocalizationService.Format("System_BatteryDischargingWatts", Math.Abs(w)));
+                }
+                else if (w > 0.1)
+                {
+                    parts.Add(LocalizationService.Format("System_BatteryChargingWatts", w));
+                }
+            }
+
+            if (live.Available && live.EstimatedRemaining.HasValue)
+            {
+                parts.Add(LocalizationService.Format("System_BatteryRemainingTime", FormatShortDuration(live.EstimatedRemaining.Value)));
+            }
+
+            return string.Join(" · ", parts.Where(p => !string.IsNullOrWhiteSpace(p)));
+        }
+
+        internal static string FormatBatteryCoolingGainSummary(
+            BatteryTelemetry summary,
+            BatteryLivePowerState live,
+            BatteryStaticSpecs specs,
+            IReadOnlyList<TelemetrySample> samples,
+            bool currentlyCooling)
+        {
+            if (!summary.HasBattery)
+            {
+                return "";
+            }
+
+            double capacityBasisWh = live.RemainingCapacityWh > 1.0
+                ? live.RemainingCapacityWh
+                : (specs.FullChargedCapacityWh > 1.0 ? specs.FullChargedCapacityWh : live.MaxCapacityWh);
+            if (capacityBasisWh <= 1.0)
+            {
+                return LocalizationService.Get("System_BatteryGainUnavailable");
+            }
+
+            double? dischargeW = live.Available && live.IsDischarging && live.ChargeOrDischargeWatts.HasValue
+                ? Math.Abs(live.ChargeOrDischargeWatts.Value)
+                : null;
+            var gain = BatteryTelemetryService.ComputeCoolingRuntimeGain(
+                samples,
+                capacityBasisWh,
+                dischargeW,
+                currentlyCooling);
+            if (!gain.HasComparison)
+            {
+                return LocalizationService.Get("System_BatteryGainUnavailable");
+            }
+
+            return LocalizationService.Format(
+                "System_BatteryGainFormat",
+                FormatShortDuration(gain.ExtraRuntime),
+                gain.PowerSavedWatts);
+        }
+
+        private static string FormatShortDuration(TimeSpan duration)
+        {
+            int totalMinutes = (int)Math.Max(1, Math.Round(duration.TotalMinutes));
+            int hours = totalMinutes / 60;
+            int mins = totalMinutes % 60;
+            return hours > 0 ? $"{hours}h {mins}m" : $"{mins}m";
         }
 
         public static string FormatUptime(TimeSpan uptime)
@@ -1278,6 +1409,18 @@ namespace CryoTray.Services
             sb.AppendLine(LocalizationService.Format("System_ReportLine", LocalizationService.Get("System_Uptime"), data.WindowsUptime));
             sb.AppendLine(LocalizationService.Format("System_ReportLine", LocalizationService.Get("System_StartupSpeed"), data.StartupSpeed));
             sb.AppendLine(LocalizationService.Format("System_ReportLine", LocalizationService.Get("System_ReportTempStats"), data.TempStats));
+            if (!string.IsNullOrEmpty(data.BatteryHealthSummary))
+            {
+                sb.AppendLine(LocalizationService.Format("System_ReportLine", LocalizationService.Get("System_BatteryHealth"), data.BatteryHealthSummary));
+            }
+            if (!string.IsNullOrEmpty(data.BatteryPowerSummary))
+            {
+                sb.AppendLine(LocalizationService.Format("System_ReportLine", LocalizationService.Get("System_BatteryPower"), data.BatteryPowerSummary));
+            }
+            if (!string.IsNullOrEmpty(data.BatteryCoolingGainSummary))
+            {
+                sb.AppendLine(LocalizationService.Format("System_ReportLine", LocalizationService.Get("System_BatteryCoolingGain"), data.BatteryCoolingGainSummary));
+            }
             if (!string.IsNullOrEmpty(data.FanSpeeds))
             {
                 sb.AppendLine(LocalizationService.Format(

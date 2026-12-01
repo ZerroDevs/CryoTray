@@ -198,6 +198,7 @@ namespace CryoTray.Models
 
         // Updates
         public bool AutomaticUpdateChecks { get; set; } = true;
+        public bool AutoInstallUpdates { get; set; } = false;
         public bool SaveRollbackOnUpdate { get; set; } = true;
         public string UpdateChannel { get; set; } = "Stable";
         public DateTime? LastUpdateCheckUtc { get; set; }

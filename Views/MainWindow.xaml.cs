@@ -149,11 +149,21 @@ namespace CryoTray.Views
             return brush;
         }
 
-        private static Pen GetCachedPen(Color color, double thickness, bool rounded = true)
+        private static readonly DashStyle ChartThresholdDashStyle = CreateFrozenDashStyle();
+
+        private static DashStyle CreateFrozenDashStyle()
+        {
+            var dash = new DashStyle(new[] { 4.0, 4.0 }, 0);
+            dash.Freeze();
+            return dash;
+        }
+
+        private static Pen GetCachedPen(Color color, double thickness, bool rounded = true, bool dashed = false)
         {
             ulong key = ((ulong)PackArgb(color) << 32)
-                | ((ulong)(int)Math.Round(thickness * 100.0) << 1)
-                | (rounded ? 1UL : 0UL);
+                | ((ulong)(int)Math.Round(thickness * 100.0) << 2)
+                | (rounded ? 1UL : 0UL)
+                | (dashed ? 2UL : 0UL);
             if (ChartPenCache.TryGetValue(key, out Pen? cached))
             {
                 return cached;
@@ -170,6 +180,10 @@ namespace CryoTray.Views
                 pen.StartLineCap = PenLineCap.Round;
                 pen.EndLineCap = PenLineCap.Round;
                 pen.LineJoin = PenLineJoin.Round;
+            }
+            if (dashed)
+            {
+                pen.DashStyle = ChartThresholdDashStyle;
             }
             pen.Freeze();
             ChartPenCache[key] = pen;
@@ -216,6 +230,8 @@ namespace CryoTray.Views
             }
 
             public DrawingContext OpenData() => _dataVisual.RenderOpen();
+
+            public double CurrentPixelsPerDip => VisualTreeHelper.GetDpi(this).PixelsPerDip;
 
             public void ClearData()
             {
@@ -490,6 +506,7 @@ namespace CryoTray.Views
             PowerPlanService.Instance.ProfileChanged += OnProfileChanged;
             HardwareMonitorService.Instance.TelemetryUpdated += OnTelemetryUpdated;
             KeepAwakeService.Instance.StatusChanged += OnUtilityTimerChanged;
+            GameReadyService.Instance.StateChanged += OnGameReadyStateChanged;
             DownloadTimerService.Instance.StatusChanged += OnDownloadTimerChanged;
             StartupDelayService.Instance.StatusChanged += OnCryoBootStatusChanged;
             if (System.Windows.Application.Current is App utilityApp)
@@ -562,6 +579,7 @@ namespace CryoTray.Views
             PowerPlanService.Instance.ProfileChanged -= OnProfileChanged;
             HardwareMonitorService.Instance.TelemetryUpdated -= OnTelemetryUpdated;
             KeepAwakeService.Instance.StatusChanged -= OnUtilityTimerChanged;
+            GameReadyService.Instance.StateChanged -= OnGameReadyStateChanged;
             DownloadTimerService.Instance.StatusChanged -= OnDownloadTimerChanged;
             StartupDelayService.Instance.StatusChanged -= OnCryoBootStatusChanged;
             if (System.Windows.Application.Current is App pauseApp)
@@ -1680,6 +1698,11 @@ namespace CryoTray.Views
             OnUtilityTimerChanged();
         }
 
+        private void OnGameReadyStateChanged(bool _)
+        {
+            OnUtilityTimerChanged();
+        }
+
         private void RefreshActiveUtilityBar(bool updateHeight)
         {
             if (ActiveUtilityBar == null || TxtActiveUtilityStatus == null)
@@ -1688,6 +1711,7 @@ namespace CryoTray.Views
             }
 
             bool keepActive = KeepAwakeService.Instance.IsActive;
+            bool gameReadyActive = GameReadyService.Instance.IsActive;
             bool downloadActive = DownloadTimerService.Instance.IsArmed;
             bool cryoBootActive = StartupDelayService.Instance.IsQueueActive;
             DateTime? pausedUntil = (System.Windows.Application.Current as App)?.CoolingPausedUntilUtc;
@@ -1719,7 +1743,7 @@ namespace CryoTray.Views
                 }
             }
 
-            if (!keepActive && !downloadActive && !cryoBootActive && !pauseRemaining.HasValue)
+            if (!keepActive && !gameReadyActive && !downloadActive && !cryoBootActive && !pauseRemaining.HasValue)
             {
                 CollapseUtilityBar();
                 return;
@@ -1728,7 +1752,7 @@ namespace CryoTray.Views
             KeepAwakeStatus? keepStatus = keepActive ? KeepAwakeService.Instance.GetStatus() : null;
             DownloadTimerStatus? downloadStatus = downloadActive ? DownloadTimerService.Instance.CurrentStatus : null;
             CryoBootQueueStatus? cryoBootStatus = cryoBootActive ? StartupDelayService.Instance.CurrentStatus : null;
-            var (text, primaryKind, anyActive) = FormatActiveUtilityDisplay(keepStatus, downloadStatus, pauseRemaining, cryoBootStatus);
+            var (text, primaryKind, anyActive) = FormatActiveUtilityDisplay(keepStatus, downloadStatus, pauseRemaining, cryoBootStatus, gameReadyActive);
             if (!anyActive)
             {
                 CollapseUtilityBar();
@@ -1767,7 +1791,8 @@ namespace CryoTray.Views
             KeepAwakeStatus? keepStatus,
             DownloadTimerStatus? downloadStatus,
             TimeSpan? pauseRemaining,
-            CryoBootQueueStatus? cryoBootStatus = null)
+            CryoBootQueueStatus? cryoBootStatus = null,
+            bool gameReadyActive = false)
         {
             var segments = new List<string>(4);
             string primaryKind = "";
@@ -1821,6 +1846,16 @@ namespace CryoTray.Views
                 segments.Add(LocalizationService.Format("Main_ActiveTimer_CoolingPause", mins));
             }
 
+            if (gameReadyActive)
+            {
+                if (primaryKind.Length == 0)
+                {
+                    primaryKind = "gameready";
+                }
+
+                segments.Add(LocalizationService.Get("Main_ActiveTimer_GameReady"));
+            }
+
             return segments.Count == 0
                 ? ("", "", false)
                 : (string.Join(" · ", segments), primaryKind, true);
@@ -1832,6 +1867,7 @@ namespace CryoTray.Views
             "cryoboot" => LocalizationService.Get("Main_ActiveTimer_StopCryoBoot"),
             "keepawake" => LocalizationService.Get("Tray_KeepAwakeStop"),
             "pause" => LocalizationService.Get("Tray_ResumeCoolingNow"),
+            "gameready" => LocalizationService.Get("Main_ActiveTimer_StopGameReady"),
             _ => LocalizationService.Get("Main_ActiveTimer_StopAutomation")
         };
 
@@ -1881,6 +1917,9 @@ namespace CryoTray.Views
                     break;
                 case "pause":
                     (System.Windows.Application.Current as App)?.CancelCoolingPause(resumeCooling: true, forceResume: true);
+                    break;
+                case "gameready":
+                    GameReadyService.Instance.SetActive(false);
                     break;
             }
 
@@ -2737,8 +2776,16 @@ namespace CryoTray.Views
             Color gridColor = ThemeService.GetColor("ChartGridBrush");
             Color labelColor = ThemeService.GetColor("TextTertiaryBrush");
 
+            var currentSettings = SettingsService.Instance.Current;
+            double cpuThresholdC = Math.Clamp(currentSettings.HighTempThresholdCpu, 40, 110);
+            bool cpuAlertsEnabled = !currentSettings.MuteTemperatureAlerts;
+            Color thresholdBaseColor = ThemeService.GetColor("WarningTextBrush");
+            Color thresholdColor = Color.FromArgb(cpuAlertsEnabled ? (byte)118 : (byte)52, thresholdBaseColor.R, thresholdBaseColor.G, thresholdBaseColor.B);
+            string thresholdTag = !isSmall && cpuAlertsEnabled ? FormatScaleTemperature(cpuThresholdC, isFahrenheit) : "";
+
             ChartVisualHost host = GetOrCreateChartHost(plotCanvas);
-            string gridSig = $"CPU|{isSmall}|{w:F1}|{h:F1}|{PackArgb(gridColor)}|{PackArgb(labelColor)}|{maxLabel}|{minLabel}";
+            string gridSig = $"CPU|{isSmall}|{w:F1}|{h:F1}|{PackArgb(gridColor)}|{PackArgb(labelColor)}|{maxLabel}|{minLabel}|{cpuThresholdC:F0}|{cpuAlertsEnabled}|{PackArgb(thresholdColor)}";
+            double padY = isSmall ? 4.0 : 8.0;
             host.RenderGridIfChanged(gridSig, (dc, dpi) =>
             {
                 Pen gridPen = GetCachedPen(gridColor, 1, rounded: false);
@@ -2753,6 +2800,8 @@ namespace CryoTray.Views
                     DrawChartScaleLabel(dc, maxLabel, 1, labelBrush, dpi);
                     DrawChartScaleLabel(dc, minLabel, plotH - 13, labelBrush, dpi);
                 }
+
+                DrawChartThresholdGuide(dc, w, plotH, padY, minT, maxT, cpuThresholdC, thresholdColor, thresholdTag, dpi);
             });
 
             var samples = HardwareMonitorService.Instance.RingBuffer.GetRecentSamples(_timeframeSamples)
@@ -2774,11 +2823,13 @@ namespace CryoTray.Views
 
             unavailableText.Visibility = Visibility.Collapsed;
 
-            double padY = isSmall ? 4.0 : 8.0;
             int n = samples.Count;
             double stepX = w / Math.Max(1, n - 1);
             int maxPoints = Math.Max(16, (int)Math.Ceiling(w * 2));
             _cpuChartEvents = SessionReportService.GetChartEvents(samples).ToList();
+
+            var peak = FindChartPeak(samples, sample => sample.CpuTemp);
+            double chartDpi = !isSmall ? host.CurrentPixelsPerDip : 1.0;
 
             using (DrawingContext dc = host.OpenData())
             {
@@ -2805,6 +2856,18 @@ namespace CryoTray.Views
                 }
 
                 DrawChartEventMarkers(dc, w, samples, _cpuChartEvents, stepX, plotH, isSmall);
+
+                if (peak.Index >= 0)
+                {
+                    PowerProfileDefinition peakProfile = GetCpuSampleProfile(samples[peak.Index]);
+                    Color dotColor = cpuAlertsEnabled && peak.Value >= cpuThresholdC
+                        ? ThemeService.GetColor("DangerTextBrush")
+                        : (SystemParameters.HighContrast ? ThemeService.GetColor("ChartLineBrush") : ParseColor(peakProfile.Palette.ChartLine));
+                    double px = peak.Index * stepX;
+                    double py = MapChartValueToY(peak.Value, minT, maxT, plotH, padY);
+                    string peakLabel = !isSmall && w >= 120 ? FormatScaleTemperature(peak.Value, isFahrenheit) : "";
+                    DrawChartPeakMarker(dc, px, py, w, plotH, dotColor, ThemeService.GetColor("CardBackgroundBrush"), peakLabel, chartDpi);
+                }
             }
 
             if (_cpuHoverActive && _cpuHoverSmall == isSmall)
@@ -2840,6 +2903,121 @@ namespace CryoTray.Views
                 foreground,
                 pixelsPerDip);
             dc.DrawText(ft, new Point(4, top));
+        }
+
+        internal static double MapChartValueToY(double value, double minValue, double maxValue, double plotHeight, double padY)
+        {
+            double span = Math.Max(1.0, maxValue - minValue);
+            double norm = Math.Clamp((value - minValue) / span, 0.0, 1.0);
+            double usable = Math.Max(1.0, plotHeight - (padY * 2.0));
+            return plotHeight - (norm * usable + padY);
+        }
+
+        internal static (int Index, double Value) FindChartPeak(
+            IReadOnlyList<TelemetrySample> samples,
+            Func<TelemetrySample, double> selector)
+        {
+            if (samples == null || samples.Count == 0)
+            {
+                return (-1, double.NaN);
+            }
+
+            int bestIndex = -1;
+            double bestValue = double.NegativeInfinity;
+            for (int i = 0; i < samples.Count; i++)
+            {
+                double val = selector(samples[i]);
+                if (double.IsFinite(val) && val > bestValue)
+                {
+                    bestValue = val;
+                    bestIndex = i;
+                }
+            }
+
+            return bestIndex >= 0 ? (bestIndex, bestValue) : (-1, double.NaN);
+        }
+
+        private static void DrawChartThresholdGuide(
+            DrawingContext dc,
+            double width,
+            double plotHeight,
+            double padY,
+            double minValue,
+            double maxValue,
+            double thresholdValue,
+            Color lineColor,
+            string? tagLabel,
+            double pixelsPerDip)
+        {
+            if (width <= 8 ||
+                plotHeight <= 8 ||
+                !double.IsFinite(thresholdValue) ||
+                thresholdValue <= minValue ||
+                thresholdValue >= maxValue)
+            {
+                return;
+            }
+
+            double y = MapChartValueToY(thresholdValue, minValue, maxValue, plotHeight, padY);
+            Pen guidePen = GetCachedPen(lineColor, 1.0, rounded: false, dashed: true);
+            dc.DrawLine(guidePen, new Point(0, y), new Point(width, y));
+
+            if (!string.IsNullOrEmpty(tagLabel) && width >= 90)
+            {
+                var ft = new FormattedText(
+                    tagLabel,
+                    CultureInfo.InvariantCulture,
+                    FlowDirection.LeftToRight,
+                    ChartScaleTypeface,
+                    8.5,
+                    GetCachedSolidBrush(lineColor),
+                    pixelsPerDip);
+                double labelTop = y >= ft.Height + 3 ? y - ft.Height - 1 : y + 2;
+                double labelLeft = Math.Max(4.0, width - ft.Width - 4.0);
+                dc.DrawText(ft, new Point(labelLeft, labelTop));
+            }
+        }
+
+        private static void DrawChartPeakMarker(
+            DrawingContext dc,
+            double x,
+            double y,
+            double width,
+            double plotHeight,
+            Color dotColor,
+            Color haloColor,
+            string? label,
+            double pixelsPerDip)
+        {
+            if (width <= 8 || plotHeight <= 8 || !double.IsFinite(x) || !double.IsFinite(y))
+            {
+                return;
+            }
+
+            var center = new Point(Math.Clamp(x, 3.0, width - 3.0), Math.Clamp(y, 3.0, plotHeight - 3.0));
+            dc.DrawEllipse(
+                GetCachedSolidBrush(dotColor),
+                GetCachedPen(haloColor, 1.25, rounded: true),
+                center,
+                3.0,
+                3.0);
+
+            if (!string.IsNullOrEmpty(label) && width >= 90)
+            {
+                var ft = new FormattedText(
+                    label,
+                    CultureInfo.InvariantCulture,
+                    FlowDirection.LeftToRight,
+                    ChartScaleTypeface,
+                    9.0,
+                    GetCachedSolidBrush(dotColor),
+                    pixelsPerDip);
+                double labelLeft = center.X + 6.0 + ft.Width <= width - 26.0
+                    ? center.X + 6.0
+                    : Math.Max(26.0, center.X - ft.Width - 6.0);
+                double labelTop = Math.Clamp(center.Y - (ft.Height * 0.5), 1.0, Math.Max(1.0, plotHeight - ft.Height - 1.0));
+                dc.DrawText(ft, new Point(labelLeft, labelTop));
+            }
         }
 
         private static PowerProfileDefinition GetCpuSampleProfile(TelemetrySample sample)
@@ -3109,14 +3287,27 @@ namespace CryoTray.Views
             string minLabel = GpuScaleText(minValue);
             Color gridColor = ThemeService.GetColor("ChartGridBrush");
             Color labelColor = ThemeService.GetColor("TextTertiaryBrush");
+            var currentSettings = SettingsService.Instance.Current;
+            bool showGpuThreshold = metric == "Temperature";
+            double gpuThresholdC = Math.Clamp(currentSettings.HighTempThresholdGpu, 40, 110);
+            bool gpuAlertsEnabled = !currentSettings.MuteTemperatureAlerts;
+            Color thresholdBaseColor = ThemeService.GetColor("WarningTextBrush");
+            Color thresholdColor = Color.FromArgb(gpuAlertsEnabled ? (byte)112 : (byte)50, thresholdBaseColor.R, thresholdBaseColor.G, thresholdBaseColor.B);
+            string thresholdTag = showGpuThreshold && gpuAlertsEnabled && w >= 120
+                ? FormatScaleTemperature(gpuThresholdC, isFahrenheit)
+                : "";
 
-            string gridSig = $"GPU|{w:F1}|{h:F1}|{PackArgb(gridColor)}|{PackArgb(labelColor)}|{maxLabel}|{minLabel}";
+            string gridSig = $"GPU|{metric}|{w:F1}|{h:F1}|{PackArgb(gridColor)}|{PackArgb(labelColor)}|{maxLabel}|{minLabel}|{(showGpuThreshold ? gpuThresholdC.ToString("F0", CultureInfo.InvariantCulture) : "none")}|{gpuAlertsEnabled}|{PackArgb(thresholdColor)}";
             host.RenderGridIfChanged(gridSig, (dc, dpi) =>
             {
                 DrawGridLinesCore(dc, w, h, horizontalBands: 2, verticalBands: 4, GetCachedPen(gridColor, 1, rounded: false));
                 Brush labelBrush = GetCachedSolidBrush(Color.FromArgb((byte)Math.Round(labelColor.A * 0.7), labelColor.R, labelColor.G, labelColor.B));
                 DrawChartScaleLabel(dc, maxLabel, 1, labelBrush, dpi);
                 DrawChartScaleLabel(dc, minLabel, h - 13, labelBrush, dpi);
+                if (showGpuThreshold)
+                {
+                    DrawChartThresholdGuide(dc, w, h, 4.0, minValue, maxValue, gpuThresholdC, thresholdColor, thresholdTag, dpi);
+                }
             });
 
             double stepX = w / Math.Max(1, samples.Count - 1);
@@ -3136,15 +3327,16 @@ namespace CryoTray.Views
             foreach (int index in reducedIndices)
             {
                 TryGetGpuChartValue(samples[index], metric, activeGpuId, out double value);
-                double norm = (value - minValue) / Math.Max(1, maxValue - minValue);
-                norm = Math.Clamp(norm, 0, 1);
-                double y = h - (norm * (h - 8) + 4);
+                double y = MapChartValueToY(value, minValue, maxValue, h, 4.0);
                 double x = index * stepX;
                 linePoints.Add(new Point(x, y));
             }
 
             Color accent = ResolveGpuChartColor(metric);
             _gpuChartEvents = SessionReportService.GetChartEvents(samples).ToList();
+            var gpuPeak = FindChartPeak(samples, sample =>
+                TryGetGpuChartValue(sample, metric, activeGpuId, out double val) ? val : double.NaN);
+            double gpuDpi = host.CurrentPixelsPerDip;
 
             using (DrawingContext dc = host.OpenData())
             {
@@ -3161,6 +3353,17 @@ namespace CryoTray.Views
                 }
 
                 DrawChartEventMarkers(dc, w, samples, _gpuChartEvents, stepX, h, compact: true);
+
+                if (gpuPeak.Index >= 0)
+                {
+                    Color peakDotColor = showGpuThreshold && gpuAlertsEnabled && gpuPeak.Value >= gpuThresholdC
+                        ? ThemeService.GetColor("DangerTextBrush")
+                        : accent;
+                    double px = gpuPeak.Index * stepX;
+                    double py = MapChartValueToY(gpuPeak.Value, minValue, maxValue, h, 4.0);
+                    string peakText = w >= 120 ? GpuScaleText(gpuPeak.Value) : "";
+                    DrawChartPeakMarker(dc, px, py, w, h, peakDotColor, ThemeService.GetColor("CardBackgroundBrush"), peakText, gpuDpi);
+                }
             }
 
             if (_gpuHoverActive)

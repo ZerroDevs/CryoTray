@@ -355,7 +355,136 @@ jobs:
           } | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath "$updateStage\update-manifest.json" -Encoding utf8
           Compress-Archive -Path "$updateStage\*" -DestinationPath "release\$updateZipName" -Force
 
+          $artifactsToHash = [System.Collections.Generic.List[string]]::new()
           foreach ($artifact in @($zipName, $setupName, $liteZipName, $liteSetupName, $updateZipName)) {
+            $artifactsToHash.Add($artifact)
+          }
+
+          function New-DeltaPatchPackage(
+            [string]$StageSourceDir,
+            [string[]]$AllFiles,
+            [hashtable]$AllHashes,
+            [hashtable]$PrevHashes,
+            [string[]]$DeleteFiles,
+            [string]$BaseVersion,
+            [string]$TargetVersion,
+            [string]$Edition,
+            [string]$OutZipName
+          ) {
+            if ([string]::IsNullOrWhiteSpace($BaseVersion) -or $PrevHashes.Count -eq 0) {
+              return $false
+            }
+
+            $deltaFiles = [System.Collections.Generic.List[string]]::new()
+            $deltaHashes = [ordered]@{}
+            foreach ($file in $AllFiles) {
+              if (-not $PrevHashes.ContainsKey($file) -or $PrevHashes[$file] -ne $AllHashes[$file]) {
+                $deltaFiles.Add($file)
+                $deltaHashes[$file] = $AllHashes[$file]
+              }
+            }
+
+            if ($deltaFiles.Count -eq 0 -and $DeleteFiles.Count -eq 0) {
+              return $false
+            }
+
+            if (-not $deltaFiles.Contains("CryoTray.dll") -and $AllHashes.Contains("CryoTray.dll")) {
+              $deltaFiles.Add("CryoTray.dll")
+              $deltaHashes["CryoTray.dll"] = $AllHashes["CryoTray.dll"]
+            }
+
+            $patchStage = "release\patch-stage-$Edition"
+            if (Test-Path -LiteralPath $patchStage) {
+              Remove-Item -LiteralPath $patchStage -Recurse -Force
+            }
+            New-Item -ItemType Directory -Path $patchStage -Force | Out-Null
+
+            foreach ($file in $deltaFiles) {
+              $src = Join-Path $StageSourceDir $file
+              $dst = Join-Path $patchStage $file
+              $dstParent = Split-Path -Parent $dst
+              if (-not (Test-Path -LiteralPath $dstParent)) {
+                New-Item -ItemType Directory -Path $dstParent -Force | Out-Null
+              }
+              Copy-Item -LiteralPath $src -Destination $dst -Force
+            }
+
+            [ordered]@{
+              kind = "delta"
+              edition = $Edition
+              baseVersion = $BaseVersion
+              version = $TargetVersion
+              files = @($deltaFiles)
+              hashes = $deltaHashes
+              delete = @($DeleteFiles)
+            } | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath "$patchStage\update-manifest.json" -Encoding utf8
+
+            Compress-Archive -Path "$patchStage\*" -DestinationPath "release\$OutZipName" -Force
+            return $true
+          }
+
+          if ($previousTag) {
+            $prevVersion = $previousTag.TrimStart('v')
+            $prevFullHashes = @{}
+            $prevFullManifestPath = "release\previous-update-payload\update-manifest.json"
+            if (Test-Path -LiteralPath $prevFullManifestPath) {
+              $prevManifestObj = Get-Content -LiteralPath $prevFullManifestPath -Raw | ConvertFrom-Json
+              if ($null -ne $prevManifestObj.hashes) {
+                foreach ($prop in @($prevManifestObj.hashes.PSObject.Properties)) {
+                  $prevFullHashes[([string]$prop.Name).Replace('\','/')] = ([string]$prop.Value).ToLowerInvariant()
+                }
+              }
+            } elseif (Test-Path -LiteralPath "release\previous-update-payload") {
+              $prevFullRoot = (Resolve-Path -LiteralPath "release\previous-update-payload").Path
+              foreach ($f in (Get-ChildItem -LiteralPath $prevFullRoot -Recurse -File)) {
+                $rel = $f.FullName.Substring($prevFullRoot.Length + 1).Replace('\', '/')
+                $prevFullHashes[$rel] = (Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+              }
+            }
+
+            $fullPatchName = "CryoTray-Patch-$version-from-$prevVersion.zip"
+            if (New-DeltaPatchPackage -StageSourceDir $updateStagePath -AllFiles $updateFiles -AllHashes $hashes -PrevHashes $prevFullHashes -DeleteFiles $delete -BaseVersion $prevVersion -TargetVersion $version -Edition "full" -OutZipName $fullPatchName) {
+              $artifactsToHash.Add($fullPatchName)
+            }
+
+            $prevLiteDir = "release\previous-lite"
+            $prevLitePayload = "release\previous-lite-payload"
+            if (Test-Path -LiteralPath $prevLiteDir) { Remove-Item -LiteralPath $prevLiteDir -Recurse -Force }
+            if (Test-Path -LiteralPath $prevLitePayload) { Remove-Item -LiteralPath $prevLitePayload -Recurse -Force }
+            New-Item -ItemType Directory -Path $prevLiteDir -Force | Out-Null
+            gh release download $previousTag --pattern "CryoTray-Lite-*-win-x64.zip" --dir $prevLiteDir --clobber 2>$null
+            $prevLiteZip = Get-ChildItem -LiteralPath $prevLiteDir -Filter "CryoTray-Lite-*.zip" | Select-Object -First 1
+            if ($prevLiteZip) {
+              Expand-Archive -LiteralPath $prevLiteZip.FullName -DestinationPath $prevLitePayload -Force
+              $prevLiteRoot = (Resolve-Path -LiteralPath $prevLitePayload).Path
+              $prevLiteHashes = @{}
+              $prevLiteAssets = @()
+              foreach ($f in (Get-ChildItem -LiteralPath $prevLiteRoot -Recurse -File)) {
+                $rel = $f.FullName.Substring($prevLiteRoot.Length + 1).Replace('\', '/')
+                $prevLiteAssets += $rel
+                $prevLiteHashes[$rel] = (Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+              }
+
+              $liteStagePath = (Resolve-Path -LiteralPath "publish\win-x64-lite").Path
+              $liteFiles = @(Get-ChildItem -LiteralPath $liteStagePath -Recurse -File | ForEach-Object {
+                $_.FullName.Substring($liteStagePath.Length + 1).Replace('\', '/')
+              })
+              $liteSet = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+              foreach ($f in $liteFiles) { [void]$liteSet.Add($f) }
+              $liteDelete = @($prevLiteAssets | Where-Object { -not [string]::IsNullOrWhiteSpace($_) -and -not $liteSet.Contains($_) } | Sort-Object -Unique)
+              $liteHashes = [ordered]@{}
+              foreach ($f in $liteFiles) {
+                $liteHashes[$f] = (Get-FileHash -LiteralPath (Join-Path $liteStagePath $f) -Algorithm SHA256).Hash.ToLowerInvariant()
+              }
+
+              $litePatchName = "CryoTray-Lite-Patch-$version-from-$prevVersion.zip"
+              if (New-DeltaPatchPackage -StageSourceDir $liteStagePath -AllFiles $liteFiles -AllHashes $liteHashes -PrevHashes $prevLiteHashes -DeleteFiles $liteDelete -BaseVersion $prevVersion -TargetVersion $version -Edition "lite" -OutZipName $litePatchName) {
+                $artifactsToHash.Add($litePatchName)
+              }
+            }
+          }
+
+          foreach ($artifact in $artifactsToHash) {
             $hash = (Get-FileHash -LiteralPath "release\$artifact" -Algorithm SHA256).Hash.ToLowerInvariant()
             "$hash  $artifact" | Set-Content -LiteralPath "release\$artifact.sha256" -Encoding ascii
           }
@@ -415,7 +544,14 @@ jobs:
             "release\$liteZipName",
             "release\$liteZipName.sha256",
             "release\$updateZipName",
-            "release\$updateZipName.sha256",
+            "release\$updateZipName.sha256"
+          )
+
+          foreach ($patchArtifact in (Get-ChildItem -Path "release" -Filter "CryoTray*Patch-$version-from-*.zip*" | Sort-Object Name)) {
+            $arguments += $patchArtifact.FullName
+          }
+
+          $arguments += @(
             "--title", "CryoTray $tag",
             "--notes-file", "release\notes.md"
           )

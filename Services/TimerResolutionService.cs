@@ -84,6 +84,7 @@ namespace CryoTray.Services
             _started = true;
             SettingsService.Instance.SettingsChanged += OnSettingsChanged;
             AutopilotService.Instance.StateChanged += OnAutopilotStateChanged;
+            GameReadyService.Instance.StateChanged += OnGameReadyStateChanged;
             SystemEvents.PowerModeChanged += OnPowerModeChanged;
             ApplyCore();
         }
@@ -124,12 +125,37 @@ namespace CryoTray.Services
             ApplyCore();
         }
 
+        private void OnGameReadyStateChanged(bool _)
+        {
+            ApplyCore();
+        }
+
         private void OnPowerModeChanged(object sender, PowerModeChangedEventArgs e)
         {
             if (e.Mode == PowerModes.StatusChange || e.Mode == PowerModes.Resume)
             {
                 ApplyCore();
             }
+        }
+
+        internal static (bool ShouldHold, uint DesiredHundredNs, bool PausedForBattery) EvaluateHoldPolicy(
+            TimerResolutionMode mode,
+            bool autopilotActive,
+            bool gameReadyActive,
+            int configuredHundredNs,
+            bool pauseOnBattery,
+            bool onBattery)
+        {
+            bool aimingForResolution = mode == TimerResolutionMode.AlwaysOn ||
+                (mode == TimerResolutionMode.AutopilotOnly && autopilotActive) ||
+                gameReadyActive;
+            bool paused = aimingForResolution && pauseOnBattery && onBattery;
+            bool shouldHold = aimingForResolution && !paused;
+            uint normalizedConfigured = NormalizeTarget(configuredHundredNs);
+            uint desired = gameReadyActive
+                ? Math.Min(normalizedConfigured, RequestedHalfMs)
+                : normalizedConfigured;
+            return (shouldHold, desired, paused);
         }
 
         private void ApplyCore()
@@ -141,12 +167,14 @@ namespace CryoTray.Services
 
             var settings = SettingsService.Instance.Current;
             TimerResolutionMode mode = ParseMode(settings.TimerResolutionMode);
-            bool aimingForResolution = mode == TimerResolutionMode.AlwaysOn ||
-                (mode == TimerResolutionMode.AutopilotOnly &&
-                 AutopilotService.Instance.CurrentState.IsActive);
             bool onBattery = IsOnBattery();
-            bool pauseForBattery = settings.TimerResolutionPauseOnBattery && onBattery;
-            bool shouldHold = aimingForResolution && !pauseForBattery;
+            var (shouldHold, desiredTarget, pausedForBattery) = EvaluateHoldPolicy(
+                mode,
+                AutopilotService.Instance.CurrentState.IsActive,
+                GameReadyService.Instance.IsActive,
+                settings.TimerResolutionHundredNs,
+                settings.TimerResolutionPauseOnBattery,
+                onBattery);
 
             bool changed;
             lock (_sync)
@@ -157,8 +185,7 @@ namespace CryoTray.Services
 
                 if (shouldHold && TryQuery(out uint minimum, out uint maximum, out _))
                 {
-                    uint desired = NormalizeTarget(settings.TimerResolutionHundredNs);
-                    desired = ClampToHardware(desired, minimum, maximum);
+                    uint desired = ClampToHardware(desiredTarget, minimum, maximum);
 
                     if (!_isHoldingResolution || _lastRequested != desired)
                     {
@@ -175,7 +202,7 @@ namespace CryoTray.Services
                     ReleaseLocked();
                 }
 
-                _pausedOnBattery = pauseForBattery && aimingForResolution;
+                _pausedOnBattery = pausedForBattery;
 
                 changed = previousHolding != _isHoldingResolution ||
                     previousRequested != (_isHoldingResolution ? ToMilliseconds(_lastRequested) : null) ||
@@ -357,6 +384,7 @@ namespace CryoTray.Services
             {
                 SettingsService.Instance.SettingsChanged -= OnSettingsChanged;
                 AutopilotService.Instance.StateChanged -= OnAutopilotStateChanged;
+                GameReadyService.Instance.StateChanged -= OnGameReadyStateChanged;
                 SystemEvents.PowerModeChanged -= OnPowerModeChanged;
             }
             catch

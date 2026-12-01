@@ -4,7 +4,18 @@ Reuse these before adding a duplicate helper. Update this file when adding share
 
 - Target framework (2026-11-25): the project targets `net10.0-windows` (LTS) after the .NET 8 end of support on 2026-11-10. That retarget changed no function, type, or signature.
 
-- Remaining candidates without contracts: chart peak/threshold insights, quiet hours, battery health/runtime, native tray hosting, and tray layout self-check.
+- Remaining candidates without contracts: quiet hours, native tray hosting, and tray layout self-check.
+
+## Game Ready Mode Contracts (2026-12-01)
+
+- `GameReadyService.Instance` (`SetActive(bool, bool)`, `Toggle()`, `ReleaseForExit()`, `ResolveTargetProfile(AppSettings?)`, `ResolveRestoreProfileKey(bool, string?, AppSettings?)`): single runtime-only gaming session coordinator orchestrating Gaming plan switch, Standby-only RAM flush (`MemoryOptimizerService.OptimizeAsync(..., overrideFreeWorkingSets, overrideClearStandby)`), and `0.5 ms` NT timer hold (`TimerResolutionService.EvaluateHoldPolicy`).
+- `TrayIconManager.RefreshGameReadyCheck()`, `CliCommandKind.GameReadyOn`/`Off`/`Toggle`, and 5-arg `MainWindow.FormatActiveUtilityDisplay(..., bool gameReadyActive = false)` + `ResolveActiveUtilityStopTooltip("gameready")`: canonical tray checkbox, CLI pipe control, and dashboard status banner hooks for Game Ready Mode.
+
+## Delta Patch, Battery Health & Chart Guide Contracts (2026-12-01)
+
+- `UpdateService.SelectDeltaPatchAsset(JsonElement, string currentVersion, bool? isSelfContainedOverride)`, `ValidateUpdateManifest(..., string? currentVersion)`, `CanRunIdleAutoUpdate(AutoUpdateIdleConditions)`, and `ReleaseInfo.CreateFallbackRelease()`: delta patch selection/validation with base-version verification and full-asset fallback, plus pure idle auto-install safety gating wired via `App.TryRunIdleAutoUpdateIfDue()`.
+- `BatteryTelemetryService.ReadLivePowerState()`, `ParseSystemBatteryState(...)`, `ReadStaticSpecs(bool forceRefresh)`, `ComputeWearPercent(uint, uint)`, and `ComputeCoolingRuntimeGain(...)` + `SystemInfoQueryService.FormatBatteryHealthSummary`/`FormatBatteryPowerSummary`/`FormatBatteryCoolingGainSummary`: on-demand laptop battery wear %, live charge/discharge W, and RingBuffer-based Cooling runtime gain without background polling.
+- `MainWindow.MapChartValueToY(double, double, double, double, double)` and `FindChartPeak(IReadOnlyList<TelemetrySample>, Func<TelemetrySample, double>)`: shared chart Y-coordinate mapping and `O(N)` peak detection powering cached `_gridVisual` dashed alert threshold guides and `_dataVisual` peak markers across CPU and GPU charts.
 
 ## Stress Test Non-Blocking Switch & Win32 Power Duplication Contracts (2026-12-01)
 

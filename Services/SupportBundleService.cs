@@ -88,6 +88,7 @@ namespace CryoTray.Services
                 settings.Theme,
                 settings.TemperatureUnit,
                 settings.AutomaticUpdateChecks,
+                settings.AutoInstallUpdates,
                 settings.SaveRollbackOnUpdate,
                 settings.UpdateChannel,
                 settings.PreferredCoolingProfile,

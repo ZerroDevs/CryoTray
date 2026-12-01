@@ -543,6 +543,18 @@ namespace CryoTray.Views
                 LocalizationService.Get("System_TempStats"),
                 _data.TempStats,
                 detail: LocalizationService.Get("System_TempStatsDetail"));
+            if (!string.IsNullOrEmpty(_data.BatteryHealthSummary))
+            {
+                AddRow(LocalizationService.Get("System_BatteryHealth"), _data.BatteryHealthSummary);
+            }
+            if (!string.IsNullOrEmpty(_data.BatteryPowerSummary))
+            {
+                AddRow(LocalizationService.Get("System_BatteryPower"), _data.BatteryPowerSummary);
+            }
+            if (!string.IsNullOrEmpty(_data.BatteryCoolingGainSummary))
+            {
+                AddRow(LocalizationService.Get("System_BatteryCoolingGain"), _data.BatteryCoolingGainSummary);
+            }
             bool showFanSpeeds = SettingsService.Instance.Current.ShowFanSpeeds;
             if (showFanSpeeds || !string.IsNullOrWhiteSpace(_highlightFanKey))
             {

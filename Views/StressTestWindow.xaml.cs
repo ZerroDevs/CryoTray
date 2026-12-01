@@ -32,6 +32,8 @@ namespace CryoTray.Views
 
         private bool _isRunning;
         private bool _isClosing;
+
+        internal bool IsTestRunning => _isRunning;
         private CancellationTokenSource? _testCts;
         private readonly DispatcherTimer _timer;
         private DispatcherTimer? _copyFeedbackTimer;

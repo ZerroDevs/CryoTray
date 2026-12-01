@@ -290,7 +290,9 @@ namespace CryoTray.Services
         /// <summary>Runs enabled RAM cleanup commands asynchronously off the UI thread.</summary>
         public async Task<MemoryOptimizationResult?> OptimizeAsync(
             MemoryOptimizationTrigger trigger,
-            CancellationToken cancellationToken = default)
+            CancellationToken cancellationToken = default,
+            bool? overrideFreeWorkingSets = null,
+            bool? overrideClearStandby = null)
         {
             if (_disposed)
             {
@@ -303,9 +305,11 @@ namespace CryoTray.Services
             }
 
             var settings = SettingsService.Instance.Current;
-            bool freeWorkingSets = settings.RamFreeWorkingSets;
-            bool clearStandby = settings.RamClearStandby;
-            bool clearClipboard = settings.RamClearClipboard;
+            bool freeWorkingSets = overrideFreeWorkingSets ?? settings.RamFreeWorkingSets;
+            bool clearStandby = overrideClearStandby ?? settings.RamClearStandby;
+            bool clearClipboard = overrideFreeWorkingSets.HasValue || overrideClearStandby.HasValue
+                ? false
+                : settings.RamClearClipboard;
             bool showNotification = settings.RamShowNotification && !settings.MuteTemperatureAlerts &&
                                     !settings.DisableAllNotifications;
 

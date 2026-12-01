@@ -213,6 +213,29 @@ namespace CryoTray.Services
             public uint BatteryFullLifeTime;
         }
 
+        [StructLayout(LayoutKind.Sequential)]
+        public struct SYSTEM_BATTERY_STATE
+        {
+            [MarshalAs(UnmanagedType.U1)]
+            public bool AcOnLine;
+            [MarshalAs(UnmanagedType.U1)]
+            public bool BatteryPresent;
+            [MarshalAs(UnmanagedType.U1)]
+            public bool Charging;
+            [MarshalAs(UnmanagedType.U1)]
+            public bool Discharging;
+            public byte Spare1_0;
+            public byte Spare1_1;
+            public byte Spare1_2;
+            public byte Tag;
+            public uint MaxCapacity;
+            public uint RemainingCapacity;
+            public int Rate;
+            public uint EstimatedTime;
+            public uint DefaultAlert1;
+            public uint DefaultAlert2;
+        }
+
         public const int GWL_EXSTYLE = -20;
         public const int WS_EX_TRANSPARENT = 0x00000020;
         public const int WS_EX_LAYERED = 0x00080000;
@@ -311,6 +334,15 @@ namespace CryoTray.Services
             ref Guid SubGroupOfPowerSettingsGuid,
             ref Guid PowerSettingGuid,
             out uint DcValueIndex);
+
+        [DllImport("powrprof.dll", SetLastError = true)]
+        [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+        public static extern int CallNtPowerInformation(
+            int InformationLevel,
+            IntPtr InputBuffer,
+            uint InputBufferLength,
+            out SYSTEM_BATTERY_STATE OutputBuffer,
+            uint OutputBufferLength);
 
         [DllImport("kernel32.dll", SetLastError = true)]
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]

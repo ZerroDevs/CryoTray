@@ -41,6 +41,8 @@ namespace CryoTray
         private DateTime _lastAutomaticUpdateCheckUtc = DateTime.MinValue;
         private bool _dashboardVisible;
         private bool _updateCheckInProgress;
+        private bool _autoUpdateInProgress;
+        private string? _autoUpdateAttemptedVersion;
         private bool _coolingEnabledByBattery;
         private bool _isExiting;
         private bool _isPrimaryInstance;
@@ -155,6 +157,7 @@ namespace CryoTray
                 try
                 {
                     TimerResolutionService.Instance.ReleaseForExit();
+                    GameReadyService.Instance.ReleaseForExit();
                     KeepAwakeService.Instance.ReleaseForExit();
                     GpuPowerControlService.Instance.RestoreForExit();
                     DownloadTimerService.Instance.Stop();
@@ -181,6 +184,7 @@ namespace CryoTray
                 try
                 {
                     TimerResolutionService.Instance.ReleaseForExit();
+                    GameReadyService.Instance.ReleaseForExit();
                     KeepAwakeService.Instance.ReleaseForExit();
                     GpuPowerControlService.Instance.RestoreForExit();
                     DownloadTimerService.Instance.Stop();
@@ -258,6 +262,8 @@ namespace CryoTray
             _trayManager.ApplyTheme();
             _trayManager.OnOpenDashboardRequested += ToggleDashboard;
             _trayManager.OnToggleCoolingRequested += () => PowerPlanService.Instance.ToggleCoolingMode();
+            _trayManager.OnToggleGameReadyRequested += () => GameReadyService.Instance.Toggle();
+            GameReadyService.Instance.StateChanged += OnGameReadyStateChanged;
             _trayManager.OnPowerProfileRequested += key =>
             {
                 var profile = PowerProfiles.Resolve(key, SettingsService.Instance.Current);
@@ -442,6 +448,26 @@ namespace CryoTray
                         return new CliCommandResponse(0, $"OK: RAM optimized (freed {StorageCleanupService.FormatBytes(freedBytes)})");
                     }
 
+                case CliCommandKind.GameReadyOn:
+                case CliCommandKind.GameReadyOff:
+                case CliCommandKind.GameReadyToggle:
+                    {
+                        return await Dispatcher.InvokeAsync(() =>
+                        {
+                            if (request.Kind == CliCommandKind.GameReadyToggle)
+                            {
+                                GameReadyService.Instance.Toggle();
+                            }
+                            else
+                            {
+                                GameReadyService.Instance.SetActive(request.Kind == CliCommandKind.GameReadyOn);
+                            }
+
+                            bool isOn = GameReadyService.Instance.IsActive;
+                            return new CliCommandResponse(0, $"OK: Game Ready {(isOn ? "ON" : "OFF")}");
+                        });
+                    }
+
                 case CliCommandKind.OverlayOn:
                 case CliCommandKind.OverlayOff:
                 case CliCommandKind.OverlayToggle:
@@ -473,13 +499,14 @@ namespace CryoTray
                             var active = PowerPlanService.Instance.ActiveProfile;
                             var snap = HardwareMonitorService.Instance.CurrentSnapshot;
                             string cooling = PowerPlanService.Instance.IsCoolingModeActive ? "on" : "off";
+                            string gameReady = GameReadyService.Instance.IsActive ? "on" : "off";
                             string key = active?.Key ?? "none";
                             string cpu = double.IsFinite(snap.CpuTemp) ? $"{snap.CpuTemp:F1}C" : "na";
                             string gpu = double.IsFinite(snap.GpuTemp) ? $"{snap.GpuTemp:F1}C" : "na";
                             string ram = double.IsFinite(snap.RamUsedGb) && double.IsFinite(snap.RamTotalGb)
                                 ? $"{snap.RamUsedGb:F1}/{snap.RamTotalGb:F1}GB"
                                 : "na";
-                            return new CliCommandResponse(0, $"OK: cooling={cooling} profile={key} cpu={cpu} gpu={gpu} ram={ram}");
+                            return new CliCommandResponse(0, $"OK: cooling={cooling} gameReady={gameReady} profile={key} cpu={cpu} gpu={gpu} ram={ram}");
                         });
                     }
 
@@ -612,6 +639,7 @@ namespace CryoTray
             try
             {
                 TimerResolutionService.Instance.ReleaseForExit();
+                GameReadyService.Instance.ReleaseForExit();
                 KeepAwakeService.Instance.ReleaseForExit();
                 DownloadTimerService.Instance.CancelAndDisarm();
                 GpuPowerControlService.Instance.RestoreForExit();
@@ -1400,6 +1428,7 @@ namespace CryoTray
         private void UpdateCheckTimer_Tick(object? sender, EventArgs e)
         {
             TryRunAutomaticUpdateCheck(TimeSpan.Zero);
+            TryRunIdleAutoUpdateIfDue();
         }
 
         private void TryRunAutomaticUpdateCheck(TimeSpan minimumGap)
@@ -1424,6 +1453,153 @@ namespace CryoTray
             _ = RunAutomaticUpdateCheckAsync();
         }
 
+        private AutoUpdateIdleConditions BuildIdleAutoUpdateConditions()
+        {
+            var settings = SettingsService.Instance.Current;
+            bool stressRunning = false;
+            bool cleanupBusy = false;
+            bool modalOrUtilityOpen = _dashboardVisible;
+
+            foreach (Window win in Windows)
+            {
+                if (win is StressTestWindow stress && stress.IsTestRunning)
+                {
+                    stressRunning = true;
+                }
+                else if (win is StorageCleanupWindow cleanup && cleanup.IsOperationBusy)
+                {
+                    cleanupBusy = true;
+                }
+
+                if (win is SettingsWindow || win is StartupManagerWindow || win is HealthCheckWindow)
+                {
+                    modalOrUtilityOpen = true;
+                }
+            }
+
+            var battery = BatteryTelemetryService.Read();
+            bool criticalLowBattery = battery.HasBattery && !battery.IsOnAc && battery.Percent > 0 && battery.Percent < 15;
+
+            return new AutoUpdateIdleConditions(
+                AutomaticUpdateChecks: settings.AutomaticUpdateChecks,
+                AutoInstallUpdates: settings.AutoInstallUpdates,
+                IsApplicationLocationSafe: UpdateStorage.IsSafeApplicationLocation(AppContext.BaseDirectory),
+                IsStressRunning: stressRunning,
+                IsAutopilotActive: AutopilotService.Instance.CurrentState.IsActive || GameReadyService.Instance.IsActive,
+                IsFullscreenAppActive: AutopilotService.IsFullscreen3DOrBorderlessActive(),
+                IsDownloadTimerArmed: DownloadTimerService.Instance.IsArmed,
+                IsBootQueueRunning: StartupDelayService.Instance.IsQueueActive,
+                IsStorageCleanupBusy: cleanupBusy,
+                IsInteractiveUiOpen: modalOrUtilityOpen || TelemetryPollPolicy.IsInteractive(TelemetryDemandTracker.Instance.Current),
+                IsCriticalLowBattery: criticalLowBattery);
+        }
+
+        internal void TryRunIdleAutoUpdateIfDue()
+        {
+            if (_isExiting || _autoUpdateInProgress || _updateCheckInProgress)
+            {
+                return;
+            }
+
+            ReleaseInfo? release = AvailableUpdate;
+            if (release == null || !UpdateService.IsNewer(release.Version, UpdateService.CurrentVersion))
+            {
+                return;
+            }
+
+            if (string.Equals(_autoUpdateAttemptedVersion, release.Version, StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
+            if (!UpdateService.CanRunIdleAutoUpdate(BuildIdleAutoUpdateConditions()))
+            {
+                return;
+            }
+
+            _ = RunIdleAutoUpdateAsync(release);
+        }
+
+        private async System.Threading.Tasks.Task RunIdleAutoUpdateAsync(ReleaseInfo release)
+        {
+            if (_autoUpdateInProgress || _isExiting)
+            {
+                return;
+            }
+
+            _autoUpdateInProgress = true;
+            _autoUpdateAttemptedVersion = release.Version;
+            try
+            {
+                PreparedUpdate update = await UpdateService.Instance.DownloadAsync(
+                    release,
+                    progress: null,
+                    System.Threading.CancellationToken.None);
+
+                bool canApply = false;
+                await Dispatcher.InvokeAsync(() =>
+                {
+                    canApply = !_isExiting &&
+                        UpdateService.CanRunIdleAutoUpdate(BuildIdleAutoUpdateConditions());
+                });
+
+                if (!canApply)
+                {
+                    // Allow retrying later once user finishes active game, stress test, or UI work.
+                    _autoUpdateAttemptedVersion = null;
+                    return;
+                }
+
+                string? backupDirectory = null;
+                bool saveRollback = SettingsService.Instance.Current.SaveRollbackOnUpdate;
+                if (saveRollback)
+                {
+                    UpdateBackupService.CreateBackup(UpdateService.CurrentVersion);
+                    var backup = UpdateBackupService.GetCurrent();
+                    if (backup == null || !UpdateBackupService.VerifyBackup(backup))
+                    {
+                        throw new InvalidOperationException(
+                            LocalizationService.Get("Update_BackupTampered"));
+                    }
+                    backupDirectory = backup.Path;
+                }
+
+                string? updateId = UpdateCompletionService.RecordPending(
+                    UpdateService.CurrentVersion,
+                    release.Version);
+
+                UpdateService.LaunchUpdater(
+                    update,
+                    updateId,
+                    backupDirectory,
+                    silentRestart: true);
+
+                ActivityLogService.Instance.Record(
+                    ActivitySeverity.Info,
+                    "update",
+                    "Activity_AutoUpdateApplied",
+                    release.Version);
+
+                await Dispatcher.InvokeAsync(() =>
+                {
+                    if (!_isExiting)
+                    {
+                        _isExiting = true;
+                        Shutdown();
+                    }
+                });
+            }
+            catch (Exception ex)
+            {
+                ActivityLogService.Instance.RecordDetail(
+                    ActivitySeverity.Warning, "update", "Activity_UpdateInstallFailed", ex.Message);
+            }
+            finally
+            {
+                _autoUpdateInProgress = false;
+            }
+        }
+
         public void OnDashboardVisibilityChanged(bool visible)
         {
             if (_isExiting || _dashboardVisible == visible)
@@ -1442,6 +1618,10 @@ namespace CryoTray
             if (visible)
             {
                 TryRunAutomaticUpdateCheck(DashboardUpdateInterval);
+            }
+            else
+            {
+                TryRunIdleAutoUpdateIfDue();
             }
         }
 
@@ -1532,6 +1712,11 @@ namespace CryoTray
                 {
                     SettingsService.Instance.Save();
                 }
+
+                if (available != null)
+                {
+                    TryRunIdleAutoUpdateIfDue();
+                }
             }
             catch (Exception ex)
             {
@@ -1558,6 +1743,15 @@ namespace CryoTray
             }
 
             MemoryTrimService.Instance.ScheduleTrim();
+        }
+
+        private void OnGameReadyStateChanged(bool active)
+        {
+            _trayManager?.RefreshGameReadyCheck();
+            if (!active)
+            {
+                Dispatcher.BeginInvoke(new Action(() => TryRunIdleAutoUpdateIfDue()));
+            }
         }
 
         private void ExitApplication()
@@ -1587,6 +1781,8 @@ namespace CryoTray
             CliCommandService.Instance.Dispose();
             AutopilotService.Instance.ExternalPauseHoldCheck = null;
             AutopilotService.Instance.StateChanged -= OnAutopilotStateChanged;
+            GameReadyService.Instance.StateChanged -= OnGameReadyStateChanged;
+            GameReadyService.Instance.ReleaseForExit();
             MemoryOptimizerService.Instance.OptimizationCompleted -= OnMemoryOptimizationCompleted;
             SettingsService.Instance.SettingsChanged -= RegisterHotkeyIfEnabled;
             SettingsService.Instance.SettingsChanged -= OnSettingsChanged;
@@ -1881,6 +2077,8 @@ namespace CryoTray
             CliCommandService.Instance.Dispose();
             AutopilotService.Instance.ExternalPauseHoldCheck = null;
             AutopilotService.Instance.StateChanged -= OnAutopilotStateChanged;
+            GameReadyService.Instance.StateChanged -= OnGameReadyStateChanged;
+            GameReadyService.Instance.ReleaseForExit();
             MemoryOptimizerService.Instance.OptimizationCompleted -= OnMemoryOptimizationCompleted;
 
             GlobalHotkeyService.Instance.DisposeMessageWindow();

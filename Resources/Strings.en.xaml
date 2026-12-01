@@ -470,6 +470,8 @@ https://github.com/ZerroDevs/CryoTray</sys:String>
     <sys:String x:Key="Settings_UpdateDefault">Check GitHub Releases for a newer version.</sys:String>
     <sys:String x:Key="Settings_CheckUpdates">Check for updates</sys:String>
     <sys:String x:Key="Settings_AutomaticUpdates">Check for updates automatically</sys:String>
+    <sys:String x:Key="Settings_AutoInstallUpdates">Automatically install verified updates when idle</sys:String>
+    <sys:String x:Key="Settings_AutoInstallUpdatesDesc">Uses small delta patches when possible and applies updates silently only when idle (never during a stress test, active game, or active timer).</sys:String>
     <sys:String x:Key="Settings_SaveRollbackOnUpdate">Save rollback on update</sys:String>
     <sys:String x:Key="Settings_SaveRollbackOnUpdateDesc">Keeps a copy of the current version so it can be restored if an update fails. Existing backups remain until you delete them or a newer backup replaces them.</sys:String>
     <sys:String x:Key="Settings_ClearDownloads">Clear downloads</sys:String>
@@ -574,6 +576,9 @@ https://github.com/ZerroDevs/CryoTray</sys:String>
     <sys:String x:Key="Activity_RamOptimized">RAM optimization freed {0}.</sys:String>
     <sys:String x:Key="Activity_Cleanup">Storage cleanup removed {0} files ({1}).</sys:String>
     <sys:String x:Key="Activity_UpdateStarted">Started installing update {0}.</sys:String>
+    <sys:String x:Key="Activity_AutoUpdateApplied">Auto-installed update {0} while idle.</sys:String>
+    <sys:String x:Key="Activity_GameReadyOn">Game Ready Mode enabled ({0}).</sys:String>
+    <sys:String x:Key="Activity_GameReadyOff">Game Ready Mode ended.</sys:String>
     <sys:String x:Key="Activity_UpdateCancelled">Cancelled update {0}.</sys:String>
     <sys:String x:Key="Activity_UpdateInstallFailed">Update failed: {0}</sys:String>
     <sys:String x:Key="Activity_UpdateCheckFailed">Update check failed: {0}</sys:String>
@@ -643,6 +648,16 @@ https://github.com/ZerroDevs/CryoTray</sys:String>
 Cooling Mode on</sys:String>
     <sys:String x:Key="System_TempStatsDetail">min / average / max</sys:String>
     <sys:String x:Key="System_TempStatsNoCooling">No Cooling Mode samples yet</sys:String>
+    <sys:String x:Key="System_BatteryHealth">Battery health</sys:String>
+    <sys:String x:Key="System_BatteryPower">Battery power</sys:String>
+    <sys:String x:Key="System_BatteryCoolingGain">Cooling battery gain</sys:String>
+    <sys:String x:Key="System_BatteryHealthFormat">{0}% health ({1}% wear) · {2:0.0} / {3:0.0} Wh</sys:String>
+    <sys:String x:Key="System_BatteryHealthCyclesSuffix">{0} cycles</sys:String>
+    <sys:String x:Key="System_BatteryDischargingWatts">-{0:0.0} W discharging</sys:String>
+    <sys:String x:Key="System_BatteryChargingWatts">+{0:0.0} W charging</sys:String>
+    <sys:String x:Key="System_BatteryRemainingTime">{0} left</sys:String>
+    <sys:String x:Key="System_BatteryGainFormat">+{0} est. on battery (-{1:0.0} W avg vs Off)</sys:String>
+    <sys:String x:Key="System_BatteryGainUnavailable">Run briefly with Cooling ON and OFF to estimate battery runtime gain</sys:String>
     <sys:String x:Key="System_FanSpeeds">Fan speeds</sys:String>
     <sys:String x:Key="System_FanLine">{0}: {1} {2}</sys:String>
     <sys:String x:Key="System_FanHealth">Fan health</sys:String>
@@ -828,6 +843,7 @@ Cooling Mode on</sys:String>
     <sys:String x:Key="Settings_DownloadTimerWarning">Entering {0} in {1}s...</sys:String>
     <sys:String x:Key="Settings_DownloadTimerArmed">Armed. Monitoring download speed.</sys:String>
     <sys:String x:Key="Tray_DownloadTimer">Smart Download Timer</sys:String>
+    <sys:String x:Key="Tray_GameReady">Game Ready Mode</sys:String>
     <sys:String x:Key="DownloadTimer_WarningTitle">Download finished</sys:String>
     <sys:String x:Key="DownloadTimer_WarningBody">Download finished. Entering {0} in {1}s...</sys:String>
     <sys:String x:Key="DownloadTimer_Cancel">Cancel</sys:String>
@@ -1069,6 +1085,8 @@ Cooling Mode on</sys:String>
     <sys:String x:Key="Main_ActiveTimer_CryoBoot">CryoBoot · {0} apps · {1}s</sys:String>
     <sys:String x:Key="Main_ActiveTimer_CryoBootIdleWait">CryoBoot · {0} apps · waiting idle ({1})</sys:String>
     <sys:String x:Key="Main_ActiveTimer_StopCryoBoot">Stop remaining CryoBoot delayed apps</sys:String>
+    <sys:String x:Key="Main_ActiveTimer_GameReady">Game Ready · 0.5 ms</sys:String>
+    <sys:String x:Key="Main_ActiveTimer_StopGameReady">Turn off Game Ready Mode</sys:String>
     <sys:String x:Key="Main_ToolsStartupManager">Startup Manager (CryoBoot)…</sys:String>
     <sys:String x:Key="Main_ToolsCopySnapshot">Copy snapshot</sys:String>
     <sys:String x:Key="Main_ToolsCopiedSnapshot">Snapshot copied</sys:String>

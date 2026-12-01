@@ -71,7 +71,7 @@ The CPU section includes:
 - A hover bubble listing every mapped core as `CPU00`, `CPU01`, and so on.
 - An underline on every core tied for the hottest reading.
 - Current CPU clock speed (with optional nominal base speed and CPU load toggles) and, when the processor exposes it, package power. Hovering the `GHz` badge beside `CPU SPEED` shows the active power plan's real clock ceiling (`PROCTHROTTLEMAX`, `PERFBOOSTMODE`, `PROCFREQMAX`, AC/DC source) and detected Boost limit (using SMBIOS Type 4, Intel `CPUID 0x16`, WMI, a two-sample spike filter, and a per-CPU cache with a **Clear** button under **Settings > CPU**).
-- A live CPU chart with 1, 5, 10, 30, and 60 minute timeframes, switchable between the full-width **Large** graph and a compact inline **Small** `CPU (AMD)` / `CPU (Intel)` row (or hidden).
+- A live CPU chart with 1, 5, 10, 30, and 60 minute timeframes, dashed alert-threshold guides, peak markers, and switching between the full-width **Large** graph and a compact inline **Small** `CPU (AMD)` / `CPU (Intel)` row (or hidden).
 - An animated six-petal cooling fan and synced window frame / active titlebar icon / toggle accents that follow the active profile: ice blue for Cooling and Legacy, glacier cyan-teal (`#2699A8` frame/icon, `#1C7986` toggle track) for Eco, steel-slate for Work, emerald for Gaming (Low), amber for Gaming (Medium), copper for Gaming (High) and Windows Balanced, crimson for Gaming (Ultimate), and custom accents for pinned Windows plans. The CPU chart preserves each sample's plan color across profile switches.
 
 The GPU section includes:
@@ -124,7 +124,7 @@ All temperature displays, thresholds, charts, and notifications honor the select
 
 ### Updates
 
-Settings > About checks the latest GitHub release and can download and install a newer build in place. Automatic checks are enabled by default: every 5 minutes while the dashboard is open, every 30 minutes in the tray, and immediately after startup, resume, or a network reconnect. Updates require the release's SHA-256 checksum, the manifest version, and every per-file hash to match; Authenticode is checked when present but a signature is not required. About shows the release notes, last checked time and result, download speed, ETA, a Cancel button, and the downloaded-update cache size with a **Clear downloads** action. Startup creates and secures the update and rollback roots before any rollback metadata is read. Before installing, CryoTray saves a hash-verified rollback point under `%ProgramData%\CryoTray` and verifies it before launch; if the new build does not work, About can restore the previous version or delete that rollback copy to reclaim its disk space.
+Settings > About checks the latest GitHub release and can download and install a newer build in place. When updating sequentially from the immediately preceding release (`v0.0.111` to `v0.0.112`, etc.), CryoTray automatically prefers compact **delta micro-patch** packages (`CryoTray-Patch-<ver>-from-<prev>.zip` / `CryoTray-Lite-Patch-<ver>-from-<prev>.zip`) containing only changed files, with transparent fallback to the full package when unavailable. Automatic checks are enabled by default: every 5 minutes while the dashboard is open, every 30 minutes in the tray, and immediately after startup, resume, or a network reconnect; an opt-in **Auto-install updates while idle** setting can also apply waiting updates automatically when keyboard/mouse input is idle and no fullscreen 3D app is active. Updates require the release's SHA-256 checksum, the manifest version, and every per-file hash to match; Authenticode is checked when present but a signature is not required. About shows the release notes, last checked time and result, download speed, ETA, a Cancel button, and the downloaded-update cache size with a **Clear downloads** action. Startup creates and secures the update and rollback roots before any rollback metadata is read. Before installing, CryoTray saves a hash-verified rollback point under `%ProgramData%\CryoTray` and verifies it before launch; if the new build does not work, About can restore the previous version or delete that rollback copy to reclaim its disk space.
 
 **Release channel** selects Stable (default) or Preview. Stable uses the latest non-prerelease release. Preview reads the latest 20 releases, skips drafts and invalid versions, and picks the highest base version; stable wins when both channels offer the same base. Each channel keeps its own cache and ETag, and switching channels clears the other channel's cached response. Preview builds must bump the numeric patch and use a tag such as `v0.0.104-preview.1`; the existing version comparison then sees `0.0.104-preview.1` as newer than `0.0.103`. A preview build that reuses an already released base version will not be offered.
 
@@ -226,7 +226,7 @@ The tray icon is the primary entry point:
 - Left-click toggles the dashboard.
 - Re-launching `CryoTray.exe` while it is already running signals the tray instance to open and focus the dashboard.
 - Right-click opens the context menu.
-- The menu provides Open Dashboard, Toggle Cooling Mode, **Power Profile** (grouped Cooling and Cooling-Off profiles with 8 px color dots), **Pause Cooling Mode** (`15 minutes`, `30 minutes`, `1 hour`, and `Resume Cooling Now`), CPU Temperature Test, Click-Through Overlay, Settings, and Exit.
+- The menu provides Open Dashboard, Toggle Cooling Mode, **Game Ready Mode** (one-click toggle switching to your preferred high-performance/gaming plan, flushing Standby RAM once, and engaging the 0.5 ms timer, then cleanly restoring your prior state when toggled off), **Power Profile** (grouped Cooling and Cooling-Off profiles with 8 px color dots), **Pause Cooling Mode** (`15 minutes`, `30 minutes`, `1 hour`, and `Resume Cooling Now`), CPU Temperature Test, Click-Through Overlay, Settings, and Exit.
 - Tooltips show CPU and GPU temperatures, plus the current cooling state or active pause countdown.
 
 Badge options in Settings > View:
@@ -250,7 +250,7 @@ Selectable metrics:
 - CPU temperature, load, power, and clock speed.
 - GPU temperature, load, and power.
 - Optional RAM usage (used GB and percentage).
-- Optional battery percentage and charging state on devices with a battery. Desktop systems hide both the metric and its setting.
+- Optional battery percentage, charging state, and live wattage on devices with a battery. Desktop systems hide both the metric and its setting.
 
 The overlay groups CPU, GPU, RAM, and battery metrics separately and hides empty groups automatically. If every metric is disabled, it shows `No metrics selected` instead of an empty panel. Opacity is adjustable from 0% to 100%; at 0% the background becomes fully transparent while the text remains visible.
 
@@ -292,6 +292,7 @@ System Information opens immediately using live telemetry and session-cached inv
 - A live Fan health section with per-fan state, last alert time, the primary GPU fan, a test notification button, and an optional **Hide idle fans** filter that always keeps stopped fans visible.
 - A collapsed Top processes section with the six processes driving CPU or GPU load, their CPU %, GPU %, and memory. It refreshes every 2 seconds only while open.
 - Connected monitors and network interfaces.
+- Battery health (wear percentage, live charge/discharge wattage, and estimated extra runtime gained while Cooling Mode is active) on laptops.
 - System errors, including the BSOD count available from the event log.
 
 `Save to...` writes a plain-text system report. **Copy** copies a shorter diagnostics snapshot containing the app version, CPU, GPU, temperatures, RAM, fan states, and drive health. Copied diagnostics omit serial numbers, PC names, and file paths. Missing values from unsupported hardware or unavailable WMI providers are shown as unknown or not reported instead of failing the window.
@@ -493,10 +494,11 @@ Control the active CryoTray instance silently from PowerShell scripts, Windows s
 
 ```powershell
 CryoTray.exe /cooling on          # on | off | toggle
+CryoTray.exe /game-ready on       # on | off | toggle
 CryoTray.exe /profile gaming-high # cooling, eco, legacy, balanced, work, gaming-low|medium|high|ultimate, ext:<guid>
 CryoTray.exe /ram-optimize        # run RAM cleanup using configured CryoTray scopes
 CryoTray.exe /overlay toggle      # on | off | toggle
-CryoTray.exe /status              # cooling, profile key, CPU/GPU temp, RAM summary
+CryoTray.exe /status              # cooling, gameReady, profile key, CPU/GPU temp, RAM summary
 CryoTray.exe /help                # print CLI options (exit 0 = OK, 2 = invalid args, 3 = failed)
 ```
 
@@ -522,7 +524,7 @@ The version is stored in the `VERSION` file as three numeric parts. The project 
 
 1. Builds the Release binary and runs the `/test` verification suite.
 2. Publishes the self-contained `publish\win-x64` payload and signs `CryoTray.exe` when repository signing secrets are configured, then compiles `Installer\CryoTray.iss` into `CryoTray-Setup-<version>.exe` and signs the setup afterward.
-3. Creates checksummed release assets (`CryoTray-Setup-<version>.exe`, `CryoTray-<version>-win-x64.zip`, `CryoTray-Update-<version>-win-x64.zip`, and their `.sha256` files). The update archive contains versioned per-file SHA-256 hashes and a cumulative delete list derived from the previous release's owned-file history.
+3. Creates checksummed release assets (`CryoTray-Setup-<version>.exe`, `CryoTray-Lite-Setup-<version>.exe`, `CryoTray-<version>-win-x64.zip`, `CryoTray-Lite-<version>-win-x64.zip`, `CryoTray-Update-<version>-win-x64.zip`, `CryoTray-Patch-<version>-from-<prev>.zip`, `CryoTray-Lite-Patch-<version>-from-<prev>.zip`, and their `.sha256` files). The update and delta patch archives contain versioned per-file SHA-256 hashes and a cumulative delete list derived from the previous release's owned-file history.
 4. Publishes a GitHub release unless that tag already exists.
 
 To publish the current `VERSION` without editing it again, trigger the workflow manually from **Actions > Release > Run workflow**, or with the GitHub CLI:

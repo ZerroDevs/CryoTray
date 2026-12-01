@@ -21,6 +21,9 @@ namespace CryoTray.Services
         CoolingToggle,
         Profile,
         RamOptimize,
+        GameReadyOn,
+        GameReadyOff,
+        GameReadyToggle,
         OverlayOn,
         OverlayOff,
         OverlayToggle,
@@ -134,6 +137,24 @@ namespace CryoTray.Services
                 case "ram":
                     return new CliParseResult(true, true, new CliCommandRequest(CliCommandKind.RamOptimize));
 
+                case "game-ready":
+                case "gameready":
+                {
+                    if (args.Length < 2 || string.IsNullOrWhiteSpace(args[1]))
+                    {
+                        return new CliParseResult(true, true, new CliCommandRequest(CliCommandKind.GameReadyToggle));
+                    }
+
+                    string mode = args[1].Trim().ToLowerInvariant();
+                    return mode switch
+                    {
+                        "on" or "1" or "true" => new CliParseResult(true, true, new CliCommandRequest(CliCommandKind.GameReadyOn)),
+                        "off" or "0" or "false" => new CliParseResult(true, true, new CliCommandRequest(CliCommandKind.GameReadyOff)),
+                        "toggle" => new CliParseResult(true, true, new CliCommandRequest(CliCommandKind.GameReadyToggle)),
+                        _ => new CliParseResult(true, false, null, $"ERROR: Unknown /game-ready mode '{args[1]}'. Expected on, off, or toggle.")
+                    };
+                }
+
                 case "overlay":
                 {
                     if (args.Length < 2 || string.IsNullOrWhiteSpace(args[1]))
@@ -168,6 +189,7 @@ namespace CryoTray.Services
                 "                              gaming-low, gaming-medium, gaming-high, gaming-ultimate,",
                 "                              ext:<guid>, or pinned plan GUID / name)",
                 "  /ram-optimize               Run RAM cleanup using configured CryoTray scopes",
+                "  /game-ready [on|off|toggle] Switch Gaming plan, flush Standby RAM, hold 0.5ms timer",
                 "  /overlay [on|off|toggle]    Show, hide, or toggle the floating overlay",
                 "  /status                     Print current cooling state, profile, and telemetry",
                 "  /help                       Show this help text");

@@ -192,7 +192,18 @@ namespace CryoTray.Views
             if (battery.HasBattery)
             {
                 TxtBatteryPercent.Text = $"{battery.Percent}%";
-                TxtBatteryState.Text = BatteryTelemetryService.GetStateLabel(battery);
+                string stateLabel = BatteryTelemetryService.GetStateLabel(battery);
+                var live = BatteryTelemetryService.ReadLivePowerState();
+                if (live.Available && live.ChargeOrDischargeWatts.HasValue && Math.Abs(live.ChargeOrDischargeWatts.Value) > 0.1)
+                {
+                    double w = live.ChargeOrDischargeWatts.Value;
+                    string sign = w < 0 ? "-" : "+";
+                    TxtBatteryState.Text = $"{stateLabel} ({sign}{Math.Abs(w):0.0}W)";
+                }
+                else
+                {
+                    TxtBatteryState.Text = stateLabel;
+                }
             }
             else
             {
@@ -236,7 +247,7 @@ namespace CryoTray.Views
             double targetWidth = showCpu && showGpu && showRam ? 430 : 360;
             if (showBattery)
             {
-                targetWidth += 70;
+                targetWidth += 108;
             }
             if (Math.Abs(Width - targetWidth) > 0.5)
             {
