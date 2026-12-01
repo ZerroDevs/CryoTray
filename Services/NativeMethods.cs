@@ -344,6 +344,37 @@ namespace CryoTray.Services
             out SYSTEM_BATTERY_STATE OutputBuffer,
             uint OutputBufferLength);
 
+        public const int RelationProcessorCore = 0;
+        public const int ProcessorPowerInformationLevel = 11;
+
+        [StructLayout(LayoutKind.Sequential)]
+        public struct PROCESSOR_POWER_INFORMATION
+        {
+            public uint Number;
+            public uint MaxMhz;
+            public uint CurrentMhz;
+            public uint MhzLimit;
+            public uint MaxIdleState;
+            public uint CurrentIdleState;
+        }
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern unsafe bool GetLogicalProcessorInformationEx(
+            int relationshipType,
+            byte* buffer,
+            ref uint returnedLength);
+
+        [DllImport("powrprof.dll", SetLastError = true)]
+        [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+        public static extern unsafe int CallNtPowerInformation(
+            int InformationLevel,
+            IntPtr InputBuffer,
+            uint InputBufferLength,
+            PROCESSOR_POWER_INFORMATION* OutputBuffer,
+            uint OutputBufferLength);
+
         [DllImport("kernel32.dll", SetLastError = true)]
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
         public static extern IntPtr LocalFree(IntPtr hMem);
@@ -720,6 +751,15 @@ namespace CryoTray.Services
             uint dwDesiredAccess,
             [MarshalAs(UnmanagedType.Bool)] bool bInheritHandle,
             uint dwProcessId);
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern unsafe bool QueryFullProcessImageNameW(
+            IntPtr hProcess,
+            uint dwFlags,
+            char* lpExeName,
+            ref uint lpdwSize);
 
         [DllImport("advapi32.dll", SetLastError = true)]
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]

@@ -1827,6 +1827,8 @@ namespace CryoTray
             AutopilotService.Instance.Stop();
             HardwareMonitorService.Instance.Stop();
             TelemetryCsvService.Instance.Dispose();
+            SettingsService.Instance.FlushPendingSave();
+            ActivityLogService.Instance.FlushPendingWrites(compact: true);
             _trayManager?.Dispose();
             _trayManager = null;
             ReleaseSingleInstanceMutex();

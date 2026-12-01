@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.Json;
+using System.Threading;
 
 namespace CryoTray.Services
 {
@@ -31,8 +32,11 @@ namespace CryoTray.Services
     public sealed class ActivityLogService
     {
         private const int MaxEvents = 50;
+        private const int RewriteSlack = 50;
         private const long MaxFileBytes = 256 * 1024;
         private static readonly TimeSpan DuplicateWindow = TimeSpan.FromMinutes(5);
+        private static readonly TimeSpan PersistDebounceDelay = TimeSpan.FromMilliseconds(350);
+        private static readonly UTF8Encoding Utf8NoBom = new(false);
         private static readonly JsonSerializerOptions JsonOptions = new()
         {
             WriteIndented = false
@@ -43,8 +47,14 @@ namespace CryoTray.Services
 
         private readonly object _lock = new();
         private readonly List<ActivityEvent> _events = new();
+        private readonly List<ActivityEvent> _pendingAppends = new();
         private readonly string _folder;
         private readonly string _filePath;
+        private Timer? _flushTimer;
+        private int _diskEventCount;
+        private bool _pendingRewrite;
+        internal int RewriteCountForTest { get; private set; }
+        internal int DiskWriteCountForTest { get; private set; }
 
         public event Action? Changed;
 
@@ -110,8 +120,9 @@ namespace CryoTray.Services
                 }
 
                 _events.Add(item);
-                bool trimmed = TrimMemory();
-                TryPersistLocked(trimmed);
+                TrimMemory();
+                _pendingAppends.Add(item);
+                SchedulePersistLocked();
             }
 
             Changed?.Invoke();
@@ -177,6 +188,10 @@ namespace CryoTray.Services
             lock (_lock)
             {
                 _events.Clear();
+                _pendingAppends.Clear();
+                _pendingRewrite = false;
+                _diskEventCount = 0;
+                _flushTimer?.Change(Timeout.Infinite, Timeout.Infinite);
                 try
                 {
                     if (File.Exists(_filePath))
@@ -190,6 +205,16 @@ namespace CryoTray.Services
             }
 
             Changed?.Invoke();
+        }
+
+        /// <summary>Flushes any coalesced activity events to disk (and compacts excess lines when requested).</summary>
+        public void FlushPendingWrites(bool compact = false)
+        {
+            lock (_lock)
+            {
+                _flushTimer?.Change(Timeout.Infinite, Timeout.Infinite);
+                FlushPendingLocked(forceCompact: compact);
+            }
         }
 
         public static string Sanitize(string? value)
@@ -257,6 +282,7 @@ namespace CryoTray.Services
                         }
                     }
 
+                    _diskEventCount = _events.Count;
                     compacted |= TrimMemory();
                     if (compacted)
                     {
@@ -292,29 +318,56 @@ namespace CryoTray.Services
             return true;
         }
 
-        private void TryPersistLocked(bool rewrite)
+        private void SchedulePersistLocked()
         {
+            _flushTimer ??= new Timer(OnFlushTimerElapsed, null, Timeout.Infinite, Timeout.Infinite);
+            _flushTimer.Change(PersistDebounceDelay, Timeout.InfiniteTimeSpan);
+        }
+
+        private void OnFlushTimerElapsed(object? _)
+        {
+            lock (_lock)
+            {
+                FlushPendingLocked(forceCompact: false);
+            }
+        }
+
+        private void FlushPendingLocked(bool forceCompact)
+        {
+            bool hasPending = _pendingAppends.Count > 0;
+            bool exceedsSlack = _diskEventCount + _pendingAppends.Count >= MaxEvents + RewriteSlack;
+            bool compactOnFlush = forceCompact && _diskEventCount + _pendingAppends.Count > MaxEvents;
+
+            if (!hasPending && !_pendingRewrite && !compactOnFlush)
+            {
+                return;
+            }
+
             try
             {
                 Directory.CreateDirectory(_folder);
-                if (rewrite ||
-                    _events.Count >= MaxEvents ||
+                if (_pendingRewrite ||
+                    exceedsSlack ||
+                    compactOnFlush ||
                     (File.Exists(_filePath) && new FileInfo(_filePath).Length > MaxFileBytes))
                 {
+                    _pendingAppends.Clear();
+                    _pendingRewrite = false;
                     RewriteFileLocked();
                     return;
                 }
 
-                ActivityEvent? latest = _events.LastOrDefault();
-                if (latest == null)
+                var builder = new StringBuilder();
+                foreach (ActivityEvent item in _pendingAppends)
                 {
-                    return;
+                    builder.AppendLine(JsonSerializer.Serialize(item, JsonOptions));
                 }
 
-                File.AppendAllText(
-                    _filePath,
-                    JsonSerializer.Serialize(latest, JsonOptions) + Environment.NewLine,
-                    new UTF8Encoding(false));
+                int flushedCount = _pendingAppends.Count;
+                _pendingAppends.Clear();
+                File.AppendAllText(_filePath, builder.ToString(), Utf8NoBom);
+                _diskEventCount += flushedCount;
+                DiskWriteCountForTest++;
             }
             catch
             {
@@ -329,7 +382,10 @@ namespace CryoTray.Services
                 builder.AppendLine(JsonSerializer.Serialize(item, JsonOptions));
             }
 
-            File.WriteAllText(_filePath, builder.ToString(), new UTF8Encoding(false));
+            File.WriteAllText(_filePath, builder.ToString(), Utf8NoBom);
+            _diskEventCount = _events.Count;
+            RewriteCountForTest++;
+            DiskWriteCountForTest++;
         }
     }
 }

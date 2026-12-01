@@ -2,6 +2,13 @@
 
 Reuse these before adding a duplicate helper. Update this file when adding shared code.
 
+## Runtime RAM, CPU, Disk & Native Startup Optimization Contracts (2026-12-01)
+
+- `ActivityLogService.FlushPendingWrites(bool compact = false)` & `SettingsService.FlushPendingSave()`: explicit synchronous flush hooks for debounced JSONL appends (`RewriteSlack = 50` hysteresis) and `300 ms` coalesced `settings.json` saves; called on `App.ExitApplication`.
+- `AutopilotService.TryGetProcessNameByPid(uint pid)` + `EnumerateProcessesByPidToolhelp32(Dictionary<uint, string>? reusableResult = null)` & `NativeMethods.QueryFullProcessImageNameW`: single-PID name lookup avoiding full Toolhelp32 enumeration on foreground-only polls, plus pooled dictionary reuse.
+- `TelemetryRingBuffer.AddFromSnapshot(HardwareSnapshot, string?, bool)` + `RingSlotContainsManagedReferences`: zero-reference `RingSlot` circular storage (interned string table indices + lazy optional drive/multi-GPU tables) eliminating per-second `TelemetrySample` heap allocations.
+- `HardwareMonitorService.TryReadNativeCpuCoreAndMaxMhz(out int physicalCores, out int maxMhz)` + `NativeMethods.GetLogicalProcessorInformationEx` / `PROCESSOR_POWER_INFORMATION`: WMI-free native Win32 core count and max clock reader.
+
 - Target framework (2026-11-25): the project targets `net10.0-windows` (LTS) after the .NET 8 end of support on 2026-11-10. That retarget changed no function, type, or signature.
 
 - Remaining candidates without contracts: quiet hours, native tray hosting, and tray layout self-check.

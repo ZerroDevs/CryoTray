@@ -403,38 +403,101 @@ namespace CryoTray.Services
             }
         }
 
+        /// <summary>Queries physical CPU core count and nominal max MHz natively via Win32 without WMI COM overhead.</summary>
+        internal static unsafe bool TryReadNativeCpuCoreAndMaxMhz(out int physicalCores, out int maxMhz)
+        {
+            physicalCores = 0;
+            maxMhz = 0;
+
+            uint length = 0;
+            NativeMethods.GetLogicalProcessorInformationEx(
+                NativeMethods.RelationProcessorCore,
+                null,
+                ref length);
+
+            if (length > 0)
+            {
+                byte[]? heapBuffer = length <= 4096 ? null : new byte[length];
+                Span<byte> stackBuffer = length <= 4096 ? stackalloc byte[(int)length] : default;
+                Span<byte> buffer = heapBuffer != null ? heapBuffer : stackBuffer;
+
+                fixed (byte* ptr = buffer)
+                {
+                    if (NativeMethods.GetLogicalProcessorInformationEx(
+                        NativeMethods.RelationProcessorCore,
+                        ptr,
+                        ref length))
+                    {
+                        uint offset = 0;
+                        while (offset + 8 <= length)
+                        {
+                            int relationship = *(int*)(ptr + offset);
+                            uint size = *(uint*)(ptr + offset + 4);
+                            if (size < 8 || offset + size > length)
+                            {
+                                break;
+                            }
+
+                            if (relationship == NativeMethods.RelationProcessorCore)
+                            {
+                                physicalCores++;
+                            }
+
+                            offset += size;
+                        }
+                    }
+                }
+            }
+
+            int logicalCount = Math.Max(1, Environment.ProcessorCount);
+            NativeMethods.PROCESSOR_POWER_INFORMATION[]? heapPower =
+                logicalCount <= 64 ? null : new NativeMethods.PROCESSOR_POWER_INFORMATION[logicalCount];
+            Span<NativeMethods.PROCESSOR_POWER_INFORMATION> stackPower =
+                logicalCount <= 64 ? stackalloc NativeMethods.PROCESSOR_POWER_INFORMATION[logicalCount] : default;
+            Span<NativeMethods.PROCESSOR_POWER_INFORMATION> powerInfos =
+                heapPower != null ? heapPower : stackPower;
+
+            fixed (NativeMethods.PROCESSOR_POWER_INFORMATION* pPower = powerInfos)
+            {
+                uint bytes = (uint)(logicalCount * sizeof(NativeMethods.PROCESSOR_POWER_INFORMATION));
+                if (NativeMethods.CallNtPowerInformation(
+                    NativeMethods.ProcessorPowerInformationLevel,
+                    IntPtr.Zero,
+                    0,
+                    pPower,
+                    bytes) == 0 &&
+                    powerInfos[0].MaxMhz > 0)
+                {
+                    maxMhz = (int)powerInfos[0].MaxMhz;
+                }
+            }
+
+            return physicalCores > 0 || maxMhz > 0;
+        }
+
         private void ReadCpuPhysicalCoreCount()
         {
             try
             {
-                using var searcher = new ManagementObjectSearcher(
-                    "SELECT NumberOfCores, MaxClockSpeed, Manufacturer FROM Win32_Processor");
-                foreach (ManagementObject processor in searcher.Get())
+                if (TryReadNativeCpuCoreAndMaxMhz(out int cores, out int maxMhz))
                 {
-                    using (processor)
+                    if (cores > 0)
                     {
-                        int cores = Convert.ToInt32(processor["NumberOfCores"]);
-                        int maxMhz = Convert.ToInt32(processor["MaxClockSpeed"]);
-                        string? manufacturer = processor["Manufacturer"]?.ToString()?.Trim();
-                        if (string.IsNullOrWhiteSpace(_cpuVendor))
-                        {
-                            _cpuVendor = ResolveCpuVendor(manufacturer, _cpuName);
-                        }
+                        _cpuCores = cores;
+                    }
 
-                        if (cores > 0)
-                        {
-                            _cpuCores = cores;
-                        }
+                    if (maxMhz > 0)
+                    {
+                        _cpuMaxGhz = Math.Round(maxMhz / 1000.0, 2);
+                    }
 
-                        if (maxMhz > 0)
+                    if (_cpuCores > 0)
+                    {
+                        if (_cpuMaxGhz <= 0)
                         {
-                            _cpuMaxGhz = Math.Round(maxMhz / 1000.0, 2);
+                            _cpuMaxGhz = _cpuBaseGhz;
                         }
-
-                        if (cores > 0)
-                        {
-                            return;
-                        }
+                        return;
                     }
                 }
             }
@@ -986,15 +1049,13 @@ namespace CryoTray.Services
                     var snapshot = ReadHardware();
                     CurrentSnapshot = snapshot;
 
-                    // Add to RingBuffer
-                    var sample = TelemetrySample.FromSnapshot(
-                        snapshot, PowerPlanService.Instance.ActiveProfile?.Key);
-                    if (SettingsService.Instance.Current.LimitWatchEnabled)
-                    {
-                        sample.CpuBelowNominal = LimitWatch.IsBelowNominal(snapshot);
-                    }
-
-                    _ringBuffer.AddSample(sample);
+                    // Record directly into RingBuffer without allocating a TelemetrySample instance per poll.
+                    bool cpuBelowNominal = SettingsService.Instance.Current.LimitWatchEnabled &&
+                                           LimitWatch.IsBelowNominal(snapshot);
+                    _ringBuffer.AddFromSnapshot(
+                        snapshot,
+                        PowerPlanService.Instance.ActiveProfile?.Key,
+                        cpuBelowNominal);
 
                     // Notify subscribers
                     TelemetryUpdated?.Invoke(snapshot);

@@ -100,6 +100,7 @@ namespace CryoTray.Tests
             allPassed &= TestBackgroundMemoryOptimizationContracts();
             allPassed &= TestBatteryHealthAndChartGuidesContracts();
             allPassed &= TestGameReadyModeContracts();
+            allPassed &= TestPerformanceOptimizationContracts();
             allPassed &= FollowUpVerificationTests.RunNonElevatedChecks();
 
             Console.WriteLine("==================================================");
@@ -183,6 +184,7 @@ namespace CryoTray.Tests
             allPassed &= TestBackgroundMemoryOptimizationContracts();
             allPassed &= TestBatteryHealthAndChartGuidesContracts();
             allPassed &= TestGameReadyModeContracts();
+            allPassed &= TestPerformanceOptimizationContracts();
             allPassed &= FollowUpVerificationTests.RunNonElevatedChecks();
             allPassed &= UpdateVerificationTests.RunNonElevatedChecks();
 
@@ -7603,6 +7605,113 @@ namespace CryoTray.Tests
                     parseBad.IsValid)
                 {
                     throw new Exception("CLI /game-ready parsing mismatch.");
+                }
+
+                Console.WriteLine("PASSED");
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"FAILED: {ex.Message}");
+                return false;
+            }
+        }
+
+        private static bool TestPerformanceOptimizationContracts()
+        {
+            Console.Write("[TEST] Runtime RAM, CPU, Disk & Native Startup Optimizations... ");
+            try
+            {
+                // 1. RingBuffer slot must contain zero managed GC references.
+                if (TelemetryRingBuffer.RingSlotContainsManagedReferences)
+                {
+                    throw new Exception("TelemetryRingBuffer RingSlot must contain zero managed reference fields.");
+                }
+
+                var rb = new TelemetryRingBuffer(8);
+                var snap1 = new HardwareSnapshot
+                {
+                    Timestamp = DateTime.UtcNow.AddSeconds(-2),
+                    CpuTemp = 54,
+                    GpuTemp = 48,
+                    GpuIdentifier = "/gpu-nv/0",
+                    CpuGhz = 3.8,
+                    CpuLoad = 22,
+                    CpuPackageWatts = 35,
+                    GpuLoad = 12,
+                    GpuPowerWatts = 24,
+                    CoolingModeActive = true
+                };
+                var snap2 = new HardwareSnapshot
+                {
+                    Timestamp = DateTime.UtcNow,
+                    CpuTemp = 66,
+                    GpuTemp = 62,
+                    GpuIdentifier = "/gpu-nv/0",
+                    CpuGhz = 4.6,
+                    CpuLoad = 68,
+                    CpuPackageWatts = 75,
+                    GpuLoad = 84,
+                    GpuPowerWatts = 140,
+                    CoolingModeActive = false
+                };
+                rb.AddFromSnapshot(snap1, "Cooling", cpuBelowNominal: true);
+                rb.AddFromSnapshot(snap2, "GamingHigh", cpuBelowNominal: false);
+
+                var recent = rb.GetRecentSamples(2);
+                if (recent.Count != 2 ||
+                    recent[0].CpuTemp != 54 || recent[0].PowerProfileKey != "Cooling" || !recent[0].CpuBelowNominal ||
+                    recent[1].GpuTemp != 62 || recent[1].PowerProfileKey != "GamingHigh" || recent[1].CpuBelowNominal)
+                {
+                    throw new Exception("TelemetryRingBuffer.AddFromSnapshot round-trip mismatch.");
+                }
+
+                var cpuStats = rb.GetCpuStats();
+                var gpuCool = rb.GetGpuStats(coolingOnly: true, gpuIdentifier: "/gpu-nv/0");
+                if (cpuStats.MinCpu != 54 || cpuStats.MaxCpu != 66 || gpuCool.AvgGpu != 48)
+                {
+                    throw new Exception("TelemetryRingBuffer direct struct stats calculation mismatch.");
+                }
+
+                // 2. Native Win32 core count & max MHz lookup (no WMI).
+                if (!HardwareMonitorService.TryReadNativeCpuCoreAndMaxMhz(out int physCores, out int maxMhz) ||
+                    physCores <= 0 || physCores > Environment.ProcessorCount || maxMhz < 0)
+                {
+                    throw new Exception($"Native CPU info lookup returned invalid values: cores={physCores}, maxMhz={maxMhz}.");
+                }
+
+                // 3. AutopilotService direct PID lookup & pooled dictionary reuse.
+                string? selfName = AutopilotService.TryGetProcessNameByPid((uint)Environment.ProcessId);
+                if (string.IsNullOrWhiteSpace(selfName))
+                {
+                    throw new Exception("AutopilotService.TryGetProcessNameByPid failed for current process.");
+                }
+
+                var pooledMap = new Dictionary<uint, string>();
+                var scan1 = AutopilotService.EnumerateProcessesByPidToolhelp32(pooledMap);
+                var scan2 = AutopilotService.EnumerateProcessesByPidToolhelp32(pooledMap);
+                if (!object.ReferenceEquals(pooledMap, scan1) || !object.ReferenceEquals(pooledMap, scan2) || scan2.Count == 0)
+                {
+                    throw new Exception("AutopilotService failed pooled dictionary reuse.");
+                }
+
+                // 4. SettingsService Save() notifies immediately and FlushPendingSave() commits cleanly.
+                int changedCount = 0;
+                void OnChanged() => changedCount++;
+                SettingsService.Instance.SettingsChanged += OnChanged;
+                try
+                {
+                    SettingsService.Instance.Save();
+                    SettingsService.Instance.Save();
+                    if (changedCount != 2)
+                    {
+                        throw new Exception($"SettingsService.Save must fire SettingsChanged synchronously (got {changedCount}).");
+                    }
+                    SettingsService.Instance.FlushPendingSave();
+                }
+                finally
+                {
+                    SettingsService.Instance.SettingsChanged -= OnChanged;
                 }
 
                 Console.WriteLine("PASSED");

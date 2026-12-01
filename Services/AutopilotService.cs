@@ -39,6 +39,7 @@ namespace CryoTray.Services
         };
 
         private readonly object _stateLock = new();
+        private readonly Dictionary<uint, string> _reusableProcessMap = new(256);
         private Timer? _timer;
         private int _polling;
         private bool _pausedByAutopilot;
@@ -226,11 +227,20 @@ namespace CryoTray.Services
             }
 
             var whitelist = settings.AutopilotWhitelist ?? new List<string>();
-            bool hasWhitelist = whitelist.Any(entry => !string.IsNullOrWhiteSpace(entry));
-            bool needProcessScan = hasWhitelist || settings.AutopilotPauseOnFullscreen;
+            bool hasWhitelist = false;
+            for (int i = 0; i < whitelist.Count; i++)
+            {
+                if (!string.IsNullOrWhiteSpace(whitelist[i]))
+                {
+                    hasWhitelist = true;
+                    break;
+                }
+            }
 
-            Dictionary<uint, string>? runningByPid = needProcessScan
-                ? EnumerateProcessesByPidToolhelp32()
+            // Skip full-system Toolhelp32 process enumeration when only the foreground HWND PID is needed.
+            bool needFullProcessScan = hasWhitelist && !settings.AutopilotForegroundOnly;
+            IReadOnlyDictionary<uint, string>? runningByPid = needFullProcessScan
+                ? EnumerateProcessesByPidToolhelp32(_reusableProcessMap)
                 : null;
 
             AutomationTarget? target = ResolveActiveTarget(
@@ -350,9 +360,9 @@ namespace CryoTray.Services
             IReadOnlyDictionary<uint, string>? processesByPid)
         {
             string? foreground = GetForegroundProcessName(processesByPid);
-            IReadOnlyCollection<string> running =
-                (IReadOnlyCollection<string>?)processesByPid?.Values.ToList()
-                ?? Array.Empty<string>();
+            IEnumerable<string> running = processesByPid != null
+                ? processesByPid.Values
+                : Array.Empty<string>();
             AutomationTarget? target = ResolveWhitelistTarget(
                 settings, whitelist, foreground, running);
             if (target != null)
@@ -374,9 +384,13 @@ namespace CryoTray.Services
             AppSettings settings,
             IReadOnlyCollection<string> whitelist,
             string? foreground,
-            IReadOnlyCollection<string> runningNames)
+            IEnumerable<string> runningNames)
         {
             string? matchedProcess = null;
+            string normalizedForeground = settings.AutopilotForegroundOnly
+                ? NormalizeProcessName(foreground)
+                : "";
+
             foreach (string entry in whitelist)
             {
                 string normalized = NormalizeProcessName(entry);
@@ -385,12 +399,22 @@ namespace CryoTray.Services
                     continue;
                 }
 
-                bool matches = settings.AutopilotForegroundOnly
-                    ? string.Equals(
-                        NormalizeProcessName(foreground),
-                        normalized,
-                        StringComparison.OrdinalIgnoreCase)
-                    : runningNames.Contains(normalized, StringComparer.OrdinalIgnoreCase);
+                bool matches = false;
+                if (settings.AutopilotForegroundOnly)
+                {
+                    matches = string.Equals(normalizedForeground, normalized, StringComparison.OrdinalIgnoreCase);
+                }
+                else
+                {
+                    foreach (string candidate in runningNames)
+                    {
+                        if (string.Equals(candidate, normalized, StringComparison.OrdinalIgnoreCase))
+                        {
+                            matches = true;
+                            break;
+                        }
+                    }
+                }
 
                 if (matches)
                 {
@@ -466,10 +490,48 @@ namespace CryoTray.Services
                 return null;
             }
 
-            var processMap = processesByPid ?? EnumerateProcessesByPidToolhelp32();
-            return processMap.TryGetValue(fgPid, out string? processName)
-                ? processName
-                : null;
+            if (processesByPid != null)
+            {
+                return processesByPid.TryGetValue(fgPid, out string? processName)
+                    ? processName
+                    : null;
+            }
+
+            return TryGetProcessNameByPid(fgPid);
+        }
+
+        /// <summary>Resolves a process name directly from its PID without taking a full Toolhelp32 snapshot.</summary>
+        internal static unsafe string? TryGetProcessNameByPid(uint pid)
+        {
+            if (pid == 0)
+            {
+                return null;
+            }
+
+            IntPtr hProcess = NativeMethods.OpenProcess(
+                NativeMethods.PROCESS_QUERY_LIMITED_INFORMATION,
+                false,
+                pid);
+            if (hProcess == IntPtr.Zero)
+            {
+                return null;
+            }
+
+            try
+            {
+                char* buffer = stackalloc char[260];
+                uint size = 260;
+                if (!NativeMethods.QueryFullProcessImageNameW(hProcess, 0, buffer, ref size) || size == 0)
+                {
+                    return null;
+                }
+
+                return NormalizeProcessName(new string(buffer, 0, (int)size));
+            }
+            finally
+            {
+                NativeMethods.CloseHandle(hProcess);
+            }
         }
 
         private static bool SwitchProfile(string profileKey, AppSettings settings)
@@ -572,9 +634,19 @@ namespace CryoTray.Services
         }
 
         /// <summary>Enumerates running process names keyed by PID with a single Toolhelp32 kernel snapshot.</summary>
-        internal static Dictionary<uint, string> EnumerateProcessesByPidToolhelp32()
+        internal static Dictionary<uint, string> EnumerateProcessesByPidToolhelp32(
+            Dictionary<uint, string>? reusableResult = null)
         {
-            var result = new Dictionary<uint, string>();
+            Dictionary<uint, string> result;
+            if (reusableResult != null)
+            {
+                reusableResult.Clear();
+                result = reusableResult;
+            }
+            else
+            {
+                result = new Dictionary<uint, string>();
+            }
             IntPtr snapshot = NativeMethods.CreateToolhelp32Snapshot(NativeMethods.TH32CS_SNAPPROCESS, 0);
             if (snapshot == IntPtr.Zero || snapshot == NativeMethods.INVALID_HANDLE_VALUE)
             {
@@ -637,9 +709,10 @@ namespace CryoTray.Services
                 return false;
             }
 
-            var processMap = processesByPid ?? EnumerateProcessesByPidToolhelp32();
-            if (processMap.TryGetValue(fgPid, out string? procName) &&
-                ShellProcessNames.Contains(procName))
+            string? procName = processesByPid != null
+                ? (processesByPid.TryGetValue(fgPid, out string? mapped) ? mapped : null)
+                : TryGetProcessNameByPid(fgPid);
+            if (procName != null && ShellProcessNames.Contains(procName))
             {
                 return false;
             }

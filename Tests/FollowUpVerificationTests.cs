@@ -168,6 +168,7 @@ namespace CryoTray.Tests
                         i);
                 }
 
+                log.FlushPendingWrites(compact: true);
                 Assert(log.Snapshot().Count == 50);
                 Assert(log.Snapshot()[0].Detail.Contains("test-255.txt"));
                 Assert(log.Snapshot()[^1].Detail.Contains("%USERPROFILE%"));
@@ -178,6 +179,21 @@ namespace CryoTray.Tests
 
                 string logPath = Path.Combine(folder, "activity.jsonl");
                 Assert(File.ReadAllLines(logPath).Length == 50);
+                int rewritesAfterCap = log.RewriteCountForTest;
+
+                // Adding 20 events beyond MaxEvents must append without triggering full-file rewrites.
+                for (int i = 305; i < 325; i++)
+                {
+                    log.RecordDetail(
+                        ActivitySeverity.Info,
+                        "test",
+                        "Activity_AppStarted",
+                        $"{userProfile}\\test-{i}.txt",
+                        i);
+                }
+                log.FlushPendingWrites(compact: false);
+                Assert(log.RewriteCountForTest == rewritesAfterCap);
+                Assert(File.ReadAllLines(logPath).Length == 70);
 
                 string lastDetail = log.Snapshot()[^1].Detail;
                 log.RecordDetail(
@@ -185,7 +201,8 @@ namespace CryoTray.Tests
                     "test",
                     "Activity_AppStarted",
                     lastDetail,
-                    304);
+                    324);
+                log.FlushPendingWrites(compact: true);
                 Assert(log.Snapshot().Count == 50);
                 Assert(File.ReadAllLines(logPath).Length == 50);
 

@@ -1,5 +1,14 @@
 # CONTEXT
 
+## Runtime RAM, CPU, Disk & Native Startup Optimizations (2026-12-01)
+
+- `ActivityLogService`: once `_events.Count == MaxEvents` (`50`), `FlushPendingLocked` appends batched JSONL lines without rewriting until `_diskEventCount + _pendingAppends.Count >= MaxEvents + RewriteSlack` (`100`) or `compact: true` on `FlushPendingWrites(true)` at exit.
+- `SettingsService`: `Save()`/`SaveWithoutNotification()` notify subscribers immediately while coalescing `WriteAtomicJson` (`300 ms`), flushed synchronously on `Import()`, `Reset()`, and `App.ExitApplication`.
+- `TrayIconManager.UpdateBadges`: compares `BadgeTickSignature` value struct (no `string.Join` heap array) and guards `_ramSlot`, `_gpuSlot`, `_cpuSlot`, and merged `_cpuSlot` individually via `SingleSlotRenderKey`/`MergedSlotRenderKey`.
+- `AutopilotService`: skips Toolhelp32 snapshots whenever `!hasWhitelist || AutopilotForegroundOnly`, resolving `fgPid` via `TryGetProcessNameByPid` (`OpenProcess` + `QueryFullProcessImageNameW`), and reuses `_reusableProcessMap` when scanning background processes.
+- `TelemetryRingBuffer`: stores `RingSlot[3600]` with zero managed references (`!RingSlotContainsManagedReferences`) + lazy optional array tables for drive/multi-GPU snapshots; `HardwareMonitorService.PollingLoop` writes via `AddFromSnapshot(...)` with zero `TelemetrySample` heap allocation.
+- `HardwareMonitorService.ReadCpuPhysicalCoreCount`: uses Win32 `GetLogicalProcessorInformationEx` + `CallNtPowerInformation(11)` (`TryReadNativeCpuCoreAndMaxMhz`), removing startup `Win32_Processor` WMI COM overhead.
+
 ## v0.0.112 release published (2026-12-01)
 
 - Commit `473560f` (`release: prepare v0.0.112`) pushed tag `v0.0.112` via GitHub Actions Release run `46626521297` (`2026-12-01T10:29:21Z`): `CryoTray-Setup-0.0.112.exe` (`48,623,708` B), `CryoTray-Lite-Setup-0.0.112.exe` (`7,531,043` B), `CryoTray-0.0.112-win-x64.zip` (`68,082,885` B), `CryoTray-Lite-0.0.112-win-x64.zip` (`6,453,071` B), `CryoTray-Update-0.0.112-win-x64.zip` (`68,097,091` B), `CryoTray-Patch-0.0.112-from-0.0.111.zip` (`1,351,548` B), `CryoTray-Lite-Patch-0.0.112-from-0.0.111.zip` (`1,348,318` B), and `.sha256` files.

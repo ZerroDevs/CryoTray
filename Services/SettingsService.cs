@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Text.Json;
+using System.Threading;
 using CryoTray.Models;
 
 namespace CryoTray.Services
@@ -12,11 +13,14 @@ namespace CryoTray.Services
         private static readonly string SettingsFile = Path.Combine(SettingsFolder, "settings.json");
 
         private static readonly JsonSerializerOptions WriteOptions = new() { WriteIndented = true };
+        private static readonly TimeSpan SaveDebounceDelay = TimeSpan.FromMilliseconds(300);
 
         private static SettingsService? _instance;
         public static SettingsService Instance => _instance ??= new SettingsService();
 
         private readonly object _ioLock = new();
+        private Timer? _saveTimer;
+        private bool _pendingSave;
 
         public AppSettings Current { get; private set; }
 
@@ -51,30 +55,34 @@ namespace CryoTray.Services
 
         public void Save()
         {
-            bool saved = false;
             lock (_ioLock)
             {
-                try
-                {
-                    WriteAtomicJson(SettingsFile, Current);
-                    saved = true;
-                }
-                catch
-                {
-                    // Ignore
-                }
+                ScheduleSaveLocked();
             }
 
-            if (saved)
-            {
-                SettingsChanged?.Invoke();
-            }
+            SettingsChanged?.Invoke();
         }
 
         internal void SaveWithoutNotification()
         {
             lock (_ioLock)
             {
+                ScheduleSaveLocked();
+            }
+        }
+
+        /// <summary>Immediately writes any debounced settings changes to disk.</summary>
+        public void FlushPendingSave()
+        {
+            lock (_ioLock)
+            {
+                _saveTimer?.Change(Timeout.Infinite, Timeout.Infinite);
+                if (!_pendingSave)
+                {
+                    return;
+                }
+
+                _pendingSave = false;
                 try
                 {
                     WriteAtomicJson(SettingsFile, Current);
@@ -84,6 +92,13 @@ namespace CryoTray.Services
                     // Ignore
                 }
             }
+        }
+
+        private void ScheduleSaveLocked()
+        {
+            _pendingSave = true;
+            _saveTimer ??= new Timer(_ => FlushPendingSave(), null, Timeout.Infinite, Timeout.Infinite);
+            _saveTimer.Change(SaveDebounceDelay, Timeout.InfiniteTimeSpan);
         }
 
         internal static void WriteAtomicJson(string targetPath, AppSettings settings)
@@ -133,8 +148,10 @@ namespace CryoTray.Services
             lock (_ioLock)
             {
                 Current = imported;
+                _pendingSave = true;
             }
-            Save();
+            FlushPendingSave();
+            SettingsChanged?.Invoke();
         }
 
         public void Reset()
@@ -142,8 +159,10 @@ namespace CryoTray.Services
             lock (_ioLock)
             {
                 Current = new AppSettings();
+                _pendingSave = true;
             }
-            Save();
+            FlushPendingSave();
+            SettingsChanged?.Invoke();
         }
     }
 }

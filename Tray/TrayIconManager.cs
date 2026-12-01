@@ -81,6 +81,51 @@ namespace CryoTray.Tray
         private MenuItem? _itemExit;
         private readonly Dictionary<string, MenuItem> _powerProfileItems = new(StringComparer.OrdinalIgnoreCase);
 
+        private readonly record struct BadgeTickSignature(
+            int? GpuInt,
+            int? CpuInt,
+            int? RamInt,
+            bool CoolingModeActive,
+            bool MergeTrayIcons,
+            bool ShowGpuBadge,
+            bool ShowCpuBadge,
+            bool ShowRamBadge,
+            bool IsFahrenheit,
+            bool HoldCpu,
+            bool HoldGpu,
+            bool HoldRam,
+            int PauseMins,
+            bool CpuWhiteDigits,
+            bool SyncCpuColor,
+            string ActiveProfileKey,
+            string ActiveProfileAccent,
+            bool GpuWhiteDigits,
+            bool RamWhiteDigits,
+            string RamBadgeColor,
+            TrayBadgeMetric CpuMetric,
+            TrayBadgeMetric GpuMetric,
+            int BatteryKey);
+
+        private readonly record struct SingleSlotRenderKey(
+            int? Value,
+            Color Background,
+            bool WhiteDigits,
+            string Unit,
+            bool CoolingModeActive,
+            int PauseMins,
+            int BatteryKey);
+
+        private readonly record struct MergedSlotRenderKey(
+            int? CpuValue,
+            int? GpuValue,
+            Color CpuBackground,
+            Color GpuBackground,
+            bool CpuWhiteDigits,
+            bool GpuWhiteDigits,
+            string CpuUnit,
+            string GpuUnit,
+            int BatteryKey);
+
         private TraySlot? _notificationSlot;
         private Action? _notificationAction;
         private DateTime _notificationHoldUntilUtc;
@@ -92,7 +137,13 @@ namespace CryoTray.Tray
         private double _lastCpuLoad = double.NaN;
         private double _lastRamPercent = double.NaN;
         private bool _lastCoolingModeActive;
-        private string _lastBadgeSignature = "";
+        private BadgeTickSignature? _lastBadgeSignature;
+        private SingleSlotRenderKey? _lastRamSlotKey;
+        private SingleSlotRenderKey? _lastGpuSlotKey;
+        private SingleSlotRenderKey? _lastCpuSlotKey;
+        private MergedSlotRenderKey? _lastMergedSlotKey;
+        private int _lastBatteryTextKey = -1;
+        private string _cachedBatteryText = "";
         private BadgeSurface? _badgeSurface;
         private bool _menuPaletteDirty = true;
         private bool _disposed;
@@ -1318,40 +1369,47 @@ namespace CryoTray.Tray
                 }
 
                 bool isFahrenheit = settings.TemperatureUnit == "Fahrenheit";
-                var battery = BatteryTelemetryService.Read();
-                string batteryText = settings.ShowBatteryStatus && battery.HasBattery
-                    ? LocalizationService.Format(
-                        "Tray_BatteryTooltip",
-                        battery.Percent,
-                        BatteryTelemetryService.GetStateLabel(battery))
-                    : "";
+                BatteryTelemetry battery = settings.ShowBatteryStatus
+                    ? BatteryTelemetryService.Read()
+                    : default;
+                int batteryKey = settings.ShowBatteryStatus && battery.HasBattery
+                    ? (battery.Percent * 2) + (battery.IsCharging ? 1 : 0)
+                    : -1;
                 TrayBadgeMetric gpuMetric = NormalizeBadgeMetric(settings.GpuTrayBadgeMetric);
                 TrayBadgeMetric cpuMetric = NormalizeBadgeMetric(settings.CpuTrayBadgeMetric);
-                string gpuUnit = GetBadgeMetricUnit(gpuMetric, isFahrenheit);
-                string cpuUnit = GetBadgeMetricUnit(cpuMetric, isFahrenheit);
                 int? gpuInt = ResolveBadgeValue(gpuMetric, gpuTemp, gpuLoad, ramPercent, isFahrenheit);
                 int? cpuInt = ResolveBadgeValue(cpuMetric, cpuTemp, cpuLoad, ramPercent, isFahrenheit);
                 int? ramInt = ResolveBadgeValue(TrayBadgeMetric.Ram, gpuTemp, gpuLoad, ramPercent, isFahrenheit);
-                string gpuText = gpuInt.HasValue ? gpuInt.Value.ToString(CultureInfo.InvariantCulture) : "--";
-                string cpuText = cpuInt.HasValue ? cpuInt.Value.ToString(CultureInfo.InvariantCulture) : "--";
-                string ramText = ramInt.HasValue ? ramInt.Value.ToString(CultureInfo.InvariantCulture) : "--";
                 int pauseMins = (!_coolingPausedUntilUtc.HasValue || _coolingPausedUntilUtc.Value <= DateTime.UtcNow)
                     ? 0
                     : Math.Max(1, (int)Math.Ceiling((_coolingPausedUntilUtc.Value - DateTime.UtcNow).TotalMinutes));
                 var activeProfile = PowerPlanService.Instance.ActiveProfile;
-                string activeProfileKey = activeProfile?.Key ?? "";
-                string activeProfileAccent = activeProfile?.Palette.Accent ?? "";
-                string signature = string.Join(
-                    "|",
-                    gpuText, cpuText, settings.ShowRamBadge ? ramText : "",
-                    coolingModeActive, settings.MergeTrayIcons,
-                    settings.ShowGpuBadge, settings.ShowCpuBadge, settings.ShowRamBadge,
-                    isFahrenheit, holdCpu, holdGpu, holdRam, pauseMins,
-                    settings.CpuTrayWhiteDigits, settings.SyncCpuTrayBadgeColor,
-                    settings.SyncCpuTrayBadgeColor ? activeProfileKey : "",
-                    settings.SyncCpuTrayBadgeColor ? activeProfileAccent : "",
-                    settings.GpuTrayWhiteDigits, settings.RamTrayWhiteDigits,
-                    settings.RamTrayBadgeColor, cpuMetric, gpuMetric, cpuUnit, gpuUnit, batteryText);
+                string activeProfileKey = settings.SyncCpuTrayBadgeColor ? (activeProfile?.Key ?? "") : "";
+                string activeProfileAccent = settings.SyncCpuTrayBadgeColor ? (activeProfile?.Palette.Accent ?? "") : "";
+                var signature = new BadgeTickSignature(
+                    gpuInt,
+                    cpuInt,
+                    settings.ShowRamBadge ? ramInt : null,
+                    coolingModeActive,
+                    settings.MergeTrayIcons,
+                    settings.ShowGpuBadge,
+                    settings.ShowCpuBadge,
+                    settings.ShowRamBadge,
+                    isFahrenheit,
+                    holdCpu,
+                    holdGpu,
+                    holdRam,
+                    pauseMins,
+                    settings.CpuTrayWhiteDigits,
+                    settings.SyncCpuTrayBadgeColor,
+                    activeProfileKey,
+                    activeProfileAccent,
+                    settings.GpuTrayWhiteDigits,
+                    settings.RamTrayWhiteDigits,
+                    settings.RamTrayBadgeColor ?? "",
+                    cpuMetric,
+                    gpuMetric,
+                    batteryKey);
 
                 _lastGpuTemp = gpuTemp;
                 _lastCpuTemp = cpuTemp;
@@ -1360,12 +1418,32 @@ namespace CryoTray.Tray
                 _lastRamPercent = ramPercent;
                 _lastCoolingModeActive = coolingModeActive;
 
-                if (!force && signature == _lastBadgeSignature)
+                if (!force && _lastBadgeSignature.HasValue && _lastBadgeSignature.Value == signature)
                 {
                     return;
                 }
 
                 _lastBadgeSignature = signature;
+                if (batteryKey < 0)
+                {
+                    _lastBatteryTextKey = -1;
+                    _cachedBatteryText = "";
+                }
+                else if (force || _lastBatteryTextKey != batteryKey)
+                {
+                    _lastBatteryTextKey = batteryKey;
+                    _cachedBatteryText = LocalizationService.Format(
+                        "Tray_BatteryTooltip",
+                        battery.Percent,
+                        BatteryTelemetryService.GetStateLabel(battery));
+                }
+
+                string batteryText = _cachedBatteryText;
+                string gpuUnit = GetBadgeMetricUnit(gpuMetric, isFahrenheit);
+                string cpuUnit = GetBadgeMetricUnit(cpuMetric, isFahrenheit);
+                string gpuText = gpuInt.HasValue ? gpuInt.Value.ToString(CultureInfo.InvariantCulture) : "--";
+                string cpuText = cpuInt.HasValue ? cpuInt.Value.ToString(CultureInfo.InvariantCulture) : "--";
+                string ramText = ramInt.HasValue ? ramInt.Value.ToString(CultureInfo.InvariantCulture) : "--";
                 Color cpuColor = ResolveCpuBadgeColor(
                     settings.SyncCpuTrayBadgeColor, activeProfile, coolingModeActive,
                     settings.CpuTrayWhiteDigits, merged: false);
@@ -1377,18 +1455,26 @@ namespace CryoTray.Tray
                 _ramSlot.Visible = showRam;
                 if (showRam)
                 {
-                    ReplaceSlotIcon(_ramSlot, _badgeSurface.RenderSingleToHIcon(ramInt, ramColor, settings.RamTrayWhiteDigits));
-                    _ramSlot.Tooltip = ComposeTooltip(
-                        LocalizationService.Format("Tray_RamTooltip", ramText), batteryText);
-                    UpdateSlotNative(_ramSlot);
+                    var ramKey = new SingleSlotRenderKey(ramInt, ramColor, settings.RamTrayWhiteDigits, "%", false, 0, batteryKey);
+                    if (force || !_lastRamSlotKey.HasValue || _lastRamSlotKey.Value != ramKey)
+                    {
+                        _lastRamSlotKey = ramKey;
+                        ReplaceSlotIcon(_ramSlot, _badgeSurface.RenderSingleToHIcon(ramInt, ramColor, settings.RamTrayWhiteDigits));
+                        _ramSlot.Tooltip = ComposeTooltip(
+                            LocalizationService.Format("Tray_RamTooltip", ramText), batteryText);
+                        UpdateSlotNative(_ramSlot);
+                    }
                 }
                 else
                 {
+                    _lastRamSlotKey = null;
                     HideAndClearSlot(_ramSlot);
                 }
 
                 if (settings.MergeTrayIcons)
                 {
+                    _lastGpuSlotKey = null;
+                    _lastCpuSlotKey = null;
                     _gpuSlot.Visible = false;
                     HideAndClearSlot(_gpuSlot);
 
@@ -1399,51 +1485,75 @@ namespace CryoTray.Tray
                             settings.SyncCpuTrayBadgeColor, activeProfile, coolingModeActive,
                             settings.CpuTrayWhiteDigits, merged: true);
                         Color mergedGpuBg = settings.GpuTrayWhiteDigits ? GpuGreenWhite : MergedGpuGreen;
-                        ReplaceSlotIcon(_cpuSlot, _badgeSurface.RenderMergedToHIcon(
+                        var mergedKey = new MergedSlotRenderKey(
                             cpuInt, gpuInt, mergedCpuBg, mergedGpuBg,
-                            settings.CpuTrayWhiteDigits, settings.GpuTrayWhiteDigits));
-                        string mergedTooltip = string.Equals(cpuUnit, gpuUnit, StringComparison.Ordinal)
-                            ? LocalizationService.Format("Tray_MergedTooltip", cpuText, cpuUnit, gpuText)
-                            : LocalizationService.Format("Tray_MergedTooltipMixed", cpuText, cpuUnit, gpuText, gpuUnit);
-                        _cpuSlot.Tooltip = ComposeTooltip(mergedTooltip, batteryText);
-                        UpdateSlotNative(_cpuSlot);
+                            settings.CpuTrayWhiteDigits, settings.GpuTrayWhiteDigits,
+                            cpuUnit, gpuUnit, batteryKey);
+                        if (force || !_lastMergedSlotKey.HasValue || _lastMergedSlotKey.Value != mergedKey)
+                        {
+                            _lastMergedSlotKey = mergedKey;
+                            ReplaceSlotIcon(_cpuSlot, _badgeSurface.RenderMergedToHIcon(
+                                cpuInt, gpuInt, mergedCpuBg, mergedGpuBg,
+                                settings.CpuTrayWhiteDigits, settings.GpuTrayWhiteDigits));
+                            string mergedTooltip = string.Equals(cpuUnit, gpuUnit, StringComparison.Ordinal)
+                                ? LocalizationService.Format("Tray_MergedTooltip", cpuText, cpuUnit, gpuText)
+                                : LocalizationService.Format("Tray_MergedTooltipMixed", cpuText, cpuUnit, gpuText, gpuUnit);
+                            _cpuSlot.Tooltip = ComposeTooltip(mergedTooltip, batteryText);
+                            UpdateSlotNative(_cpuSlot);
+                        }
                     }
                     else
                     {
+                        _lastMergedSlotKey = null;
                         HideAndClearSlot(_cpuSlot);
                     }
 
                     return;
                 }
 
+                _lastMergedSlotKey = null;
                 _gpuSlot.Visible = settings.ShowGpuBadge || holdGpu;
                 _cpuSlot.Visible = settings.ShowCpuBadge || holdCpu;
 
                 if (_gpuSlot.Visible)
                 {
-                    ReplaceSlotIcon(_gpuSlot, _badgeSurface.RenderSingleToHIcon(gpuInt, gpuColor, settings.GpuTrayWhiteDigits));
-                    _gpuSlot.Tooltip = ComposeTooltip(
-                        LocalizationService.Format("Tray_GpuTooltip", gpuText, gpuUnit), batteryText);
-                    UpdateSlotNative(_gpuSlot);
+                    var gpuKey = new SingleSlotRenderKey(gpuInt, gpuColor, settings.GpuTrayWhiteDigits, gpuUnit, false, 0, batteryKey);
+                    if (force || !_lastGpuSlotKey.HasValue || _lastGpuSlotKey.Value != gpuKey)
+                    {
+                        _lastGpuSlotKey = gpuKey;
+                        ReplaceSlotIcon(_gpuSlot, _badgeSurface.RenderSingleToHIcon(gpuInt, gpuColor, settings.GpuTrayWhiteDigits));
+                        _gpuSlot.Tooltip = ComposeTooltip(
+                            LocalizationService.Format("Tray_GpuTooltip", gpuText, gpuUnit), batteryText);
+                        UpdateSlotNative(_gpuSlot);
+                    }
                 }
                 else
                 {
+                    _lastGpuSlotKey = null;
                     HideAndClearSlot(_gpuSlot);
                 }
 
                 if (_cpuSlot.Visible)
                 {
-                    ReplaceSlotIcon(_cpuSlot, _badgeSurface.RenderSingleToHIcon(cpuInt, cpuColor, settings.CpuTrayWhiteDigits));
-                    string coolingText = LocalizationService.Get(
-                        coolingModeActive ? "Common_On" : "Common_Off");
-                    string cpuTooltip = pauseMins > 0 && !coolingModeActive
-                        ? LocalizationService.Format("Tray_CpuTooltipPaused", cpuText, cpuUnit, pauseMins)
-                        : LocalizationService.Format("Tray_CpuTooltip", cpuText, cpuUnit, coolingText);
-                    _cpuSlot.Tooltip = ComposeTooltip(cpuTooltip, batteryText);
-                    UpdateSlotNative(_cpuSlot);
+                    var cpuKey = new SingleSlotRenderKey(
+                        cpuInt, cpuColor, settings.CpuTrayWhiteDigits, cpuUnit,
+                        coolingModeActive, coolingModeActive ? 0 : pauseMins, batteryKey);
+                    if (force || !_lastCpuSlotKey.HasValue || _lastCpuSlotKey.Value != cpuKey)
+                    {
+                        _lastCpuSlotKey = cpuKey;
+                        ReplaceSlotIcon(_cpuSlot, _badgeSurface.RenderSingleToHIcon(cpuInt, cpuColor, settings.CpuTrayWhiteDigits));
+                        string coolingText = LocalizationService.Get(
+                            coolingModeActive ? "Common_On" : "Common_Off");
+                        string cpuTooltip = pauseMins > 0 && !coolingModeActive
+                            ? LocalizationService.Format("Tray_CpuTooltipPaused", cpuText, cpuUnit, pauseMins)
+                            : LocalizationService.Format("Tray_CpuTooltip", cpuText, cpuUnit, coolingText);
+                        _cpuSlot.Tooltip = ComposeTooltip(cpuTooltip, batteryText);
+                        UpdateSlotNative(_cpuSlot);
+                    }
                 }
                 else
                 {
+                    _lastCpuSlotKey = null;
                     HideAndClearSlot(_cpuSlot);
                 }
             }
