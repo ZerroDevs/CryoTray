@@ -1,5 +1,10 @@
 # CONTEXT
 
+## v0.0.111 release published (2026-12-01)
+
+- Commit `a5cf266` (`release: prepare v0.0.111`) pushed tag `v0.0.111` via GitHub Actions Release run `46617567852` (`2026-12-01T09:35:44Z`): `CryoTray-Setup-0.0.111.exe` (`48,610,884` bytes), `CryoTray-Lite-Setup-0.0.111.exe` (`7,518,330` bytes), `CryoTray-0.0.111-win-x64.zip` (`68,064,735` bytes), `CryoTray-Lite-0.0.111-win-x64.zip` (`6,434,919` bytes), `CryoTray-Update-0.0.111-win-x64.zip` (`68,078,938` bytes), and `.sha256` files.
+- `docs/js/config.js` `SEED_RELEASE` and `docs/index.html` static fallbacks point to `v0.0.111` with exact published sizes and timestamp.
+
 ## Non-Blocking Stress Test Cooling Switch & Win32 Power Duplication (2026-12-01)
 
 - `PowerPlanService.SwitchToProfile` calls `DeleteOtherCryoTraySchemes`, so toggling between CryoTray schemes recreates the target scheme GUID via `EnsureProfileScheme`. Previously `EnsureProfileScheme` unconditionally spawned `powercfg.exe /duplicatescheme` (`TryRunPowerCfg`, `PowerCfgTimeoutMs = 15000`) while `StressTestWindow` ran `BtnToggleCooling_Click` synchronously on the UI thread under 100% CPU saturation (`AllCores`), freezing the UI for 15–30s.

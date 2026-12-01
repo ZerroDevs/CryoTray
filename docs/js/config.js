@@ -273,23 +273,23 @@ const STRESS_PROFILES = [
 
 const SEED_RELEASE = {
   tag: "v0.0.111",
-  publishedAt: "2026-12-01T00:00:00Z",
+  publishedAt: "2026-12-01T09:35:44Z",
   htmlUrl: "https://github.com/ZerroDevs/CryoTray/releases/tag/v0.0.111",
   setup: {
     name: "CryoTray-Setup-0.0.111.exe",
-    size: 48562467,
+    size: 48610884,
     url: "https://github.com/ZerroDevs/CryoTray/releases/download/v0.0.111/CryoTray-Setup-0.0.111.exe",
     shaUrl: "https://github.com/ZerroDevs/CryoTray/releases/download/v0.0.111/CryoTray-Setup-0.0.111.exe.sha256"
   },
   liteSetup: {
     name: "CryoTray-Lite-Setup-0.0.111.exe",
-    size: 7480002,
+    size: 7518330,
     url: "https://github.com/ZerroDevs/CryoTray/releases/download/v0.0.111/CryoTray-Lite-Setup-0.0.111.exe",
     shaUrl: "https://github.com/ZerroDevs/CryoTray/releases/download/v0.0.111/CryoTray-Lite-Setup-0.0.111.exe.sha256"
   },
   zip: {
     name: "CryoTray-0.0.111-win-x64.zip",
-    size: 68010099,
+    size: 68064735,
     url: "https://github.com/ZerroDevs/CryoTray/releases/download/v0.0.111/CryoTray-0.0.111-win-x64.zip",
     shaUrl: "https://github.com/ZerroDevs/CryoTray/releases/download/v0.0.111/CryoTray-0.0.111-win-x64.zip.sha256"
   }
