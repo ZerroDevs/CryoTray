@@ -9,32 +9,32 @@ const CU_BLOCK_KEY = "cryoutils-docs-release-blocked";
 const FRESH_MS = 5 * 60 * 1000;
 
 const SEED_CRYOUTILS = {
-  tag: "v0.0.101",
-  publishedAt: "2026-11-27T14:00:00Z",
-  htmlUrl: "https://github.com/ZerroDevs/CryoUtils/releases/tag/v0.0.101",
+  tag: "v0.0.103",
+  publishedAt: "2026-12-03T22:45:00Z",
+  htmlUrl: "https://github.com/ZerroDevs/CryoUtils/releases/tag/v0.0.103",
   setup: {
-    name: "CryoUtils-Setup-0.0.101.exe",
+    name: "CryoUtils-Setup-0.0.103.exe",
     size: 45249560,
-    url: "https://github.com/ZerroDevs/CryoUtils/releases/download/v0.0.101/CryoUtils-Setup-0.0.101.exe",
-    shaUrl: "https://github.com/ZerroDevs/CryoUtils/releases/download/v0.0.101/CryoUtils-Setup-0.0.101.exe.sha256"
+    url: "https://github.com/ZerroDevs/CryoUtils/releases/download/v0.0.103/CryoUtils-Setup-0.0.103.exe",
+    shaUrl: "https://github.com/ZerroDevs/CryoUtils/releases/download/v0.0.103/CryoUtils-Setup-0.0.103.exe.sha256"
   },
   liteSetup: {
-    name: "CryoUtils-Setup-Lite-0.0.101.exe",
+    name: "CryoUtils-Setup-Lite-0.0.103.exe",
     size: 2833188,
-    url: "https://github.com/ZerroDevs/CryoUtils/releases/download/v0.0.101/CryoUtils-Setup-Lite-0.0.101.exe",
-    shaUrl: "https://github.com/ZerroDevs/CryoUtils/releases/download/v0.0.101/CryoUtils-Setup-Lite-0.0.101.exe.sha256"
+    url: "https://github.com/ZerroDevs/CryoUtils/releases/download/v0.0.103/CryoUtils-Setup-Lite-0.0.103.exe",
+    shaUrl: "https://github.com/ZerroDevs/CryoUtils/releases/download/v0.0.103/CryoUtils-Setup-Lite-0.0.103.exe.sha256"
   },
   zip: {
-    name: "CryoUtils-0.0.101-win-x64.zip",
+    name: "CryoUtils-0.0.103-win-x64.zip",
     size: 60518885,
-    url: "https://github.com/ZerroDevs/CryoUtils/releases/download/v0.0.101/CryoUtils-0.0.101-win-x64.zip",
-    shaUrl: "https://github.com/ZerroDevs/CryoUtils/releases/download/v0.0.101/CryoUtils-0.0.101-win-x64.zip.sha256"
+    url: "https://github.com/ZerroDevs/CryoUtils/releases/download/v0.0.103/CryoUtils-0.0.103-win-x64.zip",
+    shaUrl: "https://github.com/ZerroDevs/CryoUtils/releases/download/v0.0.103/CryoUtils-0.0.103-win-x64.zip.sha256"
   },
   liteZip: {
-    name: "CryoUtils-Lite-0.0.101-win-x64.zip",
+    name: "CryoUtils-Lite-0.0.103-win-x64.zip",
     size: 957935,
-    url: "https://github.com/ZerroDevs/CryoUtils/releases/download/v0.0.101/CryoUtils-Lite-0.0.101-win-x64.zip",
-    shaUrl: "https://github.com/ZerroDevs/CryoUtils/releases/download/v0.0.101/CryoUtils-Lite-0.0.101-win-x64.zip.sha256"
+    url: "https://github.com/ZerroDevs/CryoUtils/releases/download/v0.0.103/CryoUtils-Lite-0.0.103-win-x64.zip",
+    shaUrl: "https://github.com/ZerroDevs/CryoUtils/releases/download/v0.0.103/CryoUtils-Lite-0.0.103-win-x64.zip.sha256"
   }
 };
 
