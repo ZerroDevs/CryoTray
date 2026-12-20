@@ -43,8 +43,6 @@ namespace CryoTray.Views
         private ReleaseInfo? _visibleUpdate;
         private DispatcherTimer? _updateSuccessTimer;
         private DispatcherTimer? _updateSnoozeTimer;
-        private readonly double _expandedHeight;
-        private const double BaselineSsdSectionHeight = 79;
 
         private List<TelemetrySample> _cpuChartSamples = new();
         private List<TelemetrySample> _gpuChartSamples = new();
@@ -327,7 +325,6 @@ namespace CryoTray.Views
         {
             InitializeComponent();
             TextScaleService.Attach(this, scaleHeight: false);
-            _expandedHeight = Height;
             LocalizationService.Instance.ApplyWindow(this);
             DataContext = this;
             CpuCoresPopup.Opened += CpuCoresPopup_Opened;
@@ -512,7 +509,9 @@ namespace CryoTray.Views
             if (System.Windows.Application.Current is App utilityApp)
             {
                 utilityApp.CoolingPauseChanged += OnUtilityTimerChanged;
+                utilityApp.OverlayVisibilityChanged += OnOverlayVisibilityChanged;
             }
+            AutopilotActionsService.Instance.StateChanged += OnAutopilotActionsChanged;
             MemoryOptimizerService.Instance.OptimizingStateChanged += OnRamOptimizingStateChanged;
             MemoryOptimizerService.Instance.OptimizationCompleted += OnRamOptimizationCompleted;
 
@@ -585,7 +584,9 @@ namespace CryoTray.Views
             if (System.Windows.Application.Current is App pauseApp)
             {
                 pauseApp.CoolingPauseChanged -= OnUtilityTimerChanged;
+                pauseApp.OverlayVisibilityChanged -= OnOverlayVisibilityChanged;
             }
+            AutopilotActionsService.Instance.StateChanged -= OnAutopilotActionsChanged;
             MemoryOptimizerService.Instance.OptimizingStateChanged -= OnRamOptimizingStateChanged;
             MemoryOptimizerService.Instance.OptimizationCompleted -= OnRamOptimizationCompleted;
             _ramFeedbackTimer?.Stop();
@@ -682,7 +683,9 @@ namespace CryoTray.Views
                 string unit = isFahrenheit ? "°F" : "°C";
                 RenderSsdRows(HardwareMonitorService.Instance.CurrentSnapshot.StorageDrives, isFahrenheit, unit);
                 RefreshActiveUtilityBar(updateHeight: false);
-                UpdateWindowHeight(s.ShowOverlayRow, s.ShowAutopilotRow);
+                RefreshQuickActions();
+                RefreshLayoutMenuChecks();
+                UpdateWindowHeight();
                 DrawCpuChart();
             }
             finally
@@ -701,6 +704,50 @@ namespace CryoTray.Views
             Dispatcher.BeginInvoke(new Action(RefreshAutopilotStatus));
         }
 
+        private void OnAutopilotActionsChanged()
+        {
+            if (_isClosing || Dispatcher.HasShutdownStarted)
+            {
+                return;
+            }
+
+            if (Dispatcher.CheckAccess())
+            {
+                RefreshAutopilotStatus();
+                return;
+            }
+
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (!_isClosing)
+                {
+                    RefreshAutopilotStatus();
+                }
+            }));
+        }
+
+        private void OnOverlayVisibilityChanged()
+        {
+            if (_isClosing || Dispatcher.HasShutdownStarted)
+            {
+                return;
+            }
+
+            if (Dispatcher.CheckAccess())
+            {
+                RefreshQuickActions();
+                return;
+            }
+
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (!_isClosing)
+                {
+                    RefreshQuickActions();
+                }
+            }));
+        }
+
         private void RefreshAutopilotStatus()
         {
             if (TxtAutopilotStatus == null)
@@ -709,10 +756,15 @@ namespace CryoTray.Views
             }
 
             AutopilotState state = AutopilotService.Instance.CurrentState;
+            AutopilotActionsService actionsService = AutopilotActionsService.Instance;
             if (!state.IsActive)
             {
                 TxtAutopilotStatus.Text = "";
                 TxtAutopilotStatus.ToolTip = null;
+                if (BtnAutopilotRestore != null)
+                {
+                    BtnAutopilotRestore.Visibility = Visibility.Collapsed;
+                }
                 return;
             }
 
@@ -720,83 +772,112 @@ namespace CryoTray.Views
             string profileName = resolvedProfile != null
                 ? LocalizationService.GetProfileName(resolvedProfile)
                 : LocalizationService.Get("Common_Unknown");
-            TxtAutopilotStatus.Text = LocalizationService.Format(
-                "Main_AutopilotGameMode", profileName);
-            TxtAutopilotStatus.ToolTip = string.IsNullOrWhiteSpace(state.ProcessName)
+            string appName = string.IsNullOrWhiteSpace(state.ProcessName)
                 ? LocalizationService.Get("Main_AutopilotFullscreen")
                 : state.ProcessName;
+            TxtAutopilotStatus.FlowDirection = LocalizationService.Instance.IsArabic
+                ? FlowDirection.RightToLeft
+                : FlowDirection.LeftToRight;
+
+            if (actionsService.HasAppliedActions)
+            {
+                string label = string.IsNullOrWhiteSpace(actionsService.AppliedProcess)
+                    ? appName
+                    : actionsService.AppliedProcess;
+                string summary = FormatAutopilotActionSummary(actionsService.AppliedActions);
+                string line = summary.Length > 0 ? $"{label} · {summary}" : label;
+                TxtAutopilotStatus.Text = line;
+                TxtAutopilotStatus.ToolTip = line;
+                if (BtnAutopilotRestore != null)
+                {
+                    BtnAutopilotRestore.Visibility = Visibility.Visible;
+                    BtnAutopilotRestore.IsEnabled = true;
+                }
+                return;
+            }
+
+            TxtAutopilotStatus.Text = LocalizationService.Format(
+                "Main_AutopilotGameMode", profileName);
+            TxtAutopilotStatus.ToolTip = appName;
+            if (BtnAutopilotRestore != null)
+            {
+                BtnAutopilotRestore.Visibility = Visibility.Collapsed;
+            }
         }
 
-        private void UpdateWindowHeight(bool showOverlay, bool showAutopilot)
+        internal static string FormatAutopilotActionSummary(AutopilotAppActionSetting? actions)
+        {
+            if (actions == null || !actions.HasAny)
+            {
+                return "";
+            }
+
+            var parts = new List<string>(5);
+            string gpu = (actions.GpuPowerPreset ?? "").Trim().ToLowerInvariant();
+            if (gpu.Length > 0)
+            {
+                if (gpu == "off")
+                {
+                    parts.Add(LocalizationService.Get("Main_AutopilotActionGpuOff"));
+                }
+                else if (gpu == "default")
+                {
+                    parts.Add(LocalizationService.Get("Main_AutopilotActionGpuDefault"));
+                }
+                else if (AutopilotActionsService.TryParseGpuPreset(gpu, out double percent))
+                {
+                    parts.Add(LocalizationService.Format(
+                        "Main_AutopilotActionGpu",
+                        Math.Round(percent).ToString("0", CultureInfo.InvariantCulture)));
+                }
+                else
+                {
+                    parts.Add(LocalizationService.Format("Main_AutopilotActionGpuCustom", gpu));
+                }
+            }
+
+            string overlay = (actions.OverlayMode ?? "").Trim().ToLowerInvariant();
+            if (overlay == "on")
+            {
+                parts.Add(LocalizationService.Get("Main_AutopilotActionOverlayOn"));
+            }
+            else if (overlay == "off")
+            {
+                parts.Add(LocalizationService.Get("Main_AutopilotActionOverlayOff"));
+            }
+
+            string timer = (actions.TimerResolutionMode ?? "").Trim().ToLowerInvariant();
+            if (timer == "on")
+            {
+                parts.Add(LocalizationService.Get("Main_AutopilotActionTimerOn"));
+            }
+            else if (timer == "off")
+            {
+                parts.Add(LocalizationService.Get("Main_AutopilotActionTimerOff"));
+            }
+
+            string keepAwake = (actions.KeepAwakeMode ?? "").Trim().ToLowerInvariant();
+            if (keepAwake == "on")
+            {
+                parts.Add(LocalizationService.Get("Main_AutopilotActionKeepAwakeOn"));
+            }
+            else if (keepAwake == "off")
+            {
+                parts.Add(LocalizationService.Get("Main_AutopilotActionKeepAwakeOff"));
+            }
+
+            if (actions.MuteNotifications)
+            {
+                parts.Add(LocalizationService.Get("Main_AutopilotActionMute"));
+            }
+
+            return string.Join(" · ", parts);
+        }
+
+        private void UpdateWindowHeight()
         {
             var s = SettingsService.Instance.Current;
-            double height = _expandedHeight;
-
-            if (!s.ShowCpuGraph)
-            {
-                height -= 80;
-            }
-            else if (s.CpuGraphSmall)
-            {
-                height -= 80;
-                height += CpuSmallChartRow.Height
-                    + CpuSmallChartSeparator.Height
-                    + CpuSmallChartSeparator.Margin.Top
-                    + CpuSmallChartSeparator.Margin.Bottom;
-            }
-
-            if (CpuSpeedRow.Visibility != Visibility.Visible)
-            {
-                height -= CpuSpeedRow.Height
-                    + CpuSpeedSeparator.Height
-                    + CpuSpeedSeparator.Margin.Top
-                    + CpuSpeedSeparator.Margin.Bottom;
-            }
-
-            if (RamRow.Visibility != Visibility.Visible)
-            {
-                height -= RamRow.Height
-                    + RamSeparator.Height
-                    + RamSeparator.Margin.Top
-                    + RamSeparator.Margin.Bottom;
-            }
-            if (!showOverlay)
-            {
-                height -= OverlayRow.Height;
-            }
-            if (!showAutopilot)
-            {
-                height -= AutopilotRow.Height;
-            }
-            if (!showOverlay || !showAutopilot)
-            {
-                height -= AutopilotSeparator.Height
-                    + AutopilotSeparator.Margin.Top
-                    + AutopilotSeparator.Margin.Bottom;
-            }
-            if (GpuHealthRow.Visibility != Visibility.Visible)
-            {
-                height -= GpuHealthRow.Height;
-            }
-            if (s.ShowGpuDetails)
-            {
-                height += GpuDetailsRow.Height;
-            }
-
-            double actualSsdHeight;
-            if (!s.ShowDiskTemp || SsdRowsContainer.Visibility != Visibility.Visible || SsdRowsContainer.Children.Count == 0)
-            {
-                actualSsdHeight = 0;
-            }
-            else if (_ssdRows.Count == 0)
-            {
-                actualSsdHeight = 38;
-            }
-            else
-            {
-                actualSsdHeight = _ssdRows.Sum(r => r.Root.Height) + 3;
-            }
-            height += actualSsdHeight - BaselineSsdSectionHeight;
+            double height = 2 + 34;
 
             if (PawnIoBanner.Visibility == Visibility.Visible)
             {
@@ -810,16 +891,95 @@ namespace CryoTray.Views
             {
                 height += UpdateSuccessBanner.Height;
             }
+
+            if (HeroCardBorder.Visibility == Visibility.Visible)
+            {
+                height += HeroRowDefinition.Height.Value;
+            }
+            if (CpuLargeChartContainer.Visibility == Visibility.Visible)
+            {
+                height += CpuLargeChartContainer.Height
+                    + CpuLargeChartContainer.Margin.Top
+                    + CpuLargeChartContainer.Margin.Bottom;
+            }
+            if (CoolingModeRow.Visibility == Visibility.Visible)
+            {
+                height += CoolingRowDefinition.Height.Value;
+            }
+            if (QuickActionsRow.Visibility == Visibility.Visible)
+            {
+                height += QuickActionsRow.Height;
+            }
+
+            height += TelemetryRowsPanel.Margin.Bottom;
+
             if (ActiveUtilityBar != null && ActiveUtilityBar.Visibility == Visibility.Visible)
             {
                 height += ActiveUtilityBar.Height + ActiveUtilityBar.Margin.Top + ActiveUtilityBar.Margin.Bottom;
+            }
+            if (CpuSpeedRow.Visibility == Visibility.Visible)
+            {
+                height += CpuSpeedRow.Height
+                    + CpuSpeedSeparator.Height
+                    + CpuSpeedSeparator.Margin.Top
+                    + CpuSpeedSeparator.Margin.Bottom;
+            }
+            if (RamRow.Visibility == Visibility.Visible)
+            {
+                height += RamRow.Height
+                    + RamSeparator.Height
+                    + RamSeparator.Margin.Top
+                    + RamSeparator.Margin.Bottom;
+            }
+            if (CpuSmallChartRow.Visibility == Visibility.Visible)
+            {
+                height += CpuSmallChartRow.Height
+                    + CpuSmallChartSeparator.Height
+                    + CpuSmallChartSeparator.Margin.Top
+                    + CpuSmallChartSeparator.Margin.Bottom;
+            }
+            if (GpuRow.Visibility == Visibility.Visible)
+            {
+                height += GpuRow.Height;
+            }
+            if (GpuHealthRow.Visibility == Visibility.Visible)
+            {
+                height += GpuHealthRow.Height;
+            }
+            if (GpuDetailsRow.Visibility == Visibility.Visible)
+            {
+                height += GpuDetailsRow.Height;
+            }
+            if (SsdSeparator.Visibility == Visibility.Visible)
+            {
+                height += SsdSeparator.Height + SsdSeparator.Margin.Top + SsdSeparator.Margin.Bottom;
+            }
+            if (SsdRowsContainer.Visibility == Visibility.Visible && SsdRowsContainer.Children.Count > 0)
+            {
+                height += _ssdRows.Count == 0
+                    ? 38
+                    : _ssdRows.Sum(r => r.Root.Height) + 3;
+            }
+            if (OverlayRow.Visibility == Visibility.Visible)
+            {
+                height += OverlayRow.Height;
+            }
+            if (AutopilotSeparator.Visibility == Visibility.Visible)
+            {
+                height += AutopilotSeparator.Height
+                    + AutopilotSeparator.Margin.Top
+                    + AutopilotSeparator.Margin.Bottom;
+            }
+            if (AutopilotRow.Visibility == Visibility.Visible)
+            {
+                height += AutopilotRow.Height;
             }
 
             height *= TextScaleService.Factor;
 
             Rect monitorWorkArea = WindowPlacementHelper.GetMonitorWorkAreaDips(this);
-            double maxWorkHeight = Math.Max(260, monitorWorkArea.Height - 24);
-            height = Math.Clamp(height, 260, maxWorkHeight);
+            double maxWorkHeight = Math.Max(44, monitorWorkArea.Height - 24);
+            height = Math.Clamp(height, 44, maxWorkHeight);
 
             if (Math.Abs(Height - height) < 0.1)
             {
@@ -869,6 +1029,7 @@ namespace CryoTray.Views
         private StressTestWindow? _stressTestWindow;
         private HealthCheckWindow? _healthCheckWindow;
         private SessionReportWindow? _sessionReportWindow;
+        private HistoryWindow? _historyWindow;
         private StartupManagerWindow? _startupManagerWindow;
         private bool _isChildDialogOpen;
 
@@ -1475,7 +1636,7 @@ namespace CryoTray.Views
             // SSD Rows (rendered before height update so height reflects visible & graphed drives)
             RenderSsdRows(snapshot.StorageDrives, isFahrenheit, unit);
             RefreshActiveUtilityBar(updateHeight: false);
-            UpdateWindowHeight(s.ShowOverlayRow, s.ShowAutopilotRow);
+            UpdateWindowHeight();
 
             InvalidateCharts();
 
@@ -1676,6 +1837,7 @@ namespace CryoTray.Views
             if (Dispatcher.CheckAccess())
             {
                 RefreshActiveUtilityBar(updateHeight: true);
+                RefreshQuickActions();
                 return;
             }
 
@@ -1684,6 +1846,7 @@ namespace CryoTray.Views
                 if (!_isClosing)
                 {
                     RefreshActiveUtilityBar(updateHeight: true);
+                    RefreshQuickActions();
                 }
             }));
         }
@@ -1738,9 +1901,14 @@ namespace CryoTray.Views
                 ActiveUtilityBar.Visibility = Visibility.Collapsed;
                 if (updateHeight)
                 {
-                    var settings = SettingsService.Instance.Current;
-                    UpdateWindowHeight(settings.ShowOverlayRow, settings.ShowAutopilotRow);
+                    UpdateWindowHeight();
                 }
+            }
+
+            if (!SettingsService.Instance.Current.ShowActiveUtilityBar)
+            {
+                CollapseUtilityBar();
+                return;
             }
 
             if (!keepActive && !gameReadyActive && !downloadActive && !cryoBootActive && !pauseRemaining.HasValue)
@@ -1781,8 +1949,7 @@ namespace CryoTray.Views
                 ActiveUtilityBar.Visibility = Visibility.Visible;
                 if (updateHeight)
                 {
-                    var settings = SettingsService.Instance.Current;
-                    UpdateWindowHeight(settings.ShowOverlayRow, settings.ShowAutopilotRow);
+                    UpdateWindowHeight();
                 }
             }
         }
@@ -3441,46 +3608,166 @@ namespace CryoTray.Views
 
         private void CpuChartCanvas_MouseMove(object sender, MouseEventArgs e)
         {
+            Point pos = e.GetPosition(CpuChartCanvas);
             _cpuHoverActive = true;
             _cpuHoverSmall = false;
-            _cpuHoverX = e.GetPosition(CpuChartCanvas).X;
+            _cpuHoverX = pos.X;
+            Cursor = FindChartEventAtPoint(
+                _cpuChartSamples, _cpuChartEvents, pos.X, pos.Y, CpuChartCanvas.ActualWidth, 24) != null
+                ? Cursors.Hand
+                : Cursors.Arrow;
             UpdateCpuChartTooltip(_cpuHoverX, false);
         }
 
         private void CpuChartCanvas_MouseLeave(object sender, MouseEventArgs e)
         {
             _cpuHoverActive = false;
+            Cursor = Cursors.Arrow;
             CpuChartTooltip.IsOpen = false;
             CpuChartHoverCanvas.Children.Clear();
         }
 
+        private void CpuChartCanvas_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            Point pos = e.GetPosition(CpuChartCanvas);
+            if (TryOpenChartEventReport(_cpuChartSamples, _cpuChartEvents, pos, CpuChartCanvas.ActualWidth, 24))
+            {
+                e.Handled = true;
+            }
+        }
+
+        private void CpuChartCanvas_KeyDown(object sender, KeyEventArgs e)
+        {
+            if ((e.Key == Key.Enter || e.Key == Key.Space) && _cpuChartEvents.Count > 0)
+            {
+                ShowSessionReportDialog();
+                e.Handled = true;
+            }
+        }
+
         private void CpuSmallChartCanvas_MouseMove(object sender, MouseEventArgs e)
         {
+            Point pos = e.GetPosition(CpuSmallChartCanvas);
             _cpuHoverActive = true;
             _cpuHoverSmall = true;
-            _cpuHoverX = e.GetPosition(CpuSmallChartCanvas).X;
+            _cpuHoverX = pos.X;
+            Cursor = FindChartEventAtPoint(
+                _cpuChartSamples, _cpuChartEvents, pos.X, pos.Y, CpuSmallChartCanvas.ActualWidth, 24) != null
+                ? Cursors.Hand
+                : Cursors.Arrow;
             UpdateCpuChartTooltip(_cpuHoverX, true);
         }
 
         private void CpuSmallChartCanvas_MouseLeave(object sender, MouseEventArgs e)
         {
             _cpuHoverActive = false;
+            Cursor = Cursors.Arrow;
             CpuChartTooltip.IsOpen = false;
             CpuSmallChartHoverCanvas.Children.Clear();
         }
 
+        private void CpuSmallChartCanvas_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            Point pos = e.GetPosition(CpuSmallChartCanvas);
+            if (TryOpenChartEventReport(_cpuChartSamples, _cpuChartEvents, pos, CpuSmallChartCanvas.ActualWidth, 24))
+            {
+                e.Handled = true;
+            }
+        }
+
         private void GpuChartCanvas_MouseMove(object sender, MouseEventArgs e)
         {
+            Point pos = e.GetPosition(GpuChartCanvas);
             _gpuHoverActive = true;
-            _gpuHoverX = e.GetPosition(GpuChartCanvas).X;
+            _gpuHoverX = pos.X;
+            Cursor = FindChartEventAtPoint(
+                _gpuChartSamples, _gpuChartEvents, pos.X, pos.Y, GpuChartCanvas.ActualWidth, 24) != null
+                ? Cursors.Hand
+                : Cursors.Arrow;
             UpdateGpuChartTooltip(_gpuHoverX);
         }
 
         private void GpuChartCanvas_MouseLeave(object sender, MouseEventArgs e)
         {
             _gpuHoverActive = false;
+            Cursor = Cursors.Arrow;
             GpuChartTooltip.IsOpen = false;
             GpuChartHoverCanvas.Children.Clear();
+        }
+
+        private void GpuChartCanvas_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            Point pos = e.GetPosition(GpuChartCanvas);
+            if (TryOpenChartEventReport(_gpuChartSamples, _gpuChartEvents, pos, GpuChartCanvas.ActualWidth, 24))
+            {
+                e.Handled = true;
+            }
+        }
+
+        private void GpuChartCanvas_KeyDown(object sender, KeyEventArgs e)
+        {
+            if ((e.Key == Key.Enter || e.Key == Key.Space) && _gpuChartEvents.Count > 0)
+            {
+                ShowSessionReportDialog();
+                e.Handled = true;
+            }
+        }
+
+        private bool TryOpenChartEventReport(
+            IReadOnlyList<TelemetrySample> samples,
+            IReadOnlyList<SessionChartEvent> events,
+            Point position,
+            double width,
+            double markerBandHeight)
+        {
+            if (FindChartEventAtPoint(samples, events, position.X, position.Y, width, markerBandHeight) == null)
+            {
+                return false;
+            }
+
+            ShowSessionReportDialog();
+            return true;
+        }
+
+        internal static SessionChartEvent? FindChartEventAtPoint(
+            IReadOnlyList<TelemetrySample> samples,
+            IReadOnlyList<SessionChartEvent> events,
+            double x,
+            double y,
+            double width,
+            double markerBandHeight)
+        {
+            if (samples.Count < 2 || events.Count == 0 || width <= 0 || y < 0 || y > markerBandHeight)
+            {
+                return null;
+            }
+
+            double stepX = width / Math.Max(1, samples.Count - 1);
+            SessionChartEvent? best = null;
+            double bestDistance = double.MaxValue;
+            foreach (SessionChartEvent item in events)
+            {
+                int index = FindNearestSampleIndex(samples, item.TimestampLocal);
+                if (index < 0)
+                {
+                    continue;
+                }
+
+                double markerX = index * stepX;
+                if (markerX < 2 || markerX > width - 2)
+                {
+                    continue;
+                }
+
+                double distance = Math.Abs(x - markerX);
+                if (distance <= 8 && distance < bestDistance)
+                {
+                    bestDistance = distance;
+                    best = item;
+                }
+            }
+
+            return best;
         }
 
         private void UpdateCpuChartTooltip(double hoverX, bool isSmall)
@@ -3787,6 +4074,35 @@ namespace CryoTray.Views
             ToolsContextMenu.FlowDirection = FlowDirection;
             bool isRecordingCsv = TelemetryCsvService.Instance.IsRecording;
             MenuToolsRecordCsv.Header = LocalizationService.Get(isRecordingCsv ? "Main_ToolsStopCsvLog" : "Main_ToolsStartCsvLog");
+            RefreshLayoutMenuChecks();
+        }
+
+        private void RefreshLayoutMenuChecks()
+        {
+            if (MenuToolsLayoutMinimal == null ||
+                MenuToolsLayoutGaming == null ||
+                MenuToolsLayoutDiagnostics == null)
+            {
+                return;
+            }
+
+            string preset = DashboardLayoutPresets.Detect(SettingsService.Instance.Current);
+            MenuToolsLayoutMinimal.IsChecked = string.Equals(preset, DashboardLayoutPresets.Minimal, StringComparison.Ordinal);
+            MenuToolsLayoutGaming.IsChecked = string.Equals(preset, DashboardLayoutPresets.Gaming, StringComparison.Ordinal);
+            MenuToolsLayoutDiagnostics.IsChecked = string.Equals(preset, DashboardLayoutPresets.Diagnostics, StringComparison.Ordinal);
+        }
+
+        private void MenuToolsLayoutPreset_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is not MenuItem { Tag: string preset })
+            {
+                return;
+            }
+
+            var settings = SettingsService.Instance.Current;
+            DashboardLayoutPresets.Apply(settings, preset);
+            SettingsService.Instance.Save();
+            RefreshLayoutMenuChecks();
         }
 
         private void MenuToolsStress_Click(object sender, RoutedEventArgs e)
@@ -3812,6 +4128,11 @@ namespace CryoTray.Views
         private void MenuToolsSessionReport_Click(object sender, RoutedEventArgs e)
         {
             ShowSessionReportDialog();
+        }
+
+        private void MenuToolsHistory_Click(object sender, RoutedEventArgs e)
+        {
+            ShowHistoryDialog();
         }
 
         private void MenuToolsStartupManager_Click(object sender, RoutedEventArgs e)
@@ -4188,7 +4509,7 @@ namespace CryoTray.Views
                 UpdateBanner.Visibility = Visibility.Visible;
             }
 
-            UpdateWindowHeight(settings.ShowOverlayRow, settings.ShowAutopilotRow);
+            UpdateWindowHeight();
         }
 
         private void UpdateSnoozeTimer_Tick(object? sender, EventArgs e)
@@ -4242,9 +4563,7 @@ namespace CryoTray.Views
             };
             _updateSuccessTimer.Tick += UpdateSuccessTimer_Tick;
             _updateSuccessTimer.Start();
-            UpdateWindowHeight(
-                SettingsService.Instance.Current.ShowOverlayRow,
-                SettingsService.Instance.Current.ShowAutopilotRow);
+            UpdateWindowHeight();
         }
 
         private void UpdateSuccessTimer_Tick(object? sender, EventArgs e)
@@ -4260,9 +4579,7 @@ namespace CryoTray.Views
             if (UpdateSuccessBanner.Visibility == Visibility.Visible)
             {
                 UpdateSuccessBanner.Visibility = Visibility.Collapsed;
-                UpdateWindowHeight(
-                    SettingsService.Instance.Current.ShowOverlayRow,
-                    SettingsService.Instance.Current.ShowAutopilotRow);
+                UpdateWindowHeight();
             }
 
             if (consume)
@@ -4468,6 +4785,27 @@ namespace CryoTray.Views
             win.Activate();
         }
 
+        public void ShowHistoryDialog()
+        {
+            if (_historyWindow != null)
+            {
+                if (!_historyWindow.IsVisible)
+                {
+                    _historyWindow.Show();
+                }
+                _historyWindow.Activate();
+                return;
+            }
+
+            var win = new HistoryWindow { Owner = this };
+            DockSideBySide(win);
+            _historyWindow = win;
+            win.Closed += (_, _) => UntrackChildWindow(win);
+            UpdateChildDialogState();
+            win.Show();
+            win.Activate();
+        }
+
         public void ShowStartupManagerDialog()
         {
             if (_startupManagerWindow != null)
@@ -4497,6 +4835,7 @@ namespace CryoTray.Views
             if (ReferenceEquals(window, _stressTestWindow)) _stressTestWindow = null;
             if (ReferenceEquals(window, _healthCheckWindow)) _healthCheckWindow = null;
             if (ReferenceEquals(window, _sessionReportWindow)) _sessionReportWindow = null;
+            if (ReferenceEquals(window, _historyWindow)) _historyWindow = null;
             if (ReferenceEquals(window, _startupManagerWindow)) _startupManagerWindow = null;
 
             UpdateChildDialogState();
@@ -4565,6 +4904,60 @@ namespace CryoTray.Views
             if (System.Windows.Application.Current is App app)
             {
                 app.ToggleOverlay();
+            }
+        }
+
+        private void BtnQuickGameReady_Click(object sender, RoutedEventArgs e)
+        {
+            GameReadyService.Instance.Toggle();
+            RefreshQuickActions();
+        }
+
+        private void BtnQuickKeepAwake_Click(object sender, RoutedEventArgs e)
+        {
+            if (KeepAwakeService.Instance.IsActive)
+            {
+                KeepAwakeService.Instance.Stop();
+            }
+            else
+            {
+                KeepAwakeService.Instance.StartIndefinite();
+            }
+
+            RefreshQuickActions();
+        }
+
+        private void BtnQuickOverlay_Click(object sender, RoutedEventArgs e)
+        {
+            if (System.Windows.Application.Current is App app)
+            {
+                app.ToggleOverlay();
+            }
+
+            RefreshQuickActions();
+        }
+
+        private void RefreshQuickActions()
+        {
+            if (BtnQuickGameReady == null ||
+                BtnQuickKeepAwake == null ||
+                BtnQuickOverlay == null)
+            {
+                return;
+            }
+
+            BtnQuickGameReady.IsChecked = GameReadyService.Instance.IsActive;
+            BtnQuickKeepAwake.IsChecked = KeepAwakeService.Instance.IsActive;
+            BtnQuickOverlay.IsChecked =
+                (System.Windows.Application.Current as App)?.IsOverlayVisibleSnapshot ?? false;
+        }
+
+        private void BtnAutopilotRestore_Click(object sender, RoutedEventArgs e)
+        {
+            AutopilotActionsService.Instance.RestoreNow();
+            if (BtnAutopilotRestore != null)
+            {
+                BtnAutopilotRestore.IsEnabled = false;
             }
         }
 
@@ -4871,6 +5264,7 @@ namespace CryoTray.Views
 
         private void SetRamOptimizingVisualState(bool isOptimizing)
         {
+            RefreshQuickActions();
             BtnOptimizeRam.IsEnabled = !isOptimizing;
             if (isOptimizing)
             {
@@ -5209,6 +5603,18 @@ namespace CryoTray.Views
 
         private void ApplyTelemetryVisibility(AppSettings settings)
         {
+            HeroCardBorder.Visibility = settings.ShowHeroCard
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+            HeroRowDefinition.Height = new GridLength(settings.ShowHeroCard ? 124 : 0);
+            CoolingModeRow.Visibility = settings.ShowCoolingModeRow
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+            CoolingRowDefinition.Height = new GridLength(settings.ShowCoolingModeRow ? 64 : 0);
+            QuickActionsRow.Visibility = settings.ShowQuickActionsRow
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+
             CpuLargeChartContainer.Visibility = settings.ShowCpuGraph && !settings.CpuGraphSmall
                 ? Visibility.Visible
                 : Visibility.Collapsed;
@@ -5222,6 +5628,10 @@ namespace CryoTray.Views
                 : Visibility.Collapsed;
             CpuSpeedSeparator.Visibility = CpuSpeedRow.Visibility;
             SsdRowsContainer.Visibility = settings.ShowDiskTemp
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+            SsdSeparator.Visibility = SsdRowsContainer.Visibility;
+            GpuRow.Visibility = settings.ShowGpuRow
                 ? Visibility.Visible
                 : Visibility.Collapsed;
 
@@ -5256,10 +5666,11 @@ namespace CryoTray.Views
             GpuFanGroup.Visibility = settings.ShowGpuFan
                 ? Visibility.Visible
                 : Visibility.Collapsed;
-            GpuHealthRow.Visibility = settings.ShowGpuHotspot || settings.ShowGpuVram || settings.ShowGpuFan
+            GpuHealthRow.Visibility = settings.ShowGpuRow &&
+                (settings.ShowGpuHotspot || settings.ShowGpuVram || settings.ShowGpuFan)
                 ? Visibility.Visible
                 : Visibility.Collapsed;
-            GpuDetailsRow.Visibility = settings.ShowGpuDetails
+            GpuDetailsRow.Visibility = settings.ShowGpuRow && settings.ShowGpuDetails
                 ? Visibility.Visible
                 : Visibility.Collapsed;
         }

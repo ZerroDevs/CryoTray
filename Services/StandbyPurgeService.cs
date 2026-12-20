@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Threading;
 using CryoTray.Models;
@@ -12,13 +13,54 @@ namespace CryoTray.Services
         bool LastSucceeded,
         int LastNtStatus);
 
+    public sealed record BackgroundTrimStatus(
+        bool Enabled,
+        bool AutopilotActive,
+        string ActiveGameProcess,
+        DateTime? LastAttemptUtc,
+        int LastTrimmedCount,
+        ulong LastFreedBytes);
+
     /// <summary>
-    /// Opt-in standby-list-only cleanup. Active working sets are never trimmed here, and every
-    /// attempt is separated by a user-configurable cooldown to prevent repeated purges.
+    /// Opt-in standby-list-only cleanup and background-app working-set trim during active games.
+    /// Active games, Game Mode / Autopilot apps, and critical OS/audio/display processes are never trimmed.
     /// </summary>
     public sealed class StandbyPurgeService : IDisposable
     {
         private static readonly TimeSpan EvaluationInterval = TimeSpan.FromSeconds(5);
+        private const long MinBackgroundTrimWorkingSetBytes = 50L * 1024L * 1024L;
+
+        private static readonly HashSet<string> ProtectedSystemProcesses = new(StringComparer.OrdinalIgnoreCase)
+        {
+            "System",
+            "Idle",
+            "Registry",
+            "Memory Compression",
+            "smss",
+            "csrss",
+            "wininit",
+            "services",
+            "lsass",
+            "lsaiso",
+            "svchost",
+            "dwm",
+            "audiodg",
+            "explorer",
+            "CryoTray",
+            "fontdrvhost",
+            "winlogon",
+            "conhost",
+            "SearchHost",
+            "ShellExperienceHost",
+            "StartMenuExperienceHost",
+            "ApplicationFrameHost",
+            "nvcontainer",
+            "NVDisplay.Container",
+            "NVIDIA Overlay",
+            "RTSS",
+            "RTSSHooksLoader64"
+        };
+
         private static StandbyPurgeService? _instance;
         public static StandbyPurgeService Instance => _instance ??= new StandbyPurgeService();
 
@@ -31,6 +73,9 @@ namespace CryoTray.Services
         private ulong _lastFreedBytes;
         private bool _lastSucceeded;
         private int _lastNtStatus;
+        private DateTime? _lastBgTrimUtc;
+        private int _lastBgTrimCount;
+        private ulong _lastBgTrimFreedBytes;
 
         public event Action? StatusChanged;
 
@@ -53,6 +98,21 @@ namespace CryoTray.Services
             }
         }
 
+        public BackgroundTrimStatus GetBackgroundTrimStatus()
+        {
+            var ap = AutopilotService.Instance.CurrentState;
+            lock (_statusSync)
+            {
+                return new BackgroundTrimStatus(
+                    SettingsService.Instance.Current.AutoBackgroundTrimDuringGamesEnabled,
+                    ap.IsActive,
+                    ap.ProcessName,
+                    _lastBgTrimUtc,
+                    _lastBgTrimCount,
+                    _lastBgTrimFreedBytes);
+            }
+        }
+
         public void Start()
         {
             if (_disposed || _started)
@@ -62,12 +122,15 @@ namespace CryoTray.Services
 
             _started = true;
             SettingsService.Instance.SettingsChanged += OnSettingsChanged;
+            AutopilotService.Instance.StateChanged += OnAutopilotStateChanged;
             SyncTimerWithSettings();
         }
 
         internal void SyncTimerWithSettings()
         {
-            bool enabled = SettingsService.Instance.Current.AutoStandbyPurgeEnabled;
+            var s = SettingsService.Instance.Current;
+            bool needBgTrimTimer = s.AutoBackgroundTrimDuringGamesEnabled && AutopilotService.Instance.CurrentState.IsActive;
+            bool enabled = s.AutoStandbyPurgeEnabled || needBgTrimTimer;
             if (_disposed || !_started || !enabled)
             {
                 Timer? existing = Interlocked.Exchange(ref _timer, null);
@@ -86,6 +149,11 @@ namespace CryoTray.Services
         }
 
         private void OnSettingsChanged()
+        {
+            SyncTimerWithSettings();
+        }
+
+        private void OnAutopilotStateChanged(AutopilotState _)
         {
             SyncTimerWithSettings();
         }
@@ -117,6 +185,148 @@ namespace CryoTray.Services
                 nowUtc - lastAttemptUtc.Value >= TimeSpan.FromMinutes(cooldown);
         }
 
+        public static bool ShouldTrimBackgroundApps(
+            bool enabled,
+            bool autopilotActive,
+            DateTime nowUtc,
+            DateTime? lastAttemptUtc,
+            int cooldownMinutes)
+        {
+            if (!enabled || !autopilotActive)
+            {
+                return false;
+            }
+
+            int cooldown = Math.Clamp(cooldownMinutes, 1, 60);
+            return !lastAttemptUtc.HasValue ||
+                nowUtc - lastAttemptUtc.Value >= TimeSpan.FromMinutes(cooldown);
+        }
+
+        internal static HashSet<string> BuildProtectedProcessSet(AppSettings settings, AutopilotState apState)
+        {
+            var set = new HashSet<string>(ProtectedSystemProcesses, StringComparer.OrdinalIgnoreCase);
+
+            static void AddName(HashSet<string> target, string? raw)
+            {
+                if (string.IsNullOrWhiteSpace(raw))
+                {
+                    return;
+                }
+
+                string clean = raw.Trim();
+                if (clean.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+                {
+                    clean = clean[..^4];
+                }
+
+                if (!string.IsNullOrWhiteSpace(clean))
+                {
+                    target.Add(clean);
+                }
+            }
+
+            AddName(set, apState.ProcessName);
+            foreach (string name in settings.AutopilotWhitelist)
+            {
+                AddName(set, name);
+            }
+
+            foreach (string name in settings.AutopilotAppProfiles.Keys)
+            {
+                AddName(set, name);
+            }
+
+            foreach (string name in settings.AutopilotAppActions.Keys)
+            {
+                AddName(set, name);
+            }
+
+            return set;
+        }
+
+        private void EvaluateBackgroundTrim(AppSettings settings, AutopilotState apState, DateTime now)
+        {
+            int cooldown = Math.Clamp(settings.AutoPurgeCooldownMinutes, 1, 60);
+            DateTime? lastBg;
+            lock (_statusSync)
+            {
+                lastBg = _lastBgTrimUtc;
+            }
+
+            if (!ShouldTrimBackgroundApps(
+                    settings.AutoBackgroundTrimDuringGamesEnabled,
+                    apState.IsActive,
+                    now,
+                    lastBg,
+                    cooldown))
+            {
+                return;
+            }
+
+            lock (_statusSync)
+            {
+                _lastBgTrimUtc = now;
+            }
+
+            var protectedSet = BuildProtectedProcessSet(settings, apState);
+            int selfPid = Environment.ProcessId;
+            int trimmedCount = 0;
+            ulong beforeAvailable = 0;
+            if (MemoryTelemetryService.TryReadBreakdown(out var before))
+            {
+                beforeAvailable = before.AvailableBytes;
+            }
+
+            foreach (Process proc in Process.GetProcesses())
+            {
+                try
+                {
+                    if (proc.Id == selfPid || proc.Id <= 4)
+                    {
+                        continue;
+                    }
+
+                    if (protectedSet.Contains(proc.ProcessName))
+                    {
+                        continue;
+                    }
+
+                    if (proc.WorkingSet64 < MinBackgroundTrimWorkingSetBytes)
+                    {
+                        continue;
+                    }
+
+                    if (NativeMethods.EmptyWorkingSet(proc.Handle))
+                    {
+                        trimmedCount++;
+                    }
+                }
+                catch
+                {
+                }
+                finally
+                {
+                    proc.Dispose();
+                }
+            }
+
+            ulong freed = 0;
+            if (trimmedCount > 0 && beforeAvailable > 0 &&
+                MemoryTelemetryService.TryReadBreakdown(out var after) &&
+                after.AvailableBytes > beforeAvailable)
+            {
+                freed = after.AvailableBytes - beforeAvailable;
+            }
+
+            lock (_statusSync)
+            {
+                _lastBgTrimCount = trimmedCount;
+                _lastBgTrimFreedBytes = freed;
+            }
+
+            RaiseStatusChanged();
+        }
+
         private void Evaluate()
         {
             if (_disposed || !_started || Interlocked.Exchange(ref _evaluating, 1) != 0)
@@ -127,12 +337,20 @@ namespace CryoTray.Services
             try
             {
                 var settings = SettingsService.Instance.Current;
+                var apState = AutopilotService.Instance.CurrentState;
+                bool autopilotActive = apState.IsActive;
+                DateTime now = DateTime.UtcNow;
+
+                if (!MemoryOptimizerService.Instance.IsOptimizing)
+                {
+                    EvaluateBackgroundTrim(settings, apState, now);
+                }
+
                 if (!settings.AutoStandbyPurgeEnabled)
                 {
                     return;
                 }
 
-                bool autopilotActive = AutopilotService.Instance.CurrentState.IsActive;
                 if (autopilotActive && !settings.AllowAutoPurgeDuringGames)
                 {
                     return;
@@ -151,7 +369,6 @@ namespace CryoTray.Services
 
                 double freeMb = before.FreeBytes / (1024.0 * 1024.0);
                 double standbyMb = before.StandbyBytes / (1024.0 * 1024.0);
-                DateTime now = DateTime.UtcNow;
                 int cooldown = Math.Clamp(settings.AutoPurgeCooldownMinutes, 1, 60);
                 DateTime? lastAttempt;
                 lock (_statusSync)
@@ -253,6 +470,7 @@ namespace CryoTray.Services
             _disposed = true;
             _started = false;
             SettingsService.Instance.SettingsChanged -= OnSettingsChanged;
+            AutopilotService.Instance.StateChanged -= OnAutopilotStateChanged;
             Timer? existing = Interlocked.Exchange(ref _timer, null);
             existing?.Dispose();
         }

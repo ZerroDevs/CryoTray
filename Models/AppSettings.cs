@@ -11,6 +11,27 @@ namespace CryoTray.Models
         public bool IsCooling { get; set; } = false;
     }
 
+    public sealed class AutopilotAppActionSetting
+    {
+        public string GpuPowerPreset { get; set; } = "";
+        public string OverlayMode { get; set; } = "";
+        public string TimerResolutionMode { get; set; } = "";
+        public string KeepAwakeMode { get; set; } = "";
+        public bool MuteNotifications { get; set; } = false;
+
+        public bool HasAny =>
+            !string.IsNullOrWhiteSpace(GpuPowerPreset) ||
+            !string.IsNullOrWhiteSpace(OverlayMode) ||
+            !string.IsNullOrWhiteSpace(TimerResolutionMode) ||
+            !string.IsNullOrWhiteSpace(KeepAwakeMode) ||
+            MuteNotifications;
+
+        public string Signature =>
+            $"{GpuPowerPreset.Trim().ToLowerInvariant()}|{OverlayMode.Trim().ToLowerInvariant()}|" +
+            $"{TimerResolutionMode.Trim().ToLowerInvariant()}|{KeepAwakeMode.Trim().ToLowerInvariant()}|" +
+            (MuteNotifications ? "1" : "0");
+    }
+
     public class AppSettings
     {
         public const string DefaultRamTrayBadgeColor = "#62B0E8";
@@ -67,6 +88,12 @@ namespace CryoTray.Models
         public string CoolingOnFrameColor { get; set; } = "#2B88D8";
         public string CoolingOffFrameColor { get; set; } = "#C26A47";
         public bool AnchorToTray { get; set; } = true;
+        public string DashboardLayoutPreset { get; set; } = "Custom"; // Custom, Minimal, Gaming, Diagnostics
+        public bool ShowHeroCard { get; set; } = true;
+        public bool ShowCoolingModeRow { get; set; } = true;
+        public bool ShowQuickActionsRow { get; set; } = true;
+        public bool ShowGpuRow { get; set; } = true;
+        public bool ShowActiveUtilityBar { get; set; } = true;
         public bool ShowOverlayRow { get; set; } = false;
         public bool ShowAutopilotRow { get; set; } = false;
         public bool MergeTrayIcons { get; set; } = false;
@@ -128,6 +155,7 @@ namespace CryoTray.Models
         public bool AutopilotForegroundOnly { get; set; } = false;
         public List<string> AutopilotWhitelist { get; set; } = new();
         public Dictionary<string, string> AutopilotAppProfiles { get; set; } = new();
+        public Dictionary<string, AutopilotAppActionSetting> AutopilotAppActions { get; set; } = new();
 
         // Opt-in Windows timer resolution management (off for fresh installs and upgrades)
         public string TimerResolutionMode { get; set; } = "Off"; // Off, AutopilotOnly, AlwaysOn
@@ -140,6 +168,9 @@ namespace CryoTray.Models
         public int AutoPurgeFreeRamThresholdMb { get; set; } = 1024;
         public int AutoPurgeStandbyThresholdMb { get; set; } = 4096;
         public int AutoPurgeCooldownMinutes { get; set; } = 5;
+
+        // Background app working-set trim during active games (excludes game, Game Mode / Autopilot apps, and critical OS/audio/display processes)
+        public bool AutoBackgroundTrimDuringGamesEnabled { get; set; } = true;
 
         // Keep Awake is runtime-only; only the harmless display preference persists.
         public bool KeepAwakeAllowDisplayOff { get; set; } = true;
@@ -171,6 +202,18 @@ namespace CryoTray.Models
         public bool FanHealthAlertsEnabled { get; set; } = true;
         public Dictionary<string, string> FanAliases { get; set; } = new();
         public bool StorageHealthAlertsEnabled { get; set; } = true;
+
+        // Proactive health watch (read-only)
+        public bool LowDiskSpaceAlertEnabled { get; set; } = true;
+        public bool MemoryPressureAlertEnabled { get; set; } = true;
+        public bool BatteryWearAlertEnabled { get; set; } = true;
+        public int BatteryWearAlertThresholdPercent { get; set; } = 20;
+
+        // Quiet hours, toggled by the /schedule CLI command
+        public bool QuietHoursEnabled { get; set; } = false;
+        public int QuietHoursStartMinutes { get; set; } = 22 * 60;
+        public int QuietHoursEndMinutes { get; set; } = 7 * 60;
+
         public bool SensorDropoutLogEnabled { get; set; } = true;
         public bool PowerPlanDriftNoticeEnabled { get; set; } = true;
 

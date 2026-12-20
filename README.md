@@ -86,7 +86,7 @@ The storage area lists detected storage drives with drive letters (`SSD (C:)` / 
 
 The RAM row shows live used and usable capacity, utilization percentage, a `2 px` real-time breakdown indicator (`In Use`, `Standby`, `Free`), an inline `Optimize RAM` split action button (with persisted working-set/modified and standby cleaning scopes), a dropdown that opens **Storage & Cache Cleanup...**, and a live-updating hover/click `Memory Breakdown` tooltip (`Installed`, `In Use`, `Available`, `Free`, `Standby`, `Modified`, `Cached`, `Hardware Reserved`, and session `Last freed`). The chevron menu uses the same row language as the profile selector: a muted `Cleanup scope` label, bare checkmarks, scope dots, compact titles with right-aligned descriptors, and a separated utility row.
 
-The dashboard also exposes optional Overlay and Autopilot rows, a Cooling Mode switch with persistent elapsed profile duration across minimize-to-tray, an idle-zero active timer strip when `Keep Awake`, `Smart Download Timer`, or `Pause Cooling Mode` is armed (with a primary-timer Stop button), **Tools > Copy snapshot** (`Ctrl+C`, excluding hidden drives), and title-bar icons for Settings, System Information, and the CPU Temperature Test. The title icons use the cooling accent while their window is open and remain neutral when closed.
+The dashboard also exposes optional Overlay and Autopilot rows, a **Quick Actions** row (one-click toggles for **Game Ready**, **Keep Awake**, and **Overlay**), a Cooling Mode switch with persistent elapsed profile duration across minimize-to-tray, an idle-zero active timer strip when `Keep Awake`, `Smart Download Timer`, or `Pause Cooling Mode` is armed (with a primary-timer Stop button), clickable/keyboard-accessible (`Enter`/`Space`) CPU & GPU chart event markers that open the Session Report, **Tools** layout presets (**Minimal**, **Gaming**, **Diagnostics**), **Tools > Copy snapshot** (`Ctrl+C`, excluding hidden drives), **Tools > History and trends**, and title-bar icons for Settings, System Information, and the CPU Temperature Test. Every dashboard section, row, and readout line can be toggled in **Settings > View**, collapsing cleanly with zero blank space. The title icons use the cooling accent while their window is open and remain neutral when closed.
 
 ### Modeless utility windows
 
@@ -203,6 +203,9 @@ Important behavior:
 - Manual profile changes made while a rule is active are respected until that rule changes.
 - If a timed Cooling Mode pause is still active, Game Mode does not resume cooling when the app closes.
 - Running applications can be picked from a list, or a portable executable can be added with the file browser.
+- **Per-app Autopilot Actions:** Whitelisted apps can opt into per-app GPU power presets (`off`, `default`, `70%`/`85%`/`100%`), overlay show/hide, timer resolution override, Keep Awake, and notification mute. All prior states are captured and automatically restored when the app closes, another app becomes active, or CryoTray exits, and the dashboard Autopilot row includes a **Restore now** button.
+- **Quiet Hours:** Scheduled notification muting (`22:00–07:00` default, configurable in Settings or via `/schedule`) keeps alerts quiet overnight.
+- **Game-Time Background App Memory Trim:** Enabled by default under **Settings > Memory** (with a status indicator in **Memory overview**). While Autopilot detects an active game, CryoTray trims background processes (`>= 50 MB`) on a cooldown while automatically excluding the active game, all Game Mode / Autopilot apps, and critical Windows/audio/display/GPU processes (`System`, `dwm`, `audiodg`, `csrss`, `explorer`, `CryoTray`, `nvcontainer`, `RTSS`).
 - Removing an entry will not affect any process that is already running; the next poll updates the state.
 
 ## Smart Download Timer
@@ -312,6 +315,11 @@ Reparse points are skipped, every path is checked against its category root, loc
 ### Settings
 
 Settings opens immediately as a modeless companion window while startup task checks, update rollback/download cache size scans, and collapsed Power Profile enumeration complete off the UI thread. It includes nine tabs: General, View, Overlay, CPU, Memory, Disk, GPU, Autopilot, and About. The footer can export all settings to JSON, import them back, or reset them to defaults. Changes apply immediately and are saved to disk.
+
+### History & Trends and Proactive Health Watch
+
+- **History & Trends (`Tools > History and trends`):** Persists compact 1-minute hardware aggregates in `%AppData%\CryoTray\history.jsonl` (up to 30 days / `43,200` buckets), showing `24h`, `7d`, and `30d` summaries, daily peak and average temperatures, cooling time, estimated CPU+GPU watt-hours, alert counts, Limit Watch throttling periods, CSV export, and up to 8 prior sessions inside the Session Report.
+- **Proactive Health Watch:** Opt-in, low-overhead checks for sustained low system-drive space (`< 10%` or `15 GB` for 10 min, 24h cooldown), sustained game-time memory pressure (`< 1 GB` available RAM for 5 min during Game Mode / Game Ready), and optional laptop battery wear thresholds (`5–50%`).
 
 ## Settings reference
 
@@ -498,6 +506,11 @@ CryoTray.exe /game-ready on       # on | off | toggle
 CryoTray.exe /profile gaming-high # cooling, eco, legacy, balanced, work, gaming-low|medium|high|ultimate, ext:<guid>
 CryoTray.exe /ram-optimize        # run RAM cleanup using configured CryoTray scopes
 CryoTray.exe /overlay toggle      # on | off | toggle
+CryoTray.exe /keep-awake toggle   # on | off | toggle | status
+CryoTray.exe /download-timer toggle  # on | off | toggle | status
+CryoTray.exe /notifications off   # on | off | toggle | status
+CryoTray.exe /schedule on         # quiet hours: on | off | toggle | status
+CryoTray.exe /history export      # write up to 30 days of 1-minute history CSV
 CryoTray.exe /status              # cooling, gameReady, profile key, CPU/GPU temp, RAM summary
 CryoTray.exe /help                # print CLI options (exit 0 = OK, 2 = invalid args, 3 = failed)
 ```
@@ -534,7 +547,7 @@ gh workflow run Release --ref main
 gh run list --workflow release.yml --limit 1
 ```
 
-Open the returned run URL to follow the build. A successful stable run creates the tag `v<version>`. Rerunning the same version after that tag exists is intentionally skipped, so bump `VERSION` before publishing another release. To publish a preview, dispatch the workflow with channel `preview` and a preview number; it creates `v<version>-preview.<number>` and marks the GitHub release as a prerelease. The base version must still be newer than the installed stable build, so bump the numeric patch. Signing is applied automatically when the repository signing secrets are configured; otherwise the assets are published unsigned with SHA-256 checksums.
+Open the returned run URL to follow the build. A successful stable run creates the tag `v<version>`. Rerunning the same version after that tag exists is intentionally skipped, so bump `VERSION` before publishing another release. To publish a preview, dispatch the workflow with channel `preview` and a preview number; it creates `v<version>-preview.<number>` and marks the GitHub release as a prerelease. The base version must still be newer than the installed stable build, so bump the numeric patch. Signing is applied automatically when repository secrets `WINDOWS_SIGNING_PFX_BASE64` and `WINDOWS_SIGNING_PFX_PASSWORD` are configured; otherwise the assets are published unsigned with SHA-256 checksums.
 
 ## Testing and diagnostics
 
@@ -669,7 +682,7 @@ Key implementation choices:
 ## Project layout
 
 ```text
-CryoTray.csproj              .NET 10 WPF/WinForms project and package metadata
+CryoTray.csproj              .NET 10 WPF project and package metadata
 App.xaml / App.xaml.cs       application lifecycle and orchestration
 VERSION                      release version, consumed by MSBuild
 LICENSE                      Apache License 2.0
@@ -688,7 +701,7 @@ Tests/                       runtime verification and CPU sensor diagnostics
 
 ## Limitations
 
-- **Windows only.** The implementation depends on WPF, Windows Forms, WMI, Task Scheduler, and Windows power-management APIs.
+- **Windows only.** The implementation depends on WPF, WMI, Task Scheduler, and native Windows APIs.
 - **Administrator access is required.** Hardware sensor access and power-plan changes need elevation.
 - **Sensor coverage varies by hardware.** Some processors, GPUs, and drives expose only a subset of the values shown in the UI. Missing cells and unavailable states are expected on unsupported sensors.
 - **No fan or voltage control.** Cooling Mode is a Windows processor power policy. It does not issue fan commands, undervolt the CPU, or alter BIOS settings.
@@ -732,7 +745,7 @@ Contributions, bug reports, and hardware compatibility findings are welcome. Ple
 - Steps to reproduce the issue.
 - The relevant application log or an exported System Information report.
 
-Please keep changes consistent with the existing theme resources (Dark default plus Light and System), the one-second telemetry budget, English/Arabic resource dictionaries, and the existing WPF/WinForms stack.
+Please keep changes consistent with the existing theme resources (Dark default plus Light and System), the one-second telemetry budget, English/Arabic resource dictionaries, and the existing WPF and native Win32 stack.
 
 ## License and attribution
 

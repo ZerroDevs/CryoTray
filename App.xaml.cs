@@ -32,6 +32,7 @@ namespace CryoTray
         private TemperatureAlertService? _temperatureAlertService;
         private FanHealthService? _fanHealthService;
         private StorageHealthAlertService? _storageHealthAlertService;
+        private ProactiveHealthWatchService? _proactiveHealthWatchService;
         private readonly SensorDropoutWatch _sensorDropoutWatch = new();
         private DateTime _lastPowerPlanDriftNoticeUtc = DateTime.MinValue;
         private DownloadTimerWarningWindow? _downloadTimerWarningWindow;
@@ -59,6 +60,7 @@ namespace CryoTray
         public UpdateCompletionInfo? PendingUpdateSuccess { get; private set; }
         public event Action? UpdateAvailabilityChanged;
         public event Action? CoolingPauseChanged;
+        public event Action? OverlayVisibilityChanged;
 
         protected override void OnStartup(StartupEventArgs e)
         {
@@ -156,11 +158,13 @@ namespace CryoTray
             {
                 try
                 {
+                    AutopilotActionsService.Instance.ReleaseForExit();
                     TimerResolutionService.Instance.ReleaseForExit();
                     GameReadyService.Instance.ReleaseForExit();
                     KeepAwakeService.Instance.ReleaseForExit();
                     GpuPowerControlService.Instance.RestoreForExit();
                     DownloadTimerService.Instance.Stop();
+                    HistoryService.Instance.Flush();
                 }
                 catch { }
 
@@ -183,11 +187,13 @@ namespace CryoTray
             {
                 try
                 {
+                    AutopilotActionsService.Instance.ReleaseForExit();
                     TimerResolutionService.Instance.ReleaseForExit();
                     GameReadyService.Instance.ReleaseForExit();
                     KeepAwakeService.Instance.ReleaseForExit();
                     GpuPowerControlService.Instance.RestoreForExit();
                     DownloadTimerService.Instance.Stop();
+                    HistoryService.Instance.Flush();
                 }
                 catch { }
 
@@ -202,6 +208,7 @@ namespace CryoTray
 
             var settings = SettingsService.Instance.Current;
             LocalizationService.Instance.Apply(settings.Language);
+            HistoryService.Instance.Start();
             try
             {
 #if !DEBUG
@@ -304,6 +311,8 @@ namespace CryoTray
 
             _storageHealthAlertService = new StorageHealthAlertService();
             _storageHealthAlertService.AlertRaised += OnStorageHealthAlertRaised;
+            _proactiveHealthWatchService = new ProactiveHealthWatchService();
+            _proactiveHealthWatchService.AlertRaised += OnHealthAlertRaised;
             PowerPlanService.Instance.PlanDrifted += OnPowerPlanDrifted;
 
             RefreshTelemetryDemandBaseline();
@@ -317,6 +326,7 @@ namespace CryoTray
             DownloadTimerService.Instance.SyncWithSettings();
             AutopilotService.Instance.ExternalPauseHoldCheck = () => IsCoolingPausedByTimer;
             AutopilotService.Instance.StateChanged += OnAutopilotStateChanged;
+            AutopilotActionsService.Instance.Start();
             AutopilotService.Instance.Start();
             MemoryOptimizerService.Instance.OptimizationCompleted += OnMemoryOptimizationCompleted;
             MemoryOptimizerService.Instance.Start();
@@ -492,6 +502,141 @@ namespace CryoTray
                         });
                     }
 
+                case CliCommandKind.KeepAwake:
+                    {
+                        return await Dispatcher.InvokeAsync(() =>
+                        {
+                            string mode = (request.Argument ?? "toggle").Trim().ToLowerInvariant();
+                            bool wasActive = KeepAwakeService.Instance.IsActive;
+                            if (mode is "off" or "0" or "false")
+                            {
+                                KeepAwakeService.Instance.Stop();
+                            }
+                            else if (mode is "on" or "1" or "true")
+                            {
+                                KeepAwakeService.Instance.StartIndefinite();
+                            }
+                            else if (mode == "toggle")
+                            {
+                                if (wasActive)
+                                {
+                                    KeepAwakeService.Instance.Stop();
+                                }
+                                else
+                                {
+                                    KeepAwakeService.Instance.StartIndefinite();
+                                }
+                            }
+
+                            KeepAwakeStatus status = KeepAwakeService.Instance.GetStatus();
+                            string state = status.IsActive
+                                ? status.Mode == KeepAwakeMode.Timed && status.Remaining.HasValue
+                                    ? $"ON ({status.Remaining.Value.TotalMinutes:0}m left)"
+                                    : "ON"
+                                : "OFF";
+                            return new CliCommandResponse(0, $"OK: Keep Awake {state}");
+                        });
+                    }
+
+                case CliCommandKind.DownloadTimer:
+                    {
+                        return await Dispatcher.InvokeAsync(() =>
+                        {
+                            string mode = (request.Argument ?? "toggle").Trim().ToLowerInvariant();
+                            var appSettings = SettingsService.Instance.Current;
+                            bool next = mode switch
+                            {
+                                "on" or "1" or "true" => true,
+                                "off" or "0" or "false" => false,
+                                "toggle" => !appSettings.DownloadTimerEnabled,
+                                _ => appSettings.DownloadTimerEnabled
+                            };
+                            if (!string.Equals(mode, "status", StringComparison.Ordinal))
+                            {
+                                appSettings.DownloadTimerEnabled = next;
+                                SettingsService.Instance.Save();
+                                DownloadTimerService.Instance.SyncWithSettings();
+                            }
+
+                            string state = appSettings.DownloadTimerEnabled ? "ON" : "OFF";
+                            return new CliCommandResponse(0, $"OK: Download Timer {state} ({DownloadTimerService.Instance.CurrentStatus.Phase})");
+                        });
+                    }
+
+                case CliCommandKind.Notifications:
+                    {
+                        return await Dispatcher.InvokeAsync(() =>
+                        {
+                            string mode = (request.Argument ?? "toggle").Trim().ToLowerInvariant();
+                            var appSettings = SettingsService.Instance.Current;
+                            bool currentlyEnabled = !appSettings.DisableAllNotifications;
+                            bool nextEnabled = mode switch
+                            {
+                                "on" or "1" or "true" => true,
+                                "off" or "0" or "false" => false,
+                                "toggle" => !currentlyEnabled,
+                                _ => currentlyEnabled
+                            };
+                            if (mode != "status")
+                            {
+                                appSettings.DisableAllNotifications = !nextEnabled;
+                                SettingsService.Instance.Save();
+                            }
+
+                            return new CliCommandResponse(0, $"OK: Notifications {(nextEnabled ? "ON" : "OFF (muted)")}");
+                        });
+                    }
+
+                case CliCommandKind.Schedule:
+                    {
+                        return await Dispatcher.InvokeAsync(() =>
+                        {
+                            string mode = (request.Argument ?? "toggle").Trim().ToLowerInvariant();
+                            var appSettings = SettingsService.Instance.Current;
+                            bool next = mode switch
+                            {
+                                "on" or "1" or "true" => true,
+                                "off" or "0" or "false" => false,
+                                "toggle" => !appSettings.QuietHoursEnabled,
+                                _ => appSettings.QuietHoursEnabled
+                            };
+                            if (mode != "status")
+                            {
+                                appSettings.QuietHoursEnabled = next;
+                                SettingsService.Instance.Save();
+                            }
+
+                            bool activeNow = appSettings.QuietHoursEnabled &&
+                                QuietHoursService.IsActive(
+                                    DateTime.Now,
+                                    appSettings.QuietHoursStartMinutes,
+                                    appSettings.QuietHoursEndMinutes);
+                            string window = $"{QuietHoursService.FormatTime(appSettings.QuietHoursStartMinutes)}-{QuietHoursService.FormatTime(appSettings.QuietHoursEndMinutes)}";
+                            return new CliCommandResponse(
+                                0,
+                                $"OK: Quiet hours {(appSettings.QuietHoursEnabled ? "ON" : "OFF")} ({window}, {(activeNow ? "active now" : "inactive now")})");
+                        });
+                    }
+
+                case CliCommandKind.HistoryExport:
+                    {
+                        try
+                        {
+                            string path = string.IsNullOrWhiteSpace(request.Argument)
+                                ? Path.Combine(
+                                    Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+                                    $"CryoTray-History-{DateTime.Now:yyyyMMdd-HHmm}.csv")
+                                : request.Argument.Trim();
+                            HistoryService.Instance.Flush();
+                            int rows = HistoryService.Instance.ExportCsv(path);
+                            return new CliCommandResponse(0, $"OK: History exported ({rows} rows) to {path}");
+                        }
+                        catch (Exception ex)
+                        {
+                            return new CliCommandResponse(3, $"ERROR: History export failed: {ex.Message}");
+                        }
+                    }
+
                 case CliCommandKind.Status:
                     {
                         return await Dispatcher.InvokeAsync(() =>
@@ -638,11 +783,13 @@ namespace CryoTray
         {
             try
             {
+                AutopilotActionsService.Instance.ReleaseForExit();
                 TimerResolutionService.Instance.ReleaseForExit();
                 GameReadyService.Instance.ReleaseForExit();
                 KeepAwakeService.Instance.ReleaseForExit();
                 DownloadTimerService.Instance.CancelAndDisarm();
                 GpuPowerControlService.Instance.RestoreForExit();
+                HistoryService.Instance.Flush();
             }
             catch
             {
@@ -986,6 +1133,10 @@ namespace CryoTray
             Dispatcher.BeginInvoke(new Action(CloseDownloadTimerWarning));
         }
 
+        private volatile bool _overlayVisibleSnapshot;
+
+        public bool IsOverlayVisibleSnapshot => _overlayVisibleSnapshot;
+
         private void CloseDownloadTimerWarning()
         {
             var window = _downloadTimerWarningWindow;
@@ -1022,6 +1173,9 @@ namespace CryoTray
                 settings.OverlayEnabled = true;
                 SettingsService.Instance.Save();
             }
+
+            _overlayVisibleSnapshot = true;
+            OverlayVisibilityChanged?.Invoke();
         }
 
         private void DisableOverlay()
@@ -1043,6 +1197,63 @@ namespace CryoTray
             }
 
             TrimWorkingSet();
+            _overlayVisibleSnapshot = false;
+            OverlayVisibilityChanged?.Invoke();
+        }
+
+        public bool IsOverlayVisibleForAutomation
+        {
+            get
+            {
+                if (!Dispatcher.CheckAccess())
+                {
+                    return Dispatcher.Invoke(() => _overlayWindow != null && _overlayWindow.IsVisible);
+                }
+
+                return _overlayWindow != null && _overlayWindow.IsVisible;
+            }
+        }
+
+        public void SetOverlayForAutomation(bool visible)
+        {
+            if (!Dispatcher.CheckAccess())
+            {
+                Dispatcher.BeginInvoke(new Action(() => SetOverlayForAutomation(visible)));
+                return;
+            }
+
+            if (_isExiting)
+            {
+                return;
+            }
+
+            if (visible)
+            {
+                if (_overlayWindow == null)
+                {
+                    _overlayWindow = new OverlayWindow();
+                    _overlayWindow.Closed += OverlayWindow_Closed;
+                }
+
+                if (!_overlayWindow.IsVisible)
+                {
+                    _overlayWindow.Show();
+                }
+            }
+            else
+            {
+                var overlay = _overlayWindow;
+                _overlayWindow = null;
+                if (overlay != null)
+                {
+                    overlay.Closed -= OverlayWindow_Closed;
+                    overlay.Close();
+                    TrimWorkingSet();
+                }
+            }
+
+            _overlayVisibleSnapshot = visible;
+            OverlayVisibilityChanged?.Invoke();
         }
 
         private void OverlayWindow_Closed(object? sender, EventArgs e)
@@ -1052,6 +1263,7 @@ namespace CryoTray
                 _overlayWindow = null;
             }
 
+            _overlayVisibleSnapshot = false;
             if (_isExiting)
             {
                 return;
@@ -1065,6 +1277,7 @@ namespace CryoTray
             }
 
             TrimWorkingSet();
+            OverlayVisibilityChanged?.Invoke();
         }
 
         private void RegisterHotkeyIfEnabled()
@@ -1136,6 +1349,8 @@ namespace CryoTray
             _temperatureAlertService?.Observe(snapshot);
             _fanHealthService?.Observe(snapshot);
             _storageHealthAlertService?.Observe(snapshot);
+            HistoryService.Instance.Observe(snapshot, SettingsService.Instance.Current);
+            _proactiveHealthWatchService?.Observe(snapshot, DateTime.UtcNow);
 
             if (SettingsService.Instance.Current.SensorDropoutLogEnabled)
             {
@@ -1219,6 +1434,7 @@ namespace CryoTray
 
         private void OnFanStopped(FanStoppedEvent alert)
         {
+            HistoryService.Instance.RecordAlert();
             ActivityLogService.Instance.Record(
                 ActivitySeverity.Warning,
                 "alert",
@@ -1238,6 +1454,7 @@ namespace CryoTray
 
         private void OnStorageHealthAlertRaised(StorageHealthAlert alert)
         {
+            HistoryService.Instance.RecordAlert();
             ActivityLogService.Instance.Record(
                 ActivitySeverity.Warning,
                 "alert",
@@ -1258,6 +1475,70 @@ namespace CryoTray
             }));
         }
 
+        private void OnHealthAlertRaised(HealthAlert alert)
+        {
+            string titleKey;
+            string bodyKey;
+            string activityKey;
+            switch (alert.Kind)
+            {
+                case HealthAlertKind.LowDiskSpace:
+                    titleKey = "Alert_LowDiskTitle";
+                    bodyKey = "Alert_LowDiskBody";
+                    activityKey = "Activity_LowDiskSpace";
+                    ActivityLogService.Instance.Record(
+                        ActivitySeverity.Warning,
+                        "alert",
+                        activityKey,
+                        alert.Target);
+                    break;
+                case HealthAlertKind.MemoryPressure:
+                    titleKey = "Alert_MemoryPressureTitle";
+                    bodyKey = "Alert_MemoryPressureBody";
+                    activityKey = "Activity_MemoryPressure";
+                    ActivityLogService.Instance.Record(
+                        ActivitySeverity.Warning,
+                        "alert",
+                        activityKey);
+                    break;
+                default:
+                    titleKey = "Alert_BatteryWearTitle";
+                    bodyKey = "Alert_BatteryWearBody";
+                    activityKey = "Activity_BatteryWear";
+                    ActivityLogService.Instance.Record(
+                        ActivitySeverity.Warning,
+                        "alert",
+                        activityKey,
+                        $"{alert.Value:0}%");
+                    break;
+            }
+
+            HistoryService.Instance.RecordAlert();
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                string body = alert.Kind switch
+                {
+                    HealthAlertKind.LowDiskSpace => LocalizationService.Format(
+                        bodyKey,
+                        alert.Target,
+                        alert.Value.ToString("0.0", System.Globalization.CultureInfo.CurrentCulture),
+                        alert.SecondaryValue.ToString("0.0", System.Globalization.CultureInfo.CurrentCulture)),
+                    HealthAlertKind.MemoryPressure => LocalizationService.Format(
+                        bodyKey,
+                        alert.Value.ToString("0", System.Globalization.CultureInfo.CurrentCulture)),
+                    _ => LocalizationService.Format(
+                        bodyKey,
+                        alert.Value.ToString("0", System.Globalization.CultureInfo.CurrentCulture),
+                        alert.Threshold.ToString("0", System.Globalization.CultureInfo.CurrentCulture))
+                };
+                ShowTrayNotification(
+                    LocalizationService.Get(titleKey),
+                    body,
+                    () => ShowDashboard(),
+                    TrayNotificationIcon.Warning);
+            }));
+        }
+
         private void OnPowerPlanDrifted(PowerPlanService.PowerPlanDrift drift)
         {
             if (!SettingsService.Instance.Current.PowerPlanDriftNoticeEnabled)
@@ -1265,6 +1546,7 @@ namespace CryoTray
                 return;
             }
 
+            HistoryService.Instance.RecordAlert();
             DateTime nowUtc = DateTime.UtcNow;
             if (_lastPowerPlanDriftNoticeUtc != DateTime.MinValue &&
                 nowUtc - _lastPowerPlanDriftNoticeUtc < TimeSpan.FromMinutes(10))
@@ -1314,6 +1596,7 @@ namespace CryoTray
 
         private void OnTemperatureAlertRaised(TemperatureAlert alert)
         {
+            HistoryService.Instance.RecordAlert();
             ActivityLogService.Instance.RecordDetail(
                 ActivitySeverity.Warning,
                 "alert",
@@ -1360,7 +1643,18 @@ namespace CryoTray
         public void ShowTrayNotification(string title, string message, Action? onClick = null,
             TrayNotificationIcon icon = TrayNotificationIcon.Info)
         {
-            if (SettingsService.Instance.Current.DisableAllNotifications)
+            var settings = SettingsService.Instance.Current;
+            if (settings.DisableAllNotifications ||
+                AutopilotActionsService.Instance.IsNotificationMuteActive)
+            {
+                return;
+            }
+
+            if (settings.QuietHoursEnabled &&
+                QuietHoursService.IsActive(
+                    DateTime.Now,
+                    settings.QuietHoursStartMinutes,
+                    settings.QuietHoursEndMinutes))
             {
                 return;
             }
@@ -1779,6 +2073,8 @@ namespace CryoTray
             PowerPlanService.Instance.CoolingModeChanged -= OnPowerPlanCoolingChanged;
             UnregisterActivationWaitHandle();
             CliCommandService.Instance.Dispose();
+            AutopilotActionsService.Instance.Stop();
+            AutopilotActionsService.Instance.ReleaseForExit();
             AutopilotService.Instance.ExternalPauseHoldCheck = null;
             AutopilotService.Instance.StateChanged -= OnAutopilotStateChanged;
             GameReadyService.Instance.StateChanged -= OnGameReadyStateChanged;
@@ -1813,6 +2109,12 @@ namespace CryoTray
                 _storageHealthAlertService = null;
             }
 
+            if (_proactiveHealthWatchService != null)
+            {
+                _proactiveHealthWatchService.AlertRaised -= OnHealthAlertRaised;
+                _proactiveHealthWatchService = null;
+            }
+
             GlobalHotkeyService.Instance.DisposeMessageWindow();
 
             var overlay = _overlayWindow;
@@ -1827,6 +2129,7 @@ namespace CryoTray
             AutopilotService.Instance.Stop();
             HardwareMonitorService.Instance.Stop();
             TelemetryCsvService.Instance.Dispose();
+            HistoryService.Instance.Flush();
             SettingsService.Instance.FlushPendingSave();
             ActivityLogService.Instance.FlushPendingWrites(compact: true);
             _trayManager?.Dispose();
@@ -2057,11 +2360,19 @@ namespace CryoTray
             DownloadTimerService.Instance.WarningStarted -= OnDownloadTimerWarningStarted;
             DownloadTimerService.Instance.StatusChanged -= OnDownloadTimerStatusChanged;
             DownloadTimerService.Instance.WarningEnded -= OnDownloadTimerWarningEnded;
+            AutopilotActionsService.Instance.Stop();
+            AutopilotActionsService.Instance.ReleaseForExit();
             TimerResolutionService.Instance.Dispose();
             KeepAwakeService.Instance.Dispose();
             StandbyPurgeService.Instance.Dispose();
             DownloadTimerService.Instance.Dispose();
             GpuPowerControlService.Instance.Dispose();
+            HistoryService.Instance.Flush();
+            if (_proactiveHealthWatchService != null)
+            {
+                _proactiveHealthWatchService.AlertRaised -= OnHealthAlertRaised;
+                _proactiveHealthWatchService = null;
+            }
             CloseDownloadTimerWarning();
             SystemEvents.SessionEnding -= OnSessionEnding;
 
@@ -2077,6 +2388,8 @@ namespace CryoTray
             ThemeService.Shutdown();
             UnregisterActivationWaitHandle();
             CliCommandService.Instance.Dispose();
+            AutopilotActionsService.Instance.Stop();
+            AutopilotActionsService.Instance.ReleaseForExit();
             AutopilotService.Instance.ExternalPauseHoldCheck = null;
             AutopilotService.Instance.StateChanged -= OnAutopilotStateChanged;
             GameReadyService.Instance.StateChanged -= OnGameReadyStateChanged;

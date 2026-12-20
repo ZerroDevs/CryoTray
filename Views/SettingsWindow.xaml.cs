@@ -315,6 +315,11 @@ namespace CryoTray.Views
                     {
                         ChkAutoStandbyPurge.IsChecked = s.AutoStandbyPurgeEnabled;
                     }
+                    if (ChkAutoBgTrimDuringGames != null &&
+                        (ChkAutoBgTrimDuringGames.IsChecked == true) != s.AutoBackgroundTrimDuringGamesEnabled)
+                    {
+                        ChkAutoBgTrimDuringGames.IsChecked = s.AutoBackgroundTrimDuringGamesEnabled;
+                    }
                     if (CmbTimerMode != null)
                     {
                         SelectComboByTag(CmbTimerMode, TimerResolutionService.ParseMode(s.TimerResolutionMode) switch
@@ -433,6 +438,16 @@ namespace CryoTray.Views
             TxtHotkeyShortcut.Text = GlobalHotkeyService.FormatShortcutDisplay(_hotkeyModifiers, _hotkeyKey);
             TxtHotkeyShortcut.IsEnabled = s.UseHotkey;
             ChkDisableAllNotifications.IsChecked = s.DisableAllNotifications;
+            ChkQuietHours.IsChecked = s.QuietHoursEnabled;
+            TxtQuietStart.Text = QuietHoursService.FormatTime(s.QuietHoursStartMinutes);
+            TxtQuietEnd.Text = QuietHoursService.FormatTime(s.QuietHoursEndMinutes);
+            PnlQuietHours.IsEnabled = s.QuietHoursEnabled;
+            ChkLowDiskAlert.IsChecked = s.LowDiskSpaceAlertEnabled;
+            ChkMemoryPressureAlert.IsChecked = s.MemoryPressureAlertEnabled;
+            ChkBatteryWearAlert.IsChecked = s.BatteryWearAlertEnabled;
+            SldBatteryWearThreshold.Value = Math.Clamp(s.BatteryWearAlertThresholdPercent, 5, 50);
+            TxtBatteryWearThreshold.Text = $"{(int)Math.Round(SldBatteryWearThreshold.Value)}%";
+            PnlBatteryWearThreshold.IsEnabled = s.BatteryWearAlertEnabled;
             ChkMuteTemperatureAlerts.IsChecked = s.MuteTemperatureAlerts;
             ChkFanHealthAlerts.IsChecked = s.FanHealthAlertsEnabled;
             ChkGpuDeltaAlerts.IsChecked = s.GpuDeltaAlertsEnabled;
@@ -472,6 +487,11 @@ namespace CryoTray.Views
             UpdateTrayBadgeSampleTexts();
             ChkAnchorToTray.IsChecked = s.AnchorToTray;
             ChkShowRamRow.IsChecked = s.ShowRamRow;
+            ChkShowHeroCard.IsChecked = s.ShowHeroCard;
+            ChkShowCoolingModeRow.IsChecked = s.ShowCoolingModeRow;
+            ChkShowQuickActionsRow.IsChecked = s.ShowQuickActionsRow;
+            ChkShowGpuRow.IsChecked = s.ShowGpuRow;
+            ChkShowActiveUtilityBar.IsChecked = s.ShowActiveUtilityBar;
             ChkShowOverlayRow.IsChecked = s.ShowOverlayRow;
             ChkShowAutopilotRow.IsChecked = s.ShowAutopilotRow;
             ChkOverlayClickThrough.IsChecked = s.OverlayClickThrough;
@@ -496,6 +516,8 @@ namespace CryoTray.Views
             ChkShowGpuDetails.IsChecked = s.ShowGpuDetails;
             SelectGpuGraphMetric(s.GpuGraphMetric);
             ChkShowFanSpeeds.IsChecked = s.ShowFanSpeeds;
+            SyncDashboardVisibilityCheckboxes();
+            SelectComboByTag(CmbLayoutPreset, DashboardLayoutPresets.Normalize(s.DashboardLayoutPreset));
 
             // CPU Tab - Display & Cooling Controls
             ChkShowCpuClock.IsChecked = s.ShowCpuClock;
@@ -530,6 +552,10 @@ namespace CryoTray.Views
             UpdateMemoryRuleControlStates();
 
             ChkAutoStandbyPurge.IsChecked = s.AutoStandbyPurgeEnabled;
+            if (ChkAutoBgTrimDuringGames != null)
+            {
+                ChkAutoBgTrimDuringGames.IsChecked = s.AutoBackgroundTrimDuringGamesEnabled;
+            }
             ChkAutoPurgeDuringGames.IsChecked = s.AllowAutoPurgeDuringGames;
             SldAutoPurgeFree.Value = Math.Clamp(s.AutoPurgeFreeRamThresholdMb, 512, 8192);
             SldAutoPurgeStandby.Value = Math.Clamp(s.AutoPurgeStandbyThresholdMb, 1024, 32768);
@@ -1518,6 +1544,10 @@ namespace CryoTray.Views
                 {
                     Width = GridLength.Auto
                 });
+                rowGrid.ColumnDefinitions.Add(new ColumnDefinition
+                {
+                    Width = GridLength.Auto
+                });
 
                 var nameText = new TextBlock
                 {
@@ -1565,6 +1595,22 @@ namespace CryoTray.Views
                 profileCombo.SelectionChanged += AutopilotProfileCombo_SelectionChanged;
                 Grid.SetColumn(profileCombo, 1);
 
+                var actionsButton = new Button
+                {
+                    Content = LocalizationService.Get("Settings_AutopilotActions"),
+                    Tag = entry,
+                    Style = (Style)FindResource("SettingsFooterButton"),
+                    Padding = new Thickness(8, 3, 8, 3),
+                    Margin = new Thickness(0, 0, 6, 0),
+                    VerticalAlignment = VerticalAlignment.Center,
+                    ToolTip = LocalizationService.Get("Settings_AutopilotActionsTooltip")
+                };
+                AutomationProperties.SetName(
+                    actionsButton,
+                    LocalizationService.Format("Settings_AutopilotActionsAutomation", entry));
+                actionsButton.Click += BtnAutopilotActions_Click;
+                Grid.SetColumn(actionsButton, 2);
+
                 var removeButton = new Button
                 {
                     Content = "×",
@@ -1576,10 +1622,11 @@ namespace CryoTray.Views
                     removeButton,
                     LocalizationService.Format("Settings_AutopilotRemoveAutomation", entry));
                 removeButton.Click += BtnRemoveAutopilotApp_Click;
-                Grid.SetColumn(removeButton, 2);
+                Grid.SetColumn(removeButton, 3);
 
                 rowGrid.Children.Add(nameText);
                 rowGrid.Children.Add(profileCombo);
+                rowGrid.Children.Add(actionsButton);
                 rowGrid.Children.Add(removeButton);
                 row.Child = rowGrid;
                 PnlAutopilotWhitelist.Children.Add(row);
@@ -1591,6 +1638,35 @@ namespace CryoTray.Views
             TxtAutopilotCount.Text = entries.Count.ToString();
         }
 
+        private void BtnAutopilotActions_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is not Button { Tag: string entry })
+            {
+                return;
+            }
+
+            string processName = Path.GetFileNameWithoutExtension(entry.Trim());
+            var settings = SettingsService.Instance.Current;
+            settings.AutopilotAppActions ??= new Dictionary<string, AutopilotAppActionSetting>();
+            settings.AutopilotAppActions.TryGetValue(processName, out AutopilotAppActionSetting? current);
+            var dialog = new AutopilotActionsWindow(entry, current) { Owner = this };
+            if (dialog.ShowDialog() != true)
+            {
+                return;
+            }
+
+            if (dialog.Result.HasAny)
+            {
+                settings.AutopilotAppActions[processName] = dialog.Result;
+            }
+            else
+            {
+                settings.AutopilotAppActions.Remove(processName);
+            }
+
+            SettingsService.Instance.Save();
+        }
+
         private void BtnRemoveAutopilotApp_Click(object sender, RoutedEventArgs e)
         {
             if (sender is not Button { Tag: string entry })
@@ -1599,11 +1675,12 @@ namespace CryoTray.Views
             }
 
             var settings = SettingsService.Instance.Current;
+            string processName = Path.GetFileNameWithoutExtension(entry.Trim());
             settings.AutopilotWhitelist ??= new List<string>();
             settings.AutopilotWhitelist.RemoveAll(existing =>
                 string.Equals(existing, entry, StringComparison.OrdinalIgnoreCase));
-            settings.AutopilotAppProfiles?.Remove(
-                Path.GetFileNameWithoutExtension(entry.Trim()));
+            settings.AutopilotAppProfiles?.Remove(processName);
+            settings.AutopilotAppActions?.Remove(processName);
             SettingsService.Instance.Save();
             RefreshAutopilotWhitelist();
         }
@@ -1871,6 +1948,147 @@ namespace CryoTray.Views
             UpdateNotificationControlStates();
         }
 
+        private void ViewVisibility_Changed(object sender, RoutedEventArgs e)
+        {
+            if (_isBinding || _isClosed)
+            {
+                return;
+            }
+
+            bool previous = _isBinding;
+            _isBinding = true;
+            try
+            {
+                if (ReferenceEquals(sender, ChkShowCpuGraphView))
+                {
+                    SetChecked(ChkShowCpuGraph, ChkShowCpuGraphView.IsChecked == true);
+                }
+                else if (ReferenceEquals(sender, ChkShowCpuClockView))
+                {
+                    SetChecked(ChkShowCpuClock, ChkShowCpuClockView.IsChecked == true);
+                }
+                else if (ReferenceEquals(sender, ChkShowDiskTempView))
+                {
+                    SetChecked(ChkShowDiskTemp, ChkShowDiskTempView.IsChecked == true);
+                }
+                else if (ReferenceEquals(sender, ChkShowOverlayRowView))
+                {
+                    SetChecked(ChkShowOverlayRow, ChkShowOverlayRowView.IsChecked == true);
+                }
+                else if (ReferenceEquals(sender, ChkShowCpuBaseSpeedView))
+                {
+                    SetChecked(ChkShowCpuBaseSpeed, ChkShowCpuBaseSpeedView.IsChecked == true);
+                }
+                else if (ReferenceEquals(sender, ChkShowCpuLoadView))
+                {
+                    SetChecked(ChkShowCpuLoad, ChkShowCpuLoadView.IsChecked == true);
+                }
+                else if (ReferenceEquals(sender, ChkShowCpuPowerView))
+                {
+                    SetChecked(ChkShowCpuPower, ChkShowCpuPowerView.IsChecked == true);
+                }
+                else if (ReferenceEquals(sender, ChkShowGpuTempView))
+                {
+                    SetChecked(ChkShowGpuTemp, ChkShowGpuTempView.IsChecked == true);
+                }
+                else if (ReferenceEquals(sender, ChkShowGpuPowerView))
+                {
+                    SetChecked(ChkShowGpuPower, ChkShowGpuPowerView.IsChecked == true);
+                }
+                else if (ReferenceEquals(sender, ChkShowGpuLoadView))
+                {
+                    SetChecked(ChkShowGpuLoad, ChkShowGpuLoadView.IsChecked == true);
+                }
+                else if (ReferenceEquals(sender, ChkShowGpuNameView))
+                {
+                    SetChecked(ChkShowGpuName, ChkShowGpuNameView.IsChecked == true);
+                }
+                else if (ReferenceEquals(sender, ChkShowGpuHotspotView))
+                {
+                    SetChecked(ChkShowGpuHotspot, ChkShowGpuHotspotView.IsChecked == true);
+                }
+                else if (ReferenceEquals(sender, ChkShowGpuVramView))
+                {
+                    SetChecked(ChkShowGpuVram, ChkShowGpuVramView.IsChecked == true);
+                }
+                else if (ReferenceEquals(sender, ChkShowGpuFanView))
+                {
+                    SetChecked(ChkShowGpuFan, ChkShowGpuFanView.IsChecked == true);
+                }
+                else if (ReferenceEquals(sender, ChkShowGpuDetailsView))
+                {
+                    SetChecked(ChkShowGpuDetails, ChkShowGpuDetailsView.IsChecked == true);
+                }
+            }
+            finally
+            {
+                _isBinding = previous;
+            }
+
+            SaveUiIntoSettings();
+        }
+
+        private void SyncDashboardVisibilityCheckboxes()
+        {
+            var s = SettingsService.Instance.Current;
+            bool previous = _isBinding;
+            _isBinding = true;
+            try
+            {
+                SetChecked(ChkShowHeroCard, s.ShowHeroCard);
+                SetChecked(ChkShowCpuGraph, s.ShowCpuGraph);
+                SetChecked(ChkShowCpuGraphView, s.ShowCpuGraph);
+                SetChecked(ChkShowCoolingModeRow, s.ShowCoolingModeRow);
+                SetChecked(ChkShowQuickActionsRow, s.ShowQuickActionsRow);
+
+                SetChecked(ChkShowCpuClock, s.ShowCpuClock);
+                SetChecked(ChkShowCpuClockView, s.ShowCpuClock);
+                SetChecked(ChkShowRamRow, s.ShowRamRow);
+                SetChecked(ChkShowGpuRow, s.ShowGpuRow);
+                SetChecked(ChkShowDiskTemp, s.ShowDiskTemp);
+                SetChecked(ChkShowDiskTempView, s.ShowDiskTemp);
+                SetChecked(ChkShowOverlayRow, s.ShowOverlayRow);
+                SetChecked(ChkShowOverlayRowView, s.ShowOverlayRow);
+                SetChecked(ChkShowAutopilotRow, s.ShowAutopilotRow);
+                SetChecked(ChkShowActiveUtilityBar, s.ShowActiveUtilityBar);
+
+                SetChecked(ChkShowCpuBaseSpeed, s.ShowCpuBaseSpeed);
+                SetChecked(ChkShowCpuBaseSpeedView, s.ShowCpuBaseSpeed);
+                SetChecked(ChkShowCpuLoad, s.ShowCpuLoad);
+                SetChecked(ChkShowCpuLoadView, s.ShowCpuLoad);
+                SetChecked(ChkShowCpuPower, s.ShowCpuPower);
+                SetChecked(ChkShowCpuPowerView, s.ShowCpuPower);
+                SetChecked(ChkShowGpuTemp, s.ShowGpuTemp);
+                SetChecked(ChkShowGpuTempView, s.ShowGpuTemp);
+                SetChecked(ChkShowGpuPower, s.ShowGpuPower);
+                SetChecked(ChkShowGpuPowerView, s.ShowGpuPower);
+                SetChecked(ChkShowGpuLoad, s.ShowGpuLoad);
+                SetChecked(ChkShowGpuLoadView, s.ShowGpuLoad);
+                SetChecked(ChkShowGpuName, s.ShowGpuName);
+                SetChecked(ChkShowGpuNameView, s.ShowGpuName);
+                SetChecked(ChkShowGpuHotspot, s.ShowGpuHotspot);
+                SetChecked(ChkShowGpuHotspotView, s.ShowGpuHotspot);
+                SetChecked(ChkShowGpuVram, s.ShowGpuVram);
+                SetChecked(ChkShowGpuVramView, s.ShowGpuVram);
+                SetChecked(ChkShowGpuFan, s.ShowGpuFan);
+                SetChecked(ChkShowGpuFanView, s.ShowGpuFan);
+                SetChecked(ChkShowGpuDetails, s.ShowGpuDetails);
+                SetChecked(ChkShowGpuDetailsView, s.ShowGpuDetails);
+            }
+            finally
+            {
+                _isBinding = previous;
+            }
+        }
+
+        private static void SetChecked(CheckBox box, bool value)
+        {
+            if (box.IsChecked != value)
+            {
+                box.IsChecked = value;
+            }
+        }
+
         private void TimerResolutionOption_Changed(object sender, SelectionChangedEventArgs e)
         {
             if (_isBinding)
@@ -1888,6 +2106,15 @@ namespace CryoTray.Views
             if (!_isBinding)
             {
                 SaveUiIntoSettings();
+            }
+        }
+
+        private void ChkAutoBgTrimDuringGames_Changed(object sender, RoutedEventArgs e)
+        {
+            if (!_isBinding)
+            {
+                SaveUiIntoSettings();
+                UpdateMemoryOverview();
             }
         }
 
@@ -1956,6 +2183,26 @@ namespace CryoTray.Views
                 string unavailable = LocalizationService.Get("Settings_MemoryUnavailable");
                 TxtMemStandby.Text = unavailable;
                 TxtMemFree.Text = unavailable;
+            }
+
+            if (TxtMemBgTrimStatus != null)
+            {
+                var bg = StandbyPurgeService.Instance.GetBackgroundTrimStatus();
+                if (!bg.Enabled)
+                {
+                    TxtMemBgTrimStatus.Text = LocalizationService.Get("Settings_MemBgTrimOff");
+                }
+                else if (bg.LastAttemptUtc.HasValue && bg.LastTrimmedCount > 0)
+                {
+                    TxtMemBgTrimStatus.Text = LocalizationService.Format(
+                        "Settings_MemBgTrimLast",
+                        MemoryTelemetryService.FormatBytes(bg.LastFreedBytes),
+                        bg.LastTrimmedCount);
+                }
+                else
+                {
+                    TxtMemBgTrimStatus.Text = LocalizationService.Get("Settings_MemBgTrimActive");
+                }
             }
         }
 
@@ -2310,6 +2557,16 @@ namespace CryoTray.Views
             s.HotkeyModifiers = _hotkeyModifiers;
             s.HotkeyKey = _hotkeyKey;
             s.DisableAllNotifications = ChkDisableAllNotifications.IsChecked == true;
+            s.QuietHoursEnabled = ChkQuietHours.IsChecked == true;
+            int quietStart = QuietHoursService.ParseTimeMinutes(TxtQuietStart.Text);
+            int quietEnd = QuietHoursService.ParseTimeMinutes(TxtQuietEnd.Text);
+            if (quietStart >= 0) s.QuietHoursStartMinutes = quietStart;
+            if (quietEnd >= 0) s.QuietHoursEndMinutes = quietEnd;
+            s.LowDiskSpaceAlertEnabled = ChkLowDiskAlert.IsChecked == true;
+            s.MemoryPressureAlertEnabled = ChkMemoryPressureAlert.IsChecked == true;
+            s.BatteryWearAlertEnabled = ChkBatteryWearAlert.IsChecked == true;
+            s.BatteryWearAlertThresholdPercent = Math.Clamp(
+                (int)Math.Round(SldBatteryWearThreshold.Value), 5, 50);
             s.MuteTemperatureAlerts = ChkMuteTemperatureAlerts.IsChecked == true;
             s.FanHealthAlertsEnabled = ChkFanHealthAlerts.IsChecked == true;
             s.GpuDeltaAlertsEnabled = ChkGpuDeltaAlerts.IsChecked == true;
@@ -2338,6 +2595,11 @@ namespace CryoTray.Views
             s.CoolingOffFrameColor = _coolingOffFrameColor;
             s.AnchorToTray = ChkAnchorToTray.IsChecked == true;
             s.ShowRamRow = ChkShowRamRow.IsChecked == true;
+            s.ShowHeroCard = ChkShowHeroCard.IsChecked == true;
+            s.ShowCoolingModeRow = ChkShowCoolingModeRow.IsChecked == true;
+            s.ShowQuickActionsRow = ChkShowQuickActionsRow.IsChecked == true;
+            s.ShowGpuRow = ChkShowGpuRow.IsChecked == true;
+            s.ShowActiveUtilityBar = ChkShowActiveUtilityBar.IsChecked == true;
             s.ShowOverlayRow = ChkShowOverlayRow.IsChecked == true;
             s.ShowAutopilotRow = ChkShowAutopilotRow.IsChecked == true;
             s.OverlayClickThrough = ChkOverlayClickThrough.IsChecked == true;
@@ -2369,6 +2631,8 @@ namespace CryoTray.Views
             s.ShowCpuGraph = ChkShowCpuGraph.IsChecked == true;
             s.CpuGraphSmall = RdoCpuGraphSmall.IsChecked == true;
             s.CpuGraphTimeframeMinutes = ReadSelectedTimeframeMinutes(CmbCpuGraphTimeframe);
+            s.DashboardLayoutPreset = DashboardLayoutPresets.Detect(s);
+            SyncDashboardVisibilityCheckboxes();
 
             s.PreferredCoolingProfile = CmbCoolingProfile.SelectedItem is PowerProfileChoice coolingChoice
                 ? coolingChoice.Key
@@ -2407,6 +2671,10 @@ namespace CryoTray.Views
             s.TimerResolutionPauseOnBattery = ChkTimerPauseOnBattery.IsChecked == true;
 
             s.AutoStandbyPurgeEnabled = ChkAutoStandbyPurge.IsChecked == true;
+            if (ChkAutoBgTrimDuringGames != null)
+            {
+                s.AutoBackgroundTrimDuringGamesEnabled = ChkAutoBgTrimDuringGames.IsChecked == true;
+            }
             s.AllowAutoPurgeDuringGames = ChkAutoPurgeDuringGames.IsChecked == true;
             s.AutoPurgeFreeRamThresholdMb = Math.Clamp((int)Math.Round(SldAutoPurgeFree.Value), 512, 8192);
             s.AutoPurgeStandbyThresholdMb = Math.Clamp((int)Math.Round(SldAutoPurgeStandby.Value), 1024, 32768);
@@ -2452,9 +2720,136 @@ namespace CryoTray.Views
             }
 
             SettingsService.Instance.Save();
+            SyncLayoutPresetSelection();
 
             // Reapply active CryoTray scheme settings without overriding Tray/Game Mode plans
             PowerPlanService.Instance.ReapplyActiveProfileValues();
+        }
+
+        private void SyncLayoutPresetSelection()
+        {
+            if (CmbLayoutPreset == null)
+            {
+                return;
+            }
+
+            bool previous = _isBinding;
+            _isBinding = true;
+            try
+            {
+                SelectComboByTag(CmbLayoutPreset, DashboardLayoutPresets.Detect(SettingsService.Instance.Current));
+            }
+            finally
+            {
+                _isBinding = previous;
+            }
+        }
+
+        private void QuietHours_Changed(object sender, RoutedEventArgs e)
+        {
+            if (PnlQuietHours != null)
+            {
+                PnlQuietHours.IsEnabled = ChkQuietHours.IsChecked == true;
+            }
+
+            if (!_isBinding)
+            {
+                SaveUiIntoSettings();
+            }
+        }
+
+        private void QuietHoursText_LostFocus(object sender, RoutedEventArgs e)
+        {
+            var s = SettingsService.Instance.Current;
+            int start = QuietHoursService.ParseTimeMinutes(TxtQuietStart.Text);
+            int end = QuietHoursService.ParseTimeMinutes(TxtQuietEnd.Text);
+            TxtQuietStart.Text = QuietHoursService.FormatTime(start >= 0 ? start : s.QuietHoursStartMinutes);
+            TxtQuietEnd.Text = QuietHoursService.FormatTime(end >= 0 ? end : s.QuietHoursEndMinutes);
+            if (!_isBinding)
+            {
+                SaveUiIntoSettings();
+            }
+        }
+
+        private void BatteryWearAlert_Changed(object sender, RoutedEventArgs e)
+        {
+            if (PnlBatteryWearThreshold != null)
+            {
+                PnlBatteryWearThreshold.IsEnabled = ChkBatteryWearAlert.IsChecked == true;
+            }
+
+            if (!_isBinding)
+            {
+                SaveUiIntoSettings();
+            }
+        }
+
+        private void SldBatteryWearThreshold_ValueChanged(
+            object sender, RoutedPropertyChangedEventArgs<double> e)
+        {
+            if (TxtBatteryWearThreshold != null)
+            {
+                TxtBatteryWearThreshold.Text = $"{(int)Math.Round(SldBatteryWearThreshold.Value)}%";
+            }
+
+            if (!_isBinding && !_isClosed)
+            {
+                SaveUiIntoSettings();
+            }
+        }
+
+        private void CmbLayoutPreset_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (_isBinding || _isClosed || CmbLayoutPreset.SelectedItem is not ComboBoxItem { Tag: string tag })
+            {
+                return;
+            }
+
+            if (string.Equals(tag, DashboardLayoutPresets.Custom, StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
+            var s = SettingsService.Instance.Current;
+            DashboardLayoutPresets.Apply(s, tag);
+            bool previous = _isBinding;
+            _isBinding = true;
+            try
+            {
+                ChkShowCpuPower.IsChecked = s.ShowCpuPower;
+                ChkShowCpuClock.IsChecked = s.ShowCpuClock;
+                ChkShowCpuBaseSpeed.IsChecked = s.ShowCpuBaseSpeed;
+                ChkShowCpuLoad.IsChecked = s.ShowCpuLoad;
+                ChkShowCpuGraph.IsChecked = s.ShowCpuGraph;
+                RdoCpuGraphLarge.IsChecked = !s.CpuGraphSmall;
+                RdoCpuGraphSmall.IsChecked = s.CpuGraphSmall;
+                ChkShowRamRow.IsChecked = s.ShowRamRow;
+                ChkShowHeroCard.IsChecked = s.ShowHeroCard;
+                ChkShowCoolingModeRow.IsChecked = s.ShowCoolingModeRow;
+                ChkShowQuickActionsRow.IsChecked = s.ShowQuickActionsRow;
+                ChkShowGpuRow.IsChecked = s.ShowGpuRow;
+                ChkShowActiveUtilityBar.IsChecked = s.ShowActiveUtilityBar;
+                ChkShowOverlayRow.IsChecked = s.ShowOverlayRow;
+                ChkShowAutopilotRow.IsChecked = s.ShowAutopilotRow;
+                ChkShowGpuPower.IsChecked = s.ShowGpuPower;
+                ChkShowGpuLoad.IsChecked = s.ShowGpuLoad;
+                ChkShowGpuTemp.IsChecked = s.ShowGpuTemp;
+                ChkShowGpuName.IsChecked = s.ShowGpuName;
+                ChkShowGpuHotspot.IsChecked = s.ShowGpuHotspot;
+                ChkShowGpuVram.IsChecked = s.ShowGpuVram;
+                ChkShowGpuFan.IsChecked = s.ShowGpuFan;
+                ChkShowGpuDetails.IsChecked = s.ShowGpuDetails;
+                ChkShowDiskTemp.IsChecked = s.ShowDiskTemp;
+                ChkShowFanSpeeds.IsChecked = s.ShowFanSpeeds;
+                UpdateCpuDisplayControlStates();
+                UpdateDiskControlStates();
+            }
+            finally
+            {
+                _isBinding = previous;
+            }
+
+            SaveUiIntoSettings();
         }
 
         private void CmbLanguage_SelectionChanged(object sender, SelectionChangedEventArgs e)

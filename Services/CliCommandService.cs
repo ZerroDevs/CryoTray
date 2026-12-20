@@ -27,6 +27,11 @@ namespace CryoTray.Services
         OverlayOn,
         OverlayOff,
         OverlayToggle,
+        KeepAwake,
+        DownloadTimer,
+        Notifications,
+        Schedule,
+        HistoryExport,
         Status
     }
 
@@ -172,6 +177,64 @@ namespace CryoTray.Services
                     };
                 }
 
+                case "keep-awake":
+                case "keepawake":
+                {
+                    string mode = args.Length > 1 ? args[1].Trim().ToLowerInvariant() : "toggle";
+                    if (mode is not ("on" or "off" or "toggle" or "status" or "1" or "0" or "true" or "false"))
+                    {
+                        return new CliParseResult(true, false, null, $"ERROR: Unknown /keep-awake mode '{args[1]}'. Expected on, off, toggle, or status.");
+                    }
+
+                    return new CliParseResult(true, true, new CliCommandRequest(CliCommandKind.KeepAwake, mode));
+                }
+
+                case "download-timer":
+                case "downloadtimer":
+                {
+                    string mode = args.Length > 1 ? args[1].Trim().ToLowerInvariant() : "toggle";
+                    if (mode is not ("on" or "off" or "toggle" or "status" or "1" or "0" or "true" or "false"))
+                    {
+                        return new CliParseResult(true, false, null, $"ERROR: Unknown /download-timer mode '{args[1]}'. Expected on, off, toggle, or status.");
+                    }
+
+                    return new CliParseResult(true, true, new CliCommandRequest(CliCommandKind.DownloadTimer, mode));
+                }
+
+                case "notifications":
+                {
+                    string mode = args.Length > 1 ? args[1].Trim().ToLowerInvariant() : "toggle";
+                    if (mode is not ("on" or "off" or "toggle" or "status" or "1" or "0" or "true" or "false"))
+                    {
+                        return new CliParseResult(true, false, null, $"ERROR: Unknown /notifications mode '{args[1]}'. Expected on, off, toggle, or status.");
+                    }
+
+                    return new CliParseResult(true, true, new CliCommandRequest(CliCommandKind.Notifications, mode));
+                }
+
+                case "schedule":
+                {
+                    string mode = args.Length > 1 ? args[1].Trim().ToLowerInvariant() : "toggle";
+                    if (mode is not ("on" or "off" or "toggle" or "status" or "1" or "0" or "true" or "false"))
+                    {
+                        return new CliParseResult(true, false, null, $"ERROR: Unknown /schedule mode '{args[1]}'. Expected on, off, toggle, or status.");
+                    }
+
+                    return new CliParseResult(true, true, new CliCommandRequest(CliCommandKind.Schedule, mode));
+                }
+
+                case "history":
+                {
+                    if (args.Length < 2 ||
+                        !string.Equals(args[1], "export", StringComparison.OrdinalIgnoreCase))
+                    {
+                        return new CliParseResult(true, false, null, "ERROR: /history requires export [file.csv].");
+                    }
+
+                    string path = args.Length > 2 ? string.Join(" ", args.Skip(2)).Trim() : "";
+                    return new CliParseResult(true, true, new CliCommandRequest(CliCommandKind.HistoryExport, path));
+                }
+
                 case "status":
                     return new CliParseResult(true, true, new CliCommandRequest(CliCommandKind.Status));
 
@@ -191,6 +254,11 @@ namespace CryoTray.Services
                 "  /ram-optimize               Run RAM cleanup using configured CryoTray scopes",
                 "  /game-ready [on|off|toggle] Switch Gaming plan, flush Standby RAM, hold 0.5ms timer",
                 "  /overlay [on|off|toggle]    Show, hide, or toggle the floating overlay",
+                "  /keep-awake [on|off|toggle|status]  Start or stop Keep Awake (indefinite)",
+                "  /download-timer [on|off|toggle|status]  Arm, disarm, or toggle Download Timer",
+                "  /notifications [on|off|toggle|status]  Enable, mute, or toggle notifications",
+                "  /schedule [on|off|toggle|status]  Toggle Quiet Hours (scheduled mute)",
+                "  /history export [file.csv]  Export up to 30 days of 1-minute history CSV",
                 "  /status                     Print current cooling state, profile, and telemetry",
                 "  /help                       Show this help text");
         }

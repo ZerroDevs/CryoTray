@@ -42,6 +42,7 @@ namespace CryoTray.Views
             ThermalPanel.Children.Clear();
             TimelinePanel.Children.Clear();
             UpdatesPanel.Children.Clear();
+            PriorSessionsPanel.Children.Clear();
             Content = null;
             DataContext = null;
         }
@@ -225,6 +226,31 @@ namespace CryoTray.Views
                 TimelinePanel.Children.Add(CreateTimelineRow(item, index++));
             }
 
+            PriorSessionsPanel.Children.Clear();
+            TxtPriorSessionsEmpty.Visibility = report.PriorSessions.Count == 0
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+            index = 0;
+            foreach (CryoTray.Models.HistorySessionSummary session in report.PriorSessions)
+            {
+                string line = LocalizationService.Format(
+                    "Session_PriorSessionValue",
+                    session.StartLocal.ToString("yyyy-MM-dd HH:mm", CultureInfo.CurrentCulture),
+                    FormatDuration(session.Duration),
+                    session.CpuPeak > 0
+                        ? $"{FormatTemp(session.CpuAverage, report.IsFahrenheit)} / {FormatTemp(session.CpuPeak, report.IsFahrenheit)}"
+                        : "—",
+                    session.GpuPeak > 0
+                        ? $"{FormatTemp(session.GpuAverage, report.IsFahrenheit)} / {FormatTemp(session.GpuPeak, report.IsFahrenheit)}"
+                        : "—",
+                    FormatDuration(session.CoolingTime),
+                    FormatEnergy(session.EnergyWh),
+                    session.AlertCount,
+                    FormatDuration(session.ThrottleTime));
+                AddDetailRow(PriorSessionsPanel, session.StartLocal.ToString("yyyy-MM-dd HH:mm", CultureInfo.CurrentCulture), line, index % 2 == 1);
+                index++;
+            }
+
             UpdatesPanel.Children.Clear();
             TxtUpdatesEmpty.Visibility = report.Updates.Count == 0
                 ? Visibility.Visible
@@ -237,11 +263,11 @@ namespace CryoTray.Views
 
         }
 
-        private static void AddDetailRow(StackPanel panel, string label, string value)
+        private static void AddDetailRow(StackPanel panel, string label, string value, bool alternate = false)
         {
             var border = new Border
             {
-                Background = panel.Children.Count % 2 == 1
+                Background = (alternate || panel.Children.Count % 2 == 1)
                     ? ThemeService.GetBrush("AlternateRowBrush")
                     : Brushes.Transparent,
                 BorderBrush = ThemeService.GetBrush("BorderSubtleBrush"),
@@ -422,5 +448,10 @@ namespace CryoTray.Views
 
             return $"{Math.Max(0, (int)Math.Round(value.TotalSeconds))}s";
         }
+
+        private static string FormatEnergy(double wh) =>
+            wh >= 1000
+                ? $"{wh / 1000.0:0.00} kWh"
+                : $"{wh:0.0} Wh";
     }
 }

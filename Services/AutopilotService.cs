@@ -13,12 +13,14 @@ namespace CryoTray.Services
         bool IsActive,
         string ProcessName,
         string ProfileKey,
-        bool IsGameMode);
+        bool IsGameMode,
+        AutopilotAppActionSetting? Actions = null);
 
     internal sealed record AutomationTarget(
         string ProcessName,
         string ProfileKey,
-        bool IsGameMode);
+        bool IsGameMode,
+        AutopilotAppActionSetting? Actions = null);
 
     public sealed class AutopilotService : IDisposable
     {
@@ -302,9 +304,10 @@ namespace CryoTray.Services
                 _activeTarget = target;
                 _appliedProfileKey = target.ProfileKey;
                 stateChanged = !_currentState.Equals(
-                    new AutopilotState(true, target.ProcessName, target.ProfileKey, target.IsGameMode));
+                    new AutopilotState(
+                        true, target.ProcessName, target.ProfileKey, target.IsGameMode, target.Actions));
                 _currentState = new AutopilotState(
-                    true, target.ProcessName, target.ProfileKey, target.IsGameMode);
+                    true, target.ProcessName, target.ProfileKey, target.IsGameMode, target.Actions);
             }
 
             if (stateChanged)
@@ -433,7 +436,38 @@ namespace CryoTray.Services
                 settings.AutopilotAppProfiles,
                 settings.PreferredGamingProfile,
                 settings);
-            return new AutomationTarget(matchedProcess, profileKey, false);
+            AutopilotAppActionSetting? actions = ResolveAppActions(
+                matchedProcess, settings.AutopilotAppActions);
+            return new AutomationTarget(matchedProcess, profileKey, false, actions);
+        }
+
+        internal static AutopilotAppActionSetting? ResolveAppActions(
+            string processName,
+            IReadOnlyDictionary<string, AutopilotAppActionSetting>? actions)
+        {
+            if (actions == null || string.IsNullOrWhiteSpace(processName))
+            {
+                return null;
+            }
+
+            string normalized = NormalizeProcessName(processName);
+            foreach (var pair in actions)
+            {
+                if (pair.Value == null || !pair.Value.HasAny)
+                {
+                    continue;
+                }
+
+                if (string.Equals(
+                    NormalizeProcessName(pair.Key),
+                    normalized,
+                    StringComparison.OrdinalIgnoreCase))
+                {
+                    return pair.Value;
+                }
+            }
+
+            return null;
         }
 
         internal static string ResolveProfileKey(
@@ -470,9 +504,12 @@ namespace CryoTray.Services
 
         private static bool TargetEquals(AutomationTarget left, AutomationTarget right)
         {
+            string leftActions = left.Actions?.Signature ?? "";
+            string rightActions = right.Actions?.Signature ?? "";
             return string.Equals(left.ProcessName, right.ProcessName, StringComparison.OrdinalIgnoreCase) &&
                    string.Equals(left.ProfileKey, right.ProfileKey, StringComparison.OrdinalIgnoreCase) &&
-                   left.IsGameMode == right.IsGameMode;
+                   left.IsGameMode == right.IsGameMode &&
+                   string.Equals(leftActions, rightActions, StringComparison.Ordinal);
         }
 
         private static string? GetForegroundProcessName(

@@ -279,6 +279,20 @@
                                Visibility="Collapsed"/>
                     <StackPanel x:Name="TimelinePanel"/>
 
+                    <TextBlock Text="{DynamicResource Session_PriorSessionsSection}"
+                               Foreground="{DynamicResource TextPrimaryBrush}"
+                               FontSize="12"
+                               FontWeight="SemiBold"
+                               Margin="0,20,0,4"/>
+                    <TextBlock x:Name="TxtPriorSessionsEmpty"
+                               Text="{DynamicResource Session_PriorSessionsEmpty}"
+                               Foreground="{DynamicResource TextMutedBrush}"
+                               FontSize="11.5"
+                               TextWrapping="Wrap"
+                               Margin="0,5,0,0"
+                               Visibility="Collapsed"/>
+                    <StackPanel x:Name="PriorSessionsPanel"/>
+
                     <TextBlock Text="{DynamicResource Session_UpdatesSection}"
                                Foreground="{DynamicResource TextPrimaryBrush}"
                                FontSize="12"

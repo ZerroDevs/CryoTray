@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="{DynamicResource App_Title}"
-        Width="444" Height="673"
+        Width="444" Height="609"
         WindowStyle="None"
         AllowsTransparency="True"
         Background="Transparent"
@@ -479,6 +479,57 @@
                 </Setter.Value>
             </Setter>
         </Style>
+        <Style x:Key="QuickActionToggleStyle" TargetType="ToggleButton">
+            <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtleBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="FontSize" Value="11.5"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Height" Value="28"/>
+            <Setter Property="Padding" Value="6,0"/>
+            <Setter Property="Margin" Value="0,0,6,0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Border x:Name="QuickActionBorder"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="3"
+                                Padding="{TemplateBinding Padding}"
+                                SnapsToDevicePixels="True">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" RecognizesAccessKey="True"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="QuickActionBorder" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="QuickActionBorder" Property="Background" Value="{DynamicResource HoverBackgroundBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="QuickActionBorder" Property="Opacity" Value="0.75"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="QuickActionBorder" Property="Opacity" Value="0.45"/>
+                                <Setter Property="Cursor" Value="Arrow"/>
+                            </Trigger>
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding IsKeyboardFocused, RelativeSource={RelativeSource TemplatedParent}}" Value="True"/>
+                                    <Condition Binding="{Binding ShowKeyboardFocusCues, RelativeSource={RelativeSource AncestorType={x:Type Window}}}" Value="True"/>
+                                </MultiDataTrigger.Conditions>
+                                <Setter TargetName="QuickActionBorder" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                            </MultiDataTrigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
         <Style x:Key="UpdateBannerButtonStyle" TargetType="Button">
             <Setter Property="BorderBrush" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="1"/>
@@ -536,9 +587,10 @@
             <Grid.RowDefinitions>
                 <RowDefinition Height="34"/> <!-- Title Bar -->
                 <RowDefinition Height="Auto"/> <!-- Missing PawnIO Notice -->
-                <RowDefinition Height="124"/> <!-- Hero CPU Card -->
+                <RowDefinition x:Name="HeroRowDefinition" Height="124"/> <!-- Hero CPU Card -->
                 <RowDefinition Height="Auto"/> <!-- CPU Temp Chart + Timeframe -->
-                <RowDefinition Height="64"/> <!-- Cooling Mode Row -->
+                <RowDefinition x:Name="CoolingRowDefinition" Height="64"/> <!-- Cooling Mode Row -->
+                <RowDefinition Height="Auto"/> <!-- Quick Actions -->
                 <RowDefinition Height="*"/> <!-- Telemetry Rows -->
             </Grid.RowDefinitions>
 
@@ -598,6 +650,24 @@
                                 <MenuItem x:Name="MenuToolsSessionReport"
                                           Header="{DynamicResource Main_ToolsSessionReport}"
                                           Click="MenuToolsSessionReport_Click"/>
+                                <MenuItem x:Name="MenuToolsHistory"
+                                          Header="{DynamicResource Main_ToolsHistory}"
+                                          Click="MenuToolsHistory_Click"/>
+                                <MenuItem x:Name="MenuToolsLayoutMinimal"
+                                          Header="{DynamicResource Settings_LayoutMinimal}"
+                                          IsCheckable="True"
+                                          Tag="Minimal"
+                                          Click="MenuToolsLayoutPreset_Click"/>
+                                <MenuItem x:Name="MenuToolsLayoutGaming"
+                                          Header="{DynamicResource Settings_LayoutGaming}"
+                                          IsCheckable="True"
+                                          Tag="Gaming"
+                                          Click="MenuToolsLayoutPreset_Click"/>
+                                <MenuItem x:Name="MenuToolsLayoutDiagnostics"
+                                          Header="{DynamicResource Settings_LayoutDiagnostics}"
+                                          IsCheckable="True"
+                                          Tag="Diagnostics"
+                                          Click="MenuToolsLayoutPreset_Click"/>
                                 <MenuItem x:Name="MenuToolsStartupManager"
                                           Header="{DynamicResource Main_ToolsStartupManager}"
                                           Click="MenuToolsStartupManager_Click"/>
@@ -1160,9 +1230,14 @@
                                 FlowDirection="LeftToRight"
                                 Background="Transparent"
                                 ClipToBounds="True"
+                                Focusable="True"
+                                AutomationProperties.Name="{DynamicResource Main_CpuChartAutomation}"
+                                AutomationProperties.HelpText="{DynamicResource Main_ChartEventHint}"
                                 SizeChanged="CpuChartCanvas_SizeChanged"
                                 MouseMove="CpuChartCanvas_MouseMove"
-                                MouseLeave="CpuChartCanvas_MouseLeave"/>
+                                MouseLeave="CpuChartCanvas_MouseLeave"
+                                MouseLeftButtonDown="CpuChartCanvas_MouseLeftButtonDown"
+                                KeyDown="CpuChartCanvas_KeyDown"/>
                         <Canvas x:Name="CpuChartHoverCanvas"
                                 FlowDirection="LeftToRight"
                                 IsHitTestVisible="False"
@@ -1494,8 +1569,47 @@
                 </Grid>
             </Border>
 
-            <!-- 5. HARDWARE TELEMETRY ROWS -->
-            <ScrollViewer Grid.Row="5" VerticalScrollBarVisibility="Auto">
+            <!-- 5. QUICK ACTIONS -->
+            <Border x:Name="QuickActionsRow"
+                    Grid.Row="5"
+                    Height="39"
+                    Background="{DynamicResource WindowBackgroundBrush}"
+                    BorderBrush="{DynamicResource BorderBrush}"
+                    BorderThickness="0,0,0,1"
+                    Padding="22,5,18,5">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <ToggleButton x:Name="BtnQuickGameReady"
+                                  Grid.Column="0"
+                                  Style="{StaticResource QuickActionToggleStyle}"
+                                  Content="{DynamicResource Main_QuickGameReady}"
+                                  ToolTip="{DynamicResource Main_QuickGameReadyTooltip}"
+                                  AutomationProperties.Name="{DynamicResource Main_QuickGameReady}"
+                                  Click="BtnQuickGameReady_Click"/>
+                    <ToggleButton x:Name="BtnQuickKeepAwake"
+                                  Grid.Column="1"
+                                  Style="{StaticResource QuickActionToggleStyle}"
+                                  Content="{DynamicResource Main_QuickKeepAwake}"
+                                  ToolTip="{DynamicResource Main_QuickKeepAwakeTooltip}"
+                                  AutomationProperties.Name="{DynamicResource Main_QuickKeepAwake}"
+                                  Click="BtnQuickKeepAwake_Click"/>
+                    <ToggleButton x:Name="BtnQuickOverlay"
+                                  Grid.Column="2"
+                                  Style="{StaticResource QuickActionToggleStyle}"
+                                  Margin="0"
+                                  Content="{DynamicResource Main_QuickOverlay}"
+                                  ToolTip="{DynamicResource Main_QuickOverlayTooltip}"
+                                  AutomationProperties.Name="{DynamicResource Main_QuickOverlay}"
+                                  Click="BtnQuickOverlay_Click"/>
+                </Grid>
+            </Border>
+
+            <!-- 6. HARDWARE TELEMETRY ROWS -->
+            <ScrollViewer Grid.Row="6" VerticalScrollBarVisibility="Auto">
                 <StackPanel x:Name="TelemetryRowsPanel" Margin="22,0,18,8">
 
                     <!-- ACTIVE TIMER PILL (0 px and 0 timers when idle) -->
@@ -2100,7 +2214,8 @@
                                         ClipToBounds="True"
                                         SizeChanged="CpuSmallChartCanvas_SizeChanged"
                                         MouseMove="CpuSmallChartCanvas_MouseMove"
-                                        MouseLeave="CpuSmallChartCanvas_MouseLeave"/>
+                                        MouseLeave="CpuSmallChartCanvas_MouseLeave"
+                                        MouseLeftButtonDown="CpuSmallChartCanvas_MouseLeftButtonDown"/>
                                 <Canvas x:Name="CpuSmallChartHoverCanvas"
                                         FlowDirection="LeftToRight"
                                         IsHitTestVisible="False"
@@ -2120,7 +2235,7 @@
                     <Rectangle x:Name="CpuSmallChartSeparator" Height="1" Fill="{DynamicResource DividerBrush}" Margin="0,1" Visibility="Collapsed"/>
 
                     <!-- ROW 2: GPU (Nvidia / AMD / Intel) -->
-                    <Grid Height="56">
+                    <Grid x:Name="GpuRow" Height="56">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="Auto"/>
@@ -2220,8 +2335,13 @@
                                         FlowDirection="LeftToRight"
                                         Background="Transparent"
                                         ClipToBounds="True"
+                                        Focusable="True"
+                                        AutomationProperties.Name="{DynamicResource Main_GpuChartAutomation}"
+                                        AutomationProperties.HelpText="{DynamicResource Main_ChartEventHint}"
                                         MouseMove="GpuChartCanvas_MouseMove"
-                                        MouseLeave="GpuChartCanvas_MouseLeave"/>
+                                        MouseLeave="GpuChartCanvas_MouseLeave"
+                                        MouseLeftButtonDown="GpuChartCanvas_MouseLeftButtonDown"
+                                        KeyDown="GpuChartCanvas_KeyDown"/>
                                 <Canvas x:Name="GpuChartHoverCanvas"
                                         FlowDirection="LeftToRight"
                                         IsHitTestVisible="False"
@@ -2274,7 +2394,7 @@
                         </StackPanel>
                     </Grid>
 
-                    <Rectangle Height="1" Fill="{DynamicResource DividerBrush}" Margin="0,1"/>
+                    <Rectangle x:Name="SsdSeparator" Height="1" Fill="{DynamicResource DividerBrush}" Margin="0,1"/>
 
                     <!-- DYNAMIC SSD ROWS CONTAINER -->
                     <StackPanel x:Name="SsdRowsContainer">
@@ -2309,42 +2429,58 @@
                     <Rectangle x:Name="AutopilotSeparator" Height="1" Fill="{DynamicResource DividerBrush}" Margin="0,1" Visibility="Collapsed"/>
 
                     <!-- ROW: AUTOPILOT (Unlocked Feature) -->
-                    <Grid x:Name="AutopilotRow" Height="44" Visibility="Collapsed">
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <Grid Width="26" Height="26" Margin="0,0,10,0">
-                                <!-- 4-point connected neural cluster, no surrounding badge. -->
-                                <Path Data="M4,4 A1.5,1.5 0 1,0 4,7 A1.5,1.5 0 1,0 4,4 Z
-                                            M12,4 A1.5,1.5 0 1,0 12,7 A1.5,1.5 0 1,0 12,4 Z
-                                            M4,11 A1.5,1.5 0 1,0 4,14 A1.5,1.5 0 1,0 4,11 Z
-                                            M12,11 A1.5,1.5 0 1,0 12,14 A1.5,1.5 0 1,0 12,11 Z
-                                            M4,6 L12,6 M4,12 L12,12 M5,5 L11,13 M5,13 L11,5"
-                                      Stroke="{DynamicResource TextTitleBrush}" StrokeThickness="1.2" StrokeLineJoin="Round" Stretch="Uniform" Width="18" Height="18" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                            </Grid>
-                            <TextBlock Text="{DynamicResource Main_LabelAutopilot}" Foreground="{DynamicResource TextTitleBrush}" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                    <Grid x:Name="AutopilotRow" Height="48" Visibility="Collapsed">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <Grid Grid.Column="0" Width="26" Height="26" Margin="0,0,10,0" VerticalAlignment="Center">
+                            <!-- 4-point connected neural cluster, no surrounding badge. -->
+                            <Path Data="M4,4 A1.5,1.5 0 1,0 4,7 A1.5,1.5 0 1,0 4,4 Z
+                                        M12,4 A1.5,1.5 0 1,0 12,7 A1.5,1.5 0 1,0 12,4 Z
+                                        M4,11 A1.5,1.5 0 1,0 4,14 A1.5,1.5 0 1,0 4,11 Z
+                                        M12,11 A1.5,1.5 0 1,0 12,14 A1.5,1.5 0 1,0 12,11 Z
+                                        M4,6 L12,6 M4,12 L12,12 M5,5 L11,13 M5,13 L11,5"
+                                  Stroke="{DynamicResource TextTitleBrush}" StrokeThickness="1.2" StrokeLineJoin="Round" Stretch="Uniform" Width="18" Height="18" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Grid>
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                            <TextBlock Text="{DynamicResource Main_LabelAutopilot}" Foreground="{DynamicResource TextTitleBrush}" FontSize="12.5" FontWeight="SemiBold"/>
                             <TextBlock x:Name="TxtAutopilotStatus"
                                        Text=""
                                        Foreground="{DynamicResource TextMutedBrush}"
-                                       FontSize="11.5"
-                                       MaxWidth="150"
-                                       Margin="8,0,0,0"
-                                       VerticalAlignment="Center"
+                                       FontSize="10.5"
+                                       Margin="0,1,0,0"
                                        TextTrimming="CharacterEllipsis"
                                        FlowDirection="LeftToRight"/>
                         </StackPanel>
-
-                        <Button Click="BtnAutopilot_Click"
-                                HorizontalAlignment="Right"
-                                VerticalAlignment="Center"
-                                Background="Transparent"
-                                BorderThickness="0"
-                                Cursor="Hand"
-                                Padding="4"
-                                AutomationProperties.Name="{DynamicResource Main_ManageAutopilotAutomation}">
-                            <TextBlock Text="{DynamicResource Common_Manage}"
-                                       Foreground="{DynamicResource TextTitleBrush}"
-                                       FontWeight="SemiBold"
-                                       FontSize="12.5"/>
-                        </Button>
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" FlowDirection="LeftToRight">
+                            <Button x:Name="BtnAutopilotRestore"
+                                    Content="{DynamicResource Main_AutopilotRestoreNow}"
+                                    Click="BtnAutopilotRestore_Click"
+                                    Style="{StaticResource UpdateBannerButtonStyle}"
+                                    Background="{DynamicResource CardBackgroundBrush}"
+                                    Foreground="{DynamicResource TextPrimaryBrush}"
+                                    BorderBrush="{DynamicResource BorderSubtleBrush}"
+                                    Padding="7,3"
+                                    FontSize="10.5"
+                                    Margin="0,0,8,0"
+                                    Visibility="Collapsed"
+                                    ToolTip="{DynamicResource Main_AutopilotRestoreNowTooltip}"
+                                    AutomationProperties.Name="{DynamicResource Main_AutopilotRestoreNow}"/>
+                            <Button Click="BtnAutopilot_Click"
+                                    VerticalAlignment="Center"
+                                    Background="Transparent"
+                                    BorderThickness="0"
+                                    Cursor="Hand"
+                                    Padding="4"
+                                    AutomationProperties.Name="{DynamicResource Main_ManageAutopilotAutomation}">
+                                <TextBlock Text="{DynamicResource Common_Manage}"
+                                           Foreground="{DynamicResource TextTitleBrush}"
+                                           FontWeight="SemiBold"
+                                           FontSize="12.5"/>
+                            </Button>
+                        </StackPanel>
                     </Grid>
 
                 </StackPanel>

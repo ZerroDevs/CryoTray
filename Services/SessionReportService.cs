@@ -65,6 +65,8 @@ namespace CryoTray.Services
             Array.Empty<SessionTimelineEvent>();
         public IReadOnlyList<SessionTimelineEvent> Updates { get; init; } =
             Array.Empty<SessionTimelineEvent>();
+        public IReadOnlyList<HistorySessionSummary> PriorSessions { get; init; } =
+            Array.Empty<HistorySessionSummary>();
     }
 
     public static class SessionReportService
@@ -82,10 +84,11 @@ namespace CryoTray.Services
 
             if (samples.Count == 0)
             {
+                DateTime now = DateTime.Now;
                 return new SessionReport
                 {
-                    StartLocal = DateTime.Now,
-                    EndLocal = DateTime.Now,
+                    StartLocal = now,
+                    EndLocal = now,
                     CpuName = snapshot.CpuName,
                     GpuName = snapshot.GpuName,
                     IsFahrenheit = string.Equals(
@@ -96,7 +99,8 @@ namespace CryoTray.Services
                     GpuThreshold = settings.HighTempThresholdGpu,
                     HotspotDeltaThreshold = settings.GpuHotspotDeltaThresholdCelsius,
                     LimitWatchEnabled = settings.LimitWatchEnabled,
-                    Updates = BuildUpdateHistory(activity)
+                    Updates = BuildUpdateHistory(activity),
+                    PriorSessions = BuildPriorSessions(now, now)
                 };
             }
 
@@ -221,8 +225,21 @@ namespace CryoTray.Services
                 BelowNominalLongest = belowNominal.Longest,
                 BelowNominalPeakTemp = belowNominal.PeakTemp,
                 Timeline = orderedTimeline,
-                Updates = BuildUpdateHistory(activity)
+                Updates = BuildUpdateHistory(activity),
+                PriorSessions = BuildPriorSessions(start, end)
             };
+        }
+
+        private static IReadOnlyList<HistorySessionSummary> BuildPriorSessions(
+            DateTime startLocal,
+            DateTime endLocal)
+        {
+            return HistoryService.Instance.GetRecentSessions(12)
+                .Where(session =>
+                    session.EndLocal <= startLocal.AddMinutes(-1) ||
+                    session.StartLocal >= endLocal.AddMinutes(1))
+                .Take(8)
+                .ToList();
         }
 
         public static IReadOnlyList<SessionChartEvent> GetChartEvents(
@@ -390,6 +407,30 @@ namespace CryoTray.Services
                         "Session_TimelineLine",
                         item.TimestampLocal.ToString("HH:mm:ss", CultureInfo.CurrentCulture),
                         item.Text));
+                }
+            }
+            builder.AppendLine();
+            builder.AppendLine(LocalizationService.Get("Session_PriorSessionsSection"));
+            if (report.PriorSessions.Count == 0)
+            {
+                builder.AppendLine(LocalizationService.Get("Session_PriorSessionsEmpty"));
+            }
+            else
+            {
+                foreach (HistorySessionSummary session in report.PriorSessions)
+                {
+                    builder.AppendLine(LocalizationService.Format(
+                        "Session_PriorSessionLine",
+                        session.StartLocal.ToString("yyyy-MM-dd HH:mm", CultureInfo.CurrentCulture),
+                        FormatDuration(session.Duration),
+                        session.CpuPeak > 0 ? FormatTemp(session.CpuAverage, report.IsFahrenheit) : "—",
+                        session.CpuPeak > 0 ? FormatTemp(session.CpuPeak, report.IsFahrenheit) : "—",
+                        session.GpuPeak > 0 ? FormatTemp(session.GpuAverage, report.IsFahrenheit) : "—",
+                        session.GpuPeak > 0 ? FormatTemp(session.GpuPeak, report.IsFahrenheit) : "—",
+                        FormatDuration(session.CoolingTime),
+                        FormatEnergy(session.EnergyWh),
+                        session.AlertCount,
+                        FormatDuration(session.ThrottleTime)));
                 }
             }
             builder.AppendLine();
@@ -595,5 +636,10 @@ namespace CryoTray.Services
 
             return $"{Math.Max(0, (int)Math.Round(value.TotalSeconds))}s";
         }
+
+        private static string FormatEnergy(double wh) =>
+            wh >= 1000
+                ? $"{wh / 1000.0:0.00} kWh"
+                : $"{wh:0.0} Wh";
     }
 }

@@ -100,6 +100,7 @@ namespace CryoTray.Tests
             allPassed &= TestBackgroundMemoryOptimizationContracts();
             allPassed &= TestBatteryHealthAndChartGuidesContracts();
             allPassed &= TestGameReadyModeContracts();
+            allPassed &= TestHistoryHealthWatchPresetsAndCliContracts();
             allPassed &= TestPerformanceOptimizationContracts();
             allPassed &= FollowUpVerificationTests.RunNonElevatedChecks();
 
@@ -184,6 +185,7 @@ namespace CryoTray.Tests
             allPassed &= TestBackgroundMemoryOptimizationContracts();
             allPassed &= TestBatteryHealthAndChartGuidesContracts();
             allPassed &= TestGameReadyModeContracts();
+            allPassed &= TestHistoryHealthWatchPresetsAndCliContracts();
             allPassed &= TestPerformanceOptimizationContracts();
             allPassed &= FollowUpVerificationTests.RunNonElevatedChecks();
             allPassed &= UpdateVerificationTests.RunNonElevatedChecks();
@@ -1038,7 +1040,9 @@ namespace CryoTray.Tests
                     new Views.SystemInfoWindow(),
                     new Views.StressTestWindow(),
                     new Views.OverlayWindow(),
-                    new Views.StorageCleanupWindow()
+                    new Views.StorageCleanupWindow(),
+                    new Views.HistoryWindow(),
+                    new Views.AutopilotActionsWindow("game.exe", null)
                 };
 
                 foreach (var window in windows)
@@ -1307,6 +1311,8 @@ namespace CryoTray.Tests
                     var hcw = new Views.HealthCheckWindow(false, false);
                     var srw = new Views.SessionReportWindow();
                     var smw = new Views.StartupManagerWindow();
+                    var hw = new Views.HistoryWindow();
+                    var aaw = new Views.AutopilotActionsWindow("game.exe", null);
                     mw.Close();
                     sw.Close();
                     siw.Close();
@@ -1317,6 +1323,8 @@ namespace CryoTray.Tests
                     hcw.Close();
                     srw.Close();
                     smw.Close();
+                    hw.Close();
+                    aaw.Close();
                     _ = ow;
                 }
                 catch (Exception ex)
@@ -1339,7 +1347,7 @@ namespace CryoTray.Tests
                 return false;
             }
 
-            Console.WriteLine("PASSED (All 11 Windows instantiated cleanly)");
+            Console.WriteLine("PASSED (All 13 Windows instantiated cleanly)");
             return true;
         }
 
@@ -3975,7 +3983,9 @@ namespace CryoTray.Tests
                                 {
                                     if (entry is System.Windows.Controls.MenuItem mi)
                                     {
-                                        if (mi.IsCheckable)
+                                        bool isLayoutPreset = mi.Tag is string tag &&
+                                            (tag == "Minimal" || tag == "Gaming" || tag == "Diagnostics");
+                                        if (mi.IsCheckable && !isLayoutPreset)
                                         {
                                             throw new Exception("ToolsContextMenu item unexpectedly checkable.");
                                         }
@@ -3991,7 +4001,7 @@ namespace CryoTray.Tests
                                     }
                                 }
 
-                                if (itemCount != 8 || sepCount != 1 || ramMenu.Items.Count != 6)
+                                if (itemCount != 12 || sepCount != 1 || ramMenu.Items.Count != 6)
                                 {
                                     throw new Exception($"Unexpected menu structure: toolsItems={itemCount}, toolsSep={sepCount}, ramItems={ramMenu.Items.Count}");
                                 }
@@ -7614,6 +7624,256 @@ namespace CryoTray.Tests
             {
                 Console.WriteLine($"FAILED: {ex.Message}");
                 return false;
+            }
+        }
+
+        private static bool TestHistoryHealthWatchPresetsAndCliContracts()
+        {
+            Console.Write("[TEST] History, health watch, layout presets, quiet hours & new CLI... ");
+            string temp = Path.Combine(Path.GetTempPath(), $"CryoTray-History-Test-{Guid.NewGuid():N}");
+            try
+            {
+                Directory.CreateDirectory(temp);
+                var settings = new AppSettings { LimitWatchEnabled = true };
+                var history = new HistoryService(temp);
+                var t0 = new DateTime(2026, 12, 18, 10, 0, 10, DateTimeKind.Utc);
+                var s1 = new HardwareSnapshot
+                {
+                    CpuTemp = 50,
+                    GpuTemp = 40,
+                    CoolingModeActive = true,
+                    CpuPackageWatts = 20,
+                    GpuPowerWatts = 10,
+                    CpuLoad = 80,
+                    CpuMeasuredGhz = 3.0,
+                    CpuBaseGhz = 4.0
+                };
+                var s2 = new HardwareSnapshot
+                {
+                    CpuTemp = 70,
+                    GpuTemp = 60,
+                    CoolingModeActive = false,
+                    CpuPackageWatts = 30,
+                    GpuPowerWatts = 20,
+                    CpuLoad = 90,
+                    CpuMeasuredGhz = 3.0,
+                    CpuBaseGhz = 4.0
+                };
+                history.ObserveAt(s1, t0, settings, 60);
+                history.RecordAlert(t0.AddSeconds(30));
+                history.ObserveAt(s2, t0.AddMinutes(1), settings, 60);
+                history.Flush();
+
+                HistoryReport report = history.BuildReport(1, t0.AddMinutes(3));
+                if (report.Summary.BucketCount != 2 ||
+                    Math.Abs(report.Summary.CpuAverage - 60) > 0.01 ||
+                    Math.Abs(report.Summary.CpuPeak - 70) > 0.01 ||
+                    Math.Abs(report.Summary.GpuAverage - 50) > 0.01 ||
+                    Math.Abs(report.Summary.GpuPeak - 60) > 0.01 ||
+                    Math.Round(report.Summary.CoolingTime.TotalSeconds) != 60 ||
+                    Math.Abs(report.Summary.EnergyWh - 1.333) > 0.01 ||
+                    report.Summary.AlertCount != 1 ||
+                    Math.Round(report.Summary.ThrottleTime.TotalSeconds) != 120 ||
+                    report.Summary.ThrottlePeriods != 1 ||
+                    report.Days.Count == 0)
+                {
+                    throw new Exception("History summary aggregation mismatch.");
+                }
+
+                var sessions = history.GetRecentSessions(5);
+                if (sessions.Count != 1 || Math.Abs(sessions[0].Duration.TotalMinutes - 2) > 0.1)
+                {
+                    throw new Exception($"Expected one 2-minute history session, got {sessions.Count}.");
+                }
+
+                string csvPath = Path.Combine(temp, "history.csv");
+                int rows = history.ExportCsv(csvPath, 1);
+                string csv = File.ReadAllText(csvPath);
+                if (rows != 2 || !csv.Contains("timestamp_utc", StringComparison.Ordinal))
+                {
+                    throw new Exception($"History CSV export failed (rows={rows}).");
+                }
+
+                var reloaded = new HistoryService(temp);
+                if (reloaded.BuildReport(1, t0.AddMinutes(3)).Summary.BucketCount != 2)
+                {
+                    throw new Exception("History did not persist across reload.");
+                }
+
+                var health = new ProactiveHealthWatchService();
+                var alerts = new List<HealthAlert>();
+                health.AlertRaised += alerts.Add;
+                var healthSettings = new AppSettings
+                {
+                    LowDiskSpaceAlertEnabled = true,
+                    MemoryPressureAlertEnabled = true,
+                    BatteryWearAlertEnabled = true,
+                    BatteryWearAlertThresholdPercent = 20
+                };
+                var healthSnap = new HardwareSnapshot
+                {
+                    StorageDrives = new List<DriveTelemetry>
+                    {
+                        new() { DriveLetters = "C:", FreeSpaceGb = 10, MountedTotalSpaceGb = 200 }
+                    },
+                    Memory = new MemoryBreakdown { AvailableBytes = 800UL * 1024 * 1024 }
+                };
+                var h0 = new DateTime(2026, 12, 18, 12, 0, 0, DateTimeKind.Utc);
+                health.ObserveForTest(healthSnap, h0, healthSettings, true, 25, true);
+                health.ObserveForTest(healthSnap, h0.AddMinutes(4), healthSettings, true, 25, true);
+                health.ObserveForTest(healthSnap, h0.AddMinutes(5), healthSettings, true, 25, true);
+                health.ObserveForTest(healthSnap, h0.AddMinutes(10), healthSettings, true, 25, true);
+                health.ObserveForTest(healthSnap, h0.AddMinutes(11), healthSettings, true, 25, true);
+                int diskAlerts = alerts.Count(a => a.Kind == HealthAlertKind.LowDiskSpace);
+                int memoryAlerts = alerts.Count(a => a.Kind == HealthAlertKind.MemoryPressure);
+                int batteryAlerts = alerts.Count(a => a.Kind == HealthAlertKind.BatteryWear);
+                if (diskAlerts != 1 || memoryAlerts != 1 || batteryAlerts != 1)
+                {
+                    throw new Exception($"Health watch alert counts wrong: disk={diskAlerts}, memory={memoryAlerts}, battery={batteryAlerts}.");
+                }
+
+                var presetSettings = new AppSettings();
+                DashboardLayoutPresets.Apply(presetSettings, DashboardLayoutPresets.Minimal);
+                if (DashboardLayoutPresets.Detect(presetSettings) != DashboardLayoutPresets.Minimal)
+                {
+                    throw new Exception("Minimal layout preset did not round-trip.");
+                }
+
+                presetSettings.ShowGpuDetails = true;
+                if (DashboardLayoutPresets.Detect(presetSettings) != DashboardLayoutPresets.Custom)
+                {
+                    throw new Exception("Edited layout switches did not return Custom.");
+                }
+
+                presetSettings = new AppSettings();
+                DashboardLayoutPresets.Apply(presetSettings, DashboardLayoutPresets.Gaming);
+                if (DashboardLayoutPresets.Detect(presetSettings) != DashboardLayoutPresets.Gaming)
+                {
+                    throw new Exception("Gaming layout preset did not round-trip.");
+                }
+
+                if (!QuietHoursService.IsActive(new DateTime(2026, 1, 1, 23, 0, 0), 22 * 60, 7 * 60) ||
+                    !QuietHoursService.IsActive(new DateTime(2026, 1, 1, 6, 59, 0), 22 * 60, 7 * 60) ||
+                    QuietHoursService.IsActive(new DateTime(2026, 1, 1, 7, 0, 0), 22 * 60, 7 * 60) ||
+                    QuietHoursService.IsActive(new DateTime(2026, 1, 1, 12, 0, 0), 22 * 60, 7 * 60))
+                {
+                    throw new Exception("Quiet hours window failed.");
+                }
+
+                CliParseResult keepAwake = CliCommandService.TryParseArgs(new[] { "/keep-awake" });
+                CliParseResult downloadTimer = CliCommandService.TryParseArgs(new[] { "/download-timer", "status" });
+                CliParseResult notifications = CliCommandService.TryParseArgs(new[] { "/notifications", "off" });
+                CliParseResult schedule = CliCommandService.TryParseArgs(new[] { "/schedule", "on" });
+                CliParseResult historyExport = CliCommandService.TryParseArgs(new[] { "/history", "export" });
+                CliParseResult historyPath = CliCommandService.TryParseArgs(new[] { "/history", "export", "C:\\temp\\h.csv" });
+                CliParseResult historyBad = CliCommandService.TryParseArgs(new[] { "/history" });
+                if (!keepAwake.IsValid || keepAwake.Request?.Kind != CliCommandKind.KeepAwake ||
+                    keepAwake.Request.Argument != "toggle" ||
+                    !downloadTimer.IsValid || downloadTimer.Request?.Kind != CliCommandKind.DownloadTimer ||
+                    !notifications.IsValid || notifications.Request?.Kind != CliCommandKind.Notifications ||
+                    !schedule.IsValid || schedule.Request?.Kind != CliCommandKind.Schedule ||
+                    !historyExport.IsValid || historyExport.Request?.Kind != CliCommandKind.HistoryExport ||
+                    historyPath.Request?.Argument != "C:\\temp\\h.csv" ||
+                    historyBad.IsValid)
+                {
+                    throw new Exception("New CLI command parsing failed.");
+                }
+
+                var actions = new Dictionary<string, AutopilotAppActionSetting>
+                {
+                    ["game"] = new AutopilotAppActionSetting { OverlayMode = "on", MuteNotifications = true }
+                };
+                AutopilotAppActionSetting? resolvedActions = AutopilotService.ResolveAppActions("game.exe", actions);
+                if (resolvedActions == null || resolvedActions.OverlayMode != "on" || !resolvedActions.MuteNotifications)
+                {
+                    throw new Exception("Autopilot per-app actions did not resolve.");
+                }
+
+                var autoSettings = new AppSettings
+                {
+                    AutopilotForegroundOnly = true,
+                    AutopilotWhitelist = new List<string> { "game.exe" },
+                    AutopilotAppActions = actions
+                };
+                AutomationTarget? target = AutopilotService.ResolveWhitelistTarget(
+                    autoSettings, autoSettings.AutopilotWhitelist, "game", Array.Empty<string>());
+                if (target?.Actions == null || target.Actions.TimerResolutionMode != "")
+                {
+                    throw new Exception("Autopilot target did not carry per-app actions.");
+                }
+
+                var forceOn = TimerResolutionService.EvaluateHoldPolicy(
+                    TimerResolutionMode.Off, false, false, 10000, true, false,
+                    TimerResolutionOverride.ForceOn);
+                var forceOff = TimerResolutionService.EvaluateHoldPolicy(
+                    TimerResolutionMode.AlwaysOn, false, false, 10000, true, false,
+                    TimerResolutionOverride.ForceOff);
+                if (!forceOn.ShouldHold || forceOff.ShouldHold)
+                {
+                    throw new Exception("Autopilot timer resolution override failed.");
+                }
+
+                string actionSummary = Views.MainWindow.FormatAutopilotActionSummary(new AutopilotAppActionSetting
+                {
+                    GpuPowerPreset = "70",
+                    OverlayMode = "on",
+                    TimerResolutionMode = "off",
+                    KeepAwakeMode = "on",
+                    MuteNotifications = true
+                });
+                if (!actionSummary.Contains("70%", StringComparison.Ordinal) ||
+                    !actionSummary.Contains(LocalizationService.Get("Main_AutopilotActionOverlayOn"), StringComparison.Ordinal) ||
+                    !actionSummary.Contains(LocalizationService.Get("Main_AutopilotActionTimerOff"), StringComparison.Ordinal) ||
+                    !actionSummary.Contains(LocalizationService.Get("Main_AutopilotActionKeepAwakeOn"), StringComparison.Ordinal) ||
+                    !actionSummary.Contains(LocalizationService.Get("Main_AutopilotActionMute"), StringComparison.Ordinal) ||
+                    actionSummary.Split('·').Length != 5)
+                {
+                    throw new Exception($"Autopilot action summary mismatch: {actionSummary}");
+                }
+
+                var markerStart = new DateTime(2026, 12, 18, 14, 0, 0, DateTimeKind.Local);
+                var markerSamples = new List<TelemetrySample>
+                {
+                    new() { Timestamp = markerStart, CpuTemp = 40 },
+                    new() { Timestamp = markerStart.AddSeconds(1), CpuTemp = 45 },
+                    new() { Timestamp = markerStart.AddSeconds(2), CpuTemp = 50 }
+                };
+                var markerEvent = new SessionChartEvent
+                {
+                    TimestampLocal = markerStart.AddSeconds(1),
+                    Kind = "alert",
+                    Text = "Alert"
+                };
+                var markerEvents = new List<SessionChartEvent> { markerEvent };
+                if (!ReferenceEquals(
+                        Views.MainWindow.FindChartEventAtPoint(markerSamples, markerEvents, 52, 5, 100, 24),
+                        markerEvent) ||
+                    Views.MainWindow.FindChartEventAtPoint(markerSamples, markerEvents, 52, 40, 100, 24) != null ||
+                    Views.MainWindow.FindChartEventAtPoint(markerSamples, markerEvents, 90, 5, 100, 24) != null)
+                {
+                    throw new Exception("Chart event marker hit test failed.");
+                }
+
+                Console.WriteLine("PASSED");
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"FAILED: {ex.Message}");
+                return false;
+            }
+            finally
+            {
+                try
+                {
+                    if (Directory.Exists(temp))
+                    {
+                        Directory.Delete(temp, recursive: true);
+                    }
+                }
+                catch
+                {
+                }
             }
         }
 

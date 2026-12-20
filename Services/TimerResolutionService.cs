@@ -12,6 +12,13 @@ namespace CryoTray.Services
         AlwaysOn
     }
 
+    public enum TimerResolutionOverride
+    {
+        None,
+        ForceOn,
+        ForceOff
+    }
+
     public sealed record TimerResolutionStatus(
         TimerResolutionMode Mode,
         double MinimumMs,
@@ -45,8 +52,29 @@ namespace CryoTray.Services
         private bool _isHoldingResolution;
         private bool _pausedOnBattery;
         private uint _lastRequested;
+        private TimerResolutionOverride _autopilotOverride = TimerResolutionOverride.None;
 
         public event Action? StatusChanged;
+
+        public void SetAutopilotOverride(TimerResolutionOverride value)
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            bool changed;
+            lock (_sync)
+            {
+                changed = _autopilotOverride != value;
+                _autopilotOverride = value;
+            }
+
+            if (changed)
+            {
+                ApplyCore();
+            }
+        }
 
         private TimerResolutionService()
         {
@@ -105,6 +133,7 @@ namespace CryoTray.Services
             bool released;
             lock (_sync)
             {
+                _autopilotOverride = TimerResolutionOverride.None;
                 released = ReleaseLocked();
                 _pausedOnBattery = false;
             }
@@ -144,11 +173,18 @@ namespace CryoTray.Services
             bool gameReadyActive,
             int configuredHundredNs,
             bool pauseOnBattery,
-            bool onBattery)
+            bool onBattery,
+            TimerResolutionOverride autopilotOverride = TimerResolutionOverride.None)
         {
-            bool aimingForResolution = mode == TimerResolutionMode.AlwaysOn ||
+            bool baseAiming = mode == TimerResolutionMode.AlwaysOn ||
                 (mode == TimerResolutionMode.AutopilotOnly && autopilotActive) ||
                 gameReadyActive;
+            bool aimingForResolution = autopilotOverride switch
+            {
+                TimerResolutionOverride.ForceOn => true,
+                TimerResolutionOverride.ForceOff => gameReadyActive,
+                _ => baseAiming
+            };
             bool paused = aimingForResolution && pauseOnBattery && onBattery;
             bool shouldHold = aimingForResolution && !paused;
             uint normalizedConfigured = NormalizeTarget(configuredHundredNs);
@@ -168,13 +204,20 @@ namespace CryoTray.Services
             var settings = SettingsService.Instance.Current;
             TimerResolutionMode mode = ParseMode(settings.TimerResolutionMode);
             bool onBattery = IsOnBattery();
+            TimerResolutionOverride resolutionOverride;
+            lock (_sync)
+            {
+                resolutionOverride = _autopilotOverride;
+            }
+
             var (shouldHold, desiredTarget, pausedForBattery) = EvaluateHoldPolicy(
                 mode,
                 AutopilotService.Instance.CurrentState.IsActive,
                 GameReadyService.Instance.IsActive,
                 settings.TimerResolutionHundredNs,
                 settings.TimerResolutionPauseOnBattery,
-                onBattery);
+                onBattery,
+                resolutionOverride);
 
             bool changed;
             lock (_sync)
