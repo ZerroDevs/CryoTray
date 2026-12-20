@@ -57,54 +57,59 @@ namespace CryoTray.Services
             var current = new Dictionary<int, CpuBaseline>();
             var cpuByPid = new Dictionary<int, (string Name, double Percent, double MemoryMb)>();
 
-            foreach (var process in Process.GetProcesses())
+            var pidMap = AutopilotService.EnumerateProcessesByPidToolhelp32(new Dictionary<uint, string>());
+            foreach (var kv in pidMap)
             {
-                try
+                uint rawPid = kv.Key;
+                if (rawPid <= 4)
                 {
-                    int pid = process.Id;
-                    long startTicks = 0;
-                    try
-                    {
-                        startTicks = process.StartTime.Ticks;
-                    }
-                    catch
-                    {
-                    }
+                    continue;
+                }
 
-                    TimeSpan total = process.TotalProcessorTime;
-                    double memoryMb = process.WorkingSet64 / (1024.0 * 1024.0);
-                    string name = process.ProcessName;
-                    current[pid] = new CpuBaseline
-                    {
-                        TotalProcessorTime = total,
-                        StartTimeTicks = startTicks
-                    };
+                if (!NativeProcessMemory.TryGetWorkingSetAndTimes(
+                        rawPid,
+                        out long wsBytes,
+                        out long startTicks,
+                        out long totalTicks))
+                {
+                    continue;
+                }
 
-                    double percent = 0;
-                    if (cpuMeasured)
+                int pid = (int)rawPid;
+                var total = TimeSpan.FromTicks(totalTicks);
+                double memoryMb = wsBytes / (1024.0 * 1024.0);
+                string rawName = kv.Value;
+                string name = rawName.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
+                    ? rawName[..^4]
+                    : rawName;
+                if (string.IsNullOrWhiteSpace(name))
+                {
+                    continue;
+                }
+
+                current[pid] = new CpuBaseline
+                {
+                    TotalProcessorTime = total,
+                    StartTimeTicks = startTicks
+                };
+
+                double percent = 0;
+                if (cpuMeasured)
+                {
+                    lock (Gate)
                     {
-                        lock (Gate)
+                        if (Baselines.TryGetValue(pid, out var baseline) &&
+                            baseline.StartTimeTicks == startTicks)
                         {
-                            if (Baselines.TryGetValue(pid, out var baseline) &&
-                                baseline.StartTimeTicks == startTicks)
-                            {
-                                double deltaMs = (total - baseline.TotalProcessorTime).TotalMilliseconds;
-                                percent = deltaMs / (elapsedMs * Environment.ProcessorCount) * 100.0;
-                            }
+                            double deltaMs = (total - baseline.TotalProcessorTime).TotalMilliseconds;
+                            percent = deltaMs / (elapsedMs * Environment.ProcessorCount) * 100.0;
                         }
-
-                        percent = Math.Clamp(percent, 0, 100);
                     }
 
-                    cpuByPid[pid] = (name, percent, memoryMb);
+                    percent = Math.Clamp(percent, 0, 100);
                 }
-                catch
-                {
-                }
-                finally
-                {
-                    process.Dispose();
-                }
+
+                cpuByPid[pid] = (name, percent, memoryMb);
             }
 
             lock (Gate)

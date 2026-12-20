@@ -28,6 +28,8 @@ namespace CryoTray.Services
     public sealed class StandbyPurgeService : IDisposable
     {
         private static readonly TimeSpan EvaluationInterval = TimeSpan.FromSeconds(5);
+        private static readonly TimeSpan IdleEvaluationInterval = TimeSpan.FromSeconds(30);
+        private readonly Dictionary<uint, string> _pidNameCache = new();
         private const long MinBackgroundTrimWorkingSetBytes = 50L * 1024L * 1024L;
 
         private static readonly HashSet<string> ProtectedSystemProcesses = new(StringComparer.OrdinalIgnoreCase)
@@ -140,10 +142,20 @@ namespace CryoTray.Services
 
             if (_timer == null)
             {
-                var created = new Timer(_ => Evaluate(), null, EvaluationInterval, EvaluationInterval);
+                var created = new Timer(_ => Evaluate(), null, EvaluationInterval, Timeout.InfiniteTimeSpan);
                 if (Interlocked.CompareExchange(ref _timer, created, null) != null)
                 {
                     created.Dispose();
+                }
+            }
+            else
+            {
+                try
+                {
+                    _timer.Change(EvaluationInterval, Timeout.InfiniteTimeSpan);
+                }
+                catch (ObjectDisposedException)
+                {
                 }
             }
         }
@@ -202,9 +214,22 @@ namespace CryoTray.Services
                 nowUtc - lastAttemptUtc.Value >= TimeSpan.FromMinutes(cooldown);
         }
 
+        private readonly HashSet<string> _protectedSetCache = new(StringComparer.OrdinalIgnoreCase);
+
         internal static HashSet<string> BuildProtectedProcessSet(AppSettings settings, AutopilotState apState)
         {
-            var set = new HashSet<string>(ProtectedSystemProcesses, StringComparer.OrdinalIgnoreCase);
+            var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            PopulateProtectedProcessSet(set, settings, apState);
+            return set;
+        }
+
+        private static void PopulateProtectedProcessSet(HashSet<string> set, AppSettings settings, AutopilotState apState)
+        {
+            set.Clear();
+            foreach (string sys in ProtectedSystemProcesses)
+            {
+                set.Add(sys);
+            }
 
             static void AddName(HashSet<string> target, string? raw)
             {
@@ -248,8 +273,6 @@ namespace CryoTray.Services
                     AddName(set, name);
                 }
             }
-
-            return set;
         }
 
         private void EvaluateBackgroundTrim(AppSettings settings, AutopilotState apState, DateTime now)
@@ -276,7 +299,8 @@ namespace CryoTray.Services
                 _lastBgTrimUtc = now;
             }
 
-            var protectedSet = BuildProtectedProcessSet(settings, apState);
+            PopulateProtectedProcessSet(_protectedSetCache, settings, apState);
+            var protectedSet = _protectedSetCache;
             int selfPid = Environment.ProcessId;
             int trimmedCount = 0;
             ulong beforeAvailable = 0;
@@ -285,36 +309,27 @@ namespace CryoTray.Services
                 beforeAvailable = before.AvailableBytes;
             }
 
-            foreach (Process proc in Process.GetProcesses())
+            var processes = AutopilotService.EnumerateProcessesByPidToolhelp32(_pidNameCache);
+            foreach (var kv in processes)
             {
-                try
+                uint pid = kv.Key;
+                if (pid <= 4 || pid == (uint)selfPid)
                 {
-                    if (proc.Id == selfPid || proc.Id <= 4)
-                    {
-                        continue;
-                    }
-
-                    if (protectedSet.Contains(proc.ProcessName))
-                    {
-                        continue;
-                    }
-
-                    if (proc.WorkingSet64 < MinBackgroundTrimWorkingSetBytes)
-                    {
-                        continue;
-                    }
-
-                    if (NativeMethods.EmptyWorkingSet(proc.Handle))
-                    {
-                        trimmedCount++;
-                    }
+                    continue;
                 }
-                catch
+
+                string rawName = kv.Value;
+                string procName = rawName.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
+                    ? rawName[..^4]
+                    : rawName;
+                if (string.IsNullOrWhiteSpace(procName) || protectedSet.Contains(procName))
                 {
+                    continue;
                 }
-                finally
+
+                if (NativeProcessMemory.TryTrimIfAbove(pid, MinBackgroundTrimWorkingSetBytes))
                 {
-                    proc.Dispose();
+                    trimmedCount++;
                 }
             }
 
@@ -464,6 +479,40 @@ namespace CryoTray.Services
             finally
             {
                 Volatile.Write(ref _evaluating, 0);
+                ScheduleNextEvaluation();
+            }
+        }
+
+        private void ScheduleNextEvaluation()
+        {
+            if (_disposed || !_started)
+            {
+                return;
+            }
+
+            Timer? timer = _timer;
+            if (timer == null)
+            {
+                return;
+            }
+
+            var settings = SettingsService.Instance.Current;
+            bool needFast = AutopilotService.Instance.CurrentState.IsActive;
+            if (!needFast && settings.AutoStandbyPurgeEnabled &&
+                MemoryTelemetryService.TryReadBreakdown(out var breakdown))
+            {
+                double freeMb = breakdown.FreeBytes / (1024.0 * 1024.0);
+                double thresholdMb = Math.Clamp(settings.AutoPurgeFreeRamThresholdMb, 512, 8192);
+                needFast = freeMb < thresholdMb + 1024.0;
+            }
+
+            TimeSpan next = needFast ? EvaluationInterval : IdleEvaluationInterval;
+            try
+            {
+                timer.Change(next, Timeout.InfiniteTimeSpan);
+            }
+            catch (ObjectDisposedException)
+            {
             }
         }
 

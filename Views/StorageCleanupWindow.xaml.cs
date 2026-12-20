@@ -54,6 +54,7 @@ namespace CryoTray.Views
             {
                 LocalizationService.Instance.LanguageChanged -= OnLanguageChanged;
                 ThemeService.ThemeChanged -= OnThemeChanged;
+                MemoryTrimService.Instance.ScheduleTrim();
             };
         }
 

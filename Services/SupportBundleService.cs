@@ -134,7 +134,10 @@ namespace CryoTray.Services
                 settings.CryoBootDefaultDelaySeconds,
                 settings.CryoBootWaitForSystemIdle,
                 settings.CryoBootMaxIdleWaitSeconds,
-                CryoBootEntryCount = settings.CryoBootEntries?.Count ?? 0
+                CryoBootEntryCount = settings.CryoBootEntries?.Count ?? 0,
+                MemoryTrimCount = MemoryTrimService.Instance.TrimCount,
+                LastMemoryTrimSavedBytes = MemoryTrimService.Instance.LastTrimSavedBytes,
+                TotalMemoryTrimSavedBytes = MemoryTrimService.Instance.TotalTrimSavedBytes
             };
 
             return JsonSerializer.Serialize(safe, JsonOptions);

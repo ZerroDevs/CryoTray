@@ -49,8 +49,10 @@ namespace CryoTray.Views
             Closed -= HistoryWindow_Closed;
             SummaryPanel.Children.Clear();
             DailyPanel.Children.Clear();
+            _report = null;
             Content = null;
             DataContext = null;
+            MemoryTrimService.Instance.ScheduleTrim();
         }
 
         private void Window_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)

@@ -86,6 +86,45 @@ namespace CryoTray.Views
         private bool _ramTooltipPinned;
         private bool _isMiniMode;
         private bool _topRamProcessesExpanded = true;
+        private int _topRamScanGeneration;
+        private readonly Dictionary<Color, SolidColorBrush> _frozenBrushCache = new();
+        private readonly Dictionary<Color, (Pen LinePen, LinearGradientBrush FillBrush, SolidColorBrush DotBrush)> _miniSparklineBrushes = new();
+        private static readonly Pen MiniSparklineGridPen = CreateMiniSparklineGridPen();
+        private static Pen CreateMiniSparklineGridPen()
+        {
+            var brush = new SolidColorBrush(Color.FromArgb(24, 255, 255, 255));
+            brush.Freeze();
+            var pen = new Pen(brush, 1);
+            pen.Freeze();
+            return pen;
+        }
+        private SolidColorBrush GetFrozenBrush(Color color)
+        {
+            if (!_frozenBrushCache.TryGetValue(color, out var brush))
+            {
+                brush = new SolidColorBrush(color);
+                brush.Freeze();
+                _frozenBrushCache[color] = brush;
+            }
+            return brush;
+        }
+        private (Pen LinePen, LinearGradientBrush FillBrush, SolidColorBrush DotBrush) GetMiniSparklineBrushes(Color strokeColor)
+        {
+            if (!_miniSparklineBrushes.TryGetValue(strokeColor, out var entry))
+            {
+                var dotBrush = GetFrozenBrush(strokeColor);
+                var linePen = new Pen(dotBrush, 1.6);
+                linePen.Freeze();
+                var fillBrush = new LinearGradientBrush(
+                    Color.FromArgb(72, strokeColor.R, strokeColor.G, strokeColor.B),
+                    Color.FromArgb(8, strokeColor.R, strokeColor.G, strokeColor.B),
+                    90);
+                fillBrush.Freeze();
+                entry = (linePen, fillBrush, dotBrush);
+                _miniSparklineBrushes[strokeColor] = entry;
+            }
+            return entry;
+        }
         private List<TelemetrySample> _miniChartSamples = new();
         private double _miniCpuMinV = 25;
         private double _miniCpuMaxV = 90;
@@ -409,6 +448,7 @@ namespace CryoTray.Views
 
             if (IsVisible)
             {
+                MemoryTrimService.Instance.ResumeIdleMonitor();
                 StartFanAnimation();
                 if (IsLoaded)
                 {
@@ -418,6 +458,7 @@ namespace CryoTray.Views
             else
             {
                 StopFanAnimation();
+                _miniChartSamples.Clear();
             }
         }
 
@@ -575,11 +616,11 @@ namespace CryoTray.Views
             {
                 HideUpdateSuccessBanner(consume: true);
             }
-            else
-            {
-                _updateSuccessTimer?.Stop();
-                _updateSuccessTimer = null;
-            }
+            _updateSuccessTimer?.Stop();
+            _updateSuccessTimer = null;
+            _miniChartSamples.Clear();
+            _frozenBrushCache.Clear();
+            _miniSparklineBrushes.Clear();
             SettingsService.Instance.SettingsChanged -= ApplySettings;
             LocalizationService.Instance.LanguageChanged -= OnLanguageChanged;
             ThemeService.ThemeChanged -= OnThemeChanged;
@@ -1464,19 +1505,19 @@ namespace CryoTray.Views
                 if (isCooling)
                 {
                     BtnMiniCoolingToggle.Background = useProfileToggle
-                        ? new SolidColorBrush(ParseColor(palette.ToggleTrack))
+                        ? GetFrozenBrush(ParseColor(palette.ToggleTrack))
                         : ThemeService.GetBrush(ThemeService.IsHighContrast ? "AccentBrush" : "AccentButtonBrush");
                     BtnMiniCoolingToggle.Foreground = useProfileToggle
-                        ? new SolidColorBrush(ParseColor(palette.ToggleText))
+                        ? GetFrozenBrush(ParseColor(palette.ToggleText))
                         : ThemeService.GetBrush("AccentButtonTextBrush");
                 }
                 else
                 {
                     BtnMiniCoolingToggle.Background = profile != null
-                        ? new SolidColorBrush(ParseColor(palette.ToggleTrack))
+                        ? GetFrozenBrush(ParseColor(palette.ToggleTrack))
                         : ThemeService.GetBrush("InputBackgroundBrush");
                     BtnMiniCoolingToggle.Foreground = profile != null
-                        ? new SolidColorBrush(ParseColor(palette.ToggleText))
+                        ? GetFrozenBrush(ParseColor(palette.ToggleText))
                         : ThemeService.GetBrush("TextPrimaryBrush");
                 }
             }
@@ -1487,17 +1528,17 @@ namespace CryoTray.Views
                 bool useProfileToggle = ShouldUseProfileCoolingToggleColors(profile, ThemeService.IsHighContrast);
                 TogglePillBorder.Width = LocalizationService.Instance.IsArabic ? 68 : 48;
                 TogglePillBorder.Background = useProfileToggle
-                    ? new SolidColorBrush(ParseColor(palette.ToggleTrack))
+                    ? GetFrozenBrush(ParseColor(palette.ToggleTrack))
                     : ThemeService.GetBrush(ThemeService.IsHighContrast ? "AccentBrush" : "AccentButtonBrush");
                 TxtToggleState.Text = LocalizationService.Get("Common_On");
                 TxtToggleState.Foreground = useProfileToggle
-                    ? new SolidColorBrush(ParseColor(palette.ToggleText))
+                    ? GetFrozenBrush(ParseColor(palette.ToggleText))
                     : ThemeService.GetBrush("AccentButtonTextBrush");
                 TxtToggleState.HorizontalAlignment = HorizontalAlignment.Left;
                 TxtToggleState.Margin = new Thickness(7, 0, 0, 0);
 
                 ToggleThumb.Fill = useProfileToggle
-                    ? new SolidColorBrush(ParseColor(palette.ToggleThumb))
+                    ? GetFrozenBrush(ParseColor(palette.ToggleThumb))
                     : ThemeService.GetBrush("AccentButtonTextBrush");
                 ToggleThumb.HorizontalAlignment = HorizontalAlignment.Right;
                 ToggleThumb.Margin = new Thickness(0, 0, 0, 0);
@@ -1506,13 +1547,13 @@ namespace CryoTray.Views
             {
                 // Gaming profiles carry their own tier accent on the OFF toggle.
                 TogglePillBorder.Width = LocalizationService.Instance.IsArabic ? 68 : 48;
-                TogglePillBorder.Background = new SolidColorBrush(ParseColor(palette.ToggleTrack));
+                TogglePillBorder.Background = GetFrozenBrush(ParseColor(palette.ToggleTrack));
                 TxtToggleState.Text = LocalizationService.Get("Common_Off");
-                TxtToggleState.Foreground = new SolidColorBrush(ParseColor(palette.ToggleText));
+                TxtToggleState.Foreground = GetFrozenBrush(ParseColor(palette.ToggleText));
                 TxtToggleState.HorizontalAlignment = HorizontalAlignment.Right;
                 TxtToggleState.Margin = new Thickness(0, 0, 7, 0);
 
-                ToggleThumb.Fill = new SolidColorBrush(ParseColor(palette.ToggleThumb));
+                ToggleThumb.Fill = GetFrozenBrush(ParseColor(palette.ToggleThumb));
                 ToggleThumb.HorizontalAlignment = HorizontalAlignment.Left;
                 ToggleThumb.Margin = new Thickness(0, 0, 0, 0);
             }
@@ -1559,7 +1600,7 @@ namespace CryoTray.Views
             Color petalOutline = ParseColor(palette.PetalOutline);
             Color petalVein = ParseColor(palette.PetalVein);
 
-            FanTile.BorderBrush = new SolidColorBrush(accent);
+            FanTile.BorderBrush = GetFrozenBrush(accent);
             FanGlowEffect.Color = accent;
             FanGlowEffect.Opacity = isCooling ? 0.55 : 0.5;
             FanTileStop1.Color = tileTop;
@@ -1568,12 +1609,12 @@ namespace CryoTray.Views
             FanPetalStop1.Color = petalTop;
             FanPetalStop2.Color = petalMiddle;
             FanPetalStop3.Color = petalBottom;
-            FanPetals.Stroke = new SolidColorBrush(petalOutline);
-            FanPetalVeins.Stroke = new SolidColorBrush(petalVein);
-            FanOuterRing.Stroke = new SolidColorBrush(accent);
-            FanInnerRing.Stroke = new SolidColorBrush(ring);
-            FanCircuitTraces.Stroke = new SolidColorBrush(circuits);
-            FanRimDots.Fill = new SolidColorBrush(dots);
+            FanPetals.Stroke = GetFrozenBrush(petalOutline);
+            FanPetalVeins.Stroke = GetFrozenBrush(petalVein);
+            FanOuterRing.Stroke = GetFrozenBrush(accent);
+            FanInnerRing.Stroke = GetFrozenBrush(ring);
+            FanCircuitTraces.Stroke = GetFrozenBrush(circuits);
+            FanRimDots.Fill = GetFrozenBrush(dots);
             FanPetalGlint.Opacity = isCooling ? 0.8 : 0.6;
 
             if (_fanAnimation != null)
@@ -1813,9 +1854,13 @@ namespace CryoTray.Views
 
             _chartsDirty = false;
             _lastChartRedrawUtc = DateTime.UtcNow;
+            if (_isMiniMode)
+            {
+                DrawMiniCharts();
+                return;
+            }
             DrawCpuChart();
             DrawGpuChart();
-            DrawMiniCharts();
         }
 
         private void DrawMiniCharts()
@@ -1841,23 +1886,26 @@ namespace CryoTray.Views
 
             DrawMiniSparkline(
                 MiniCpuChartCanvas,
-                samples.Select(s => s.CpuTemp).ToList(),
+                samples,
+                isCpu: true,
                 isFahrenheit,
                 cpuColor,
                 out _miniCpuMinV,
                 out _miniCpuMaxV);
             DrawMiniSparkline(
                 MiniGpuChartCanvas,
-                samples.Select(s => s.GpuTemp).ToList(),
+                samples,
+                isCpu: false,
                 isFahrenheit,
                 gpuColor,
                 out _miniGpuMinV,
                 out _miniGpuMaxV);
         }
 
-        private static void DrawMiniSparkline(
+        private void DrawMiniSparkline(
             Canvas? canvas,
-            List<double> rawValues,
+            List<TelemetrySample> samples,
+            bool isCpu,
             bool isFahrenheit,
             Color strokeColor,
             out double minOut,
@@ -1878,17 +1926,32 @@ namespace CryoTray.Views
             }
 
             canvas.Children.Clear();
-            var values = rawValues
-                .Where(v => double.IsFinite(v) && v > 0)
-                .Select(v => isFahrenheit ? (v * 9.0 / 5.0 + 32.0) : v)
-                .ToList();
-            if (values.Count < 2)
+            int validCount = 0;
+            double rawMin = double.MaxValue;
+            double rawMax = double.MinValue;
+            for (int i = 0; i < samples.Count; i++)
+            {
+                double v = isCpu ? samples[i].CpuTemp : samples[i].GpuTemp;
+                if (!double.IsFinite(v) || v <= 0)
+                {
+                    continue;
+                }
+                if (isFahrenheit)
+                {
+                    v = v * 9.0 / 5.0 + 32.0;
+                }
+                if (v < rawMin) rawMin = v;
+                if (v > rawMax) rawMax = v;
+                validCount++;
+            }
+
+            if (validCount < 2)
             {
                 return;
             }
 
-            double minV = Math.Floor(values.Min() - 4);
-            double maxV = Math.Ceiling(values.Max() + 4);
+            double minV = Math.Floor(rawMin - 4);
+            double maxV = Math.Ceiling(rawMax + 4);
             if (maxV - minV < 10)
             {
                 maxV = minV + 10;
@@ -1900,38 +1963,48 @@ namespace CryoTray.Views
             double padTop = 6;
             double padBottom = 4;
             double plotH = Math.Max(4, h - padTop - padBottom);
-            double stepX = w / Math.Max(1, values.Count - 1);
+            double stepX = w / Math.Max(1, validCount - 1);
+            var brushes = GetMiniSparklineBrushes(strokeColor);
 
             var visual = new DrawingVisual();
             using (DrawingContext dc = visual.RenderOpen())
             {
-                var gridPen = new Pen(new SolidColorBrush(Color.FromArgb(24, 255, 255, 255)), 1);
-                gridPen.Freeze();
-                dc.DrawLine(gridPen, new Point(0, padTop + plotH * 0.5), new Point(w, padTop + plotH * 0.5));
+                dc.DrawLine(MiniSparklineGridPen, new Point(0, padTop + plotH * 0.5), new Point(w, padTop + plotH * 0.5));
 
                 var lineGeo = new StreamGeometry();
                 var fillGeo = new StreamGeometry();
                 Point lastPoint = default;
                 double peakVal = double.MinValue;
                 Point peakPoint = default;
+                int idx = 0;
 
                 using (var lg = lineGeo.Open())
                 using (var fg = fillGeo.Open())
                 {
-                    for (int i = 0; i < values.Count; i++)
+                    for (int i = 0; i < samples.Count; i++)
                     {
-                        double x = i * stepX;
-                        double norm = Math.Clamp((values[i] - minV) / (maxV - minV), 0, 1);
+                        double v = isCpu ? samples[i].CpuTemp : samples[i].GpuTemp;
+                        if (!double.IsFinite(v) || v <= 0)
+                        {
+                            continue;
+                        }
+                        if (isFahrenheit)
+                        {
+                            v = v * 9.0 / 5.0 + 32.0;
+                        }
+
+                        double x = idx * stepX;
+                        double norm = Math.Clamp((v - minV) / (maxV - minV), 0, 1);
                         double y = padTop + plotH * (1.0 - norm);
                         var pt = new Point(x, y);
 
-                        if (values[i] >= peakVal)
+                        if (v >= peakVal)
                         {
-                            peakVal = values[i];
+                            peakVal = v;
                             peakPoint = pt;
                         }
 
-                        if (i == 0)
+                        if (idx == 0)
                         {
                             lg.BeginFigure(pt, false, false);
                             fg.BeginFigure(new Point(x, h), true, true);
@@ -1944,6 +2017,7 @@ namespace CryoTray.Views
                         }
 
                         lastPoint = pt;
+                        idx++;
                     }
 
                     fg.LineTo(new Point(lastPoint.X, h), false, false);
@@ -1952,20 +2026,9 @@ namespace CryoTray.Views
                 lineGeo.Freeze();
                 fillGeo.Freeze();
 
-                var fillBrush = new LinearGradientBrush(
-                    Color.FromArgb(72, strokeColor.R, strokeColor.G, strokeColor.B),
-                    Color.FromArgb(8, strokeColor.R, strokeColor.G, strokeColor.B),
-                    90);
-                fillBrush.Freeze();
-                dc.DrawGeometry(fillBrush, null, fillGeo);
-
-                var linePen = new Pen(new SolidColorBrush(strokeColor), 1.6);
-                linePen.Freeze();
-                dc.DrawGeometry(null, linePen, lineGeo);
-
-                var dotBrush = new SolidColorBrush(strokeColor);
-                dotBrush.Freeze();
-                dc.DrawEllipse(dotBrush, null, peakPoint, 2.5, 2.5);
+                dc.DrawGeometry(brushes.FillBrush, null, fillGeo);
+                dc.DrawGeometry(null, brushes.LinePen, lineGeo);
+                dc.DrawEllipse(brushes.DotBrush, null, peakPoint, 2.5, 2.5);
             }
 
             canvas.Children.Add(new VisualHost(visual));
@@ -4456,6 +4519,10 @@ namespace CryoTray.Views
             {
                 Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(DrawMiniCharts));
             }
+            else
+            {
+                _miniChartSamples.Clear();
+            }
         }
 
         private void BtnMiniMode_Click(object sender, RoutedEventArgs e)
@@ -5521,45 +5588,61 @@ namespace CryoTray.Views
             UpdateTopRamProcessesTooltip();
         }
 
-        private void UpdateTopRamProcessesTooltip()
+        private async void UpdateTopRamProcessesTooltip()
         {
             if (PnlTipTopProcesses == null || TxtTipTopProcesses == null)
             {
                 return;
             }
 
-            var totals = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
-            foreach (Process proc in Process.GetProcesses())
+            int gen = System.Threading.Interlocked.Increment(ref _topRamScanGeneration);
+            List<KeyValuePair<string, long>> top3;
+            try
             {
-                try
+                top3 = await System.Threading.Tasks.Task.Run(() =>
                 {
-                    if (proc.Id <= 4)
+                    var pidMap = AutopilotService.EnumerateProcessesByPidToolhelp32(new Dictionary<uint, string>());
+                    var totals = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
+                    foreach (var kv in pidMap)
                     {
-                        continue;
+                        if (kv.Key <= 4)
+                        {
+                            continue;
+                        }
+
+                        if (!NativeProcessMemory.TryGetWorkingSetBytes(kv.Key, out long ws) || ws <= 0)
+                        {
+                            continue;
+                        }
+
+                        string rawName = kv.Value;
+                        string name = rawName.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
+                            ? rawName[..^4]
+                            : rawName;
+                        if (string.IsNullOrWhiteSpace(name))
+                        {
+                            continue;
+                        }
+
+                        totals[name] = totals.TryGetValue(name, out long existing) ? existing + ws : ws;
                     }
 
-                    long ws = proc.WorkingSet64;
-                    if (ws <= 0)
-                    {
-                        continue;
-                    }
-
-                    string name = proc.ProcessName;
-                    totals[name] = totals.TryGetValue(name, out long existing) ? existing + ws : ws;
-                }
-                catch
-                {
-                }
-                finally
-                {
-                    proc.Dispose();
-                }
+                    return totals
+                        .OrderByDescending(kv => kv.Value)
+                        .Take(3)
+                        .ToList();
+                });
+            }
+            catch
+            {
+                return;
             }
 
-            var top3 = totals
-                .OrderByDescending(kv => kv.Value)
-                .Take(3)
-                .ToList();
+            if (gen != _topRamScanGeneration || PnlTipTopProcesses == null || TxtTipTopProcesses == null)
+            {
+                return;
+            }
+
             if (top3.Count == 0)
             {
                 PnlTipTopProcesses.Visibility = Visibility.Collapsed;

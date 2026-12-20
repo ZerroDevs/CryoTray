@@ -1,12 +1,14 @@
 using System;
 using System.Diagnostics;
+using System.Runtime;
 using System.Threading;
 
 namespace CryoTray.Services
 {
     /// <summary>
-    /// Coalesces working-set trims into a single off-UI compacting GC + EmptyWorkingSet pass
-    /// once burst UI/background work settles.
+    /// Coalesces working-set trims into a single off-UI pass once burst UI/background work
+    /// settles. Runs a compacting full GC only when the managed heap exceeds threshold or
+    /// grew meaningfully; otherwise performs a fast native EmptyWorkingSet call.
     /// </summary>
     public sealed class MemoryTrimService
     {
@@ -17,6 +19,10 @@ namespace CryoTray.Services
         public static readonly TimeSpan MinDeactivatedInterval = TimeSpan.FromSeconds(5);
         public static readonly TimeSpan IdleMonitorInterval = TimeSpan.FromMinutes(5);
         public const long IdleWorkingSetThresholdBytes = 26L * 1024L * 1024L;
+        public const long IdleCalmWorkingSetBytes = 20L * 1024L * 1024L;
+        public const int IdleCalmChecksBeforePause = 3;
+        public const long ManagedHeapCompactionThresholdBytes = 24L * 1024L * 1024L;
+        public const long MinManagedHeapGrowthForGcBytes = 4L * 1024L * 1024L;
 
         private static MemoryTrimService? _instance;
         public static MemoryTrimService Instance => _instance ??= new MemoryTrimService();
@@ -27,10 +33,21 @@ namespace CryoTray.Services
         private Func<bool>? _idleCanTrimPredicate;
         private Func<long>? _idleWorkingSetProvider;
         private int _trimInFlight;
-        private long _lastTrimCompletedUtcTicks;
-        private long _suppressUntilUtcTicks;
+        private long _lastTrimCompletedTimestamp;
+        private long _suppressUntilTimestamp;
+        private long _lastManagedHeapBytes;
+        private long _trimCount;
+        private long _lastTrimSavedBytes;
+        private long _totalTrimSavedBytes;
+        private int _consecutiveCalmChecks;
+        private bool _idleMonitorPaused;
+        private bool _hasPendingTrim;
         private bool _shuttingDown;
         private int _pendingGeneration;
+
+        public long TrimCount => Interlocked.Read(ref _trimCount);
+        public long LastTrimSavedBytes => Interlocked.Read(ref _lastTrimSavedBytes);
+        public long TotalTrimSavedBytes => Interlocked.Read(ref _totalTrimSavedBytes);
 
         /// <summary>
         /// Temporarily defers working-set trims during brief UI bursts (such as tab switches)
@@ -44,16 +61,16 @@ namespace CryoTray.Services
                 return;
             }
 
-            long untilTicks = DateTime.UtcNow.Add(effective).Ticks;
+            long untilTimestamp = Stopwatch.GetTimestamp() + (long)(effective.TotalSeconds * Stopwatch.Frequency);
             while (true)
             {
-                long current = Interlocked.Read(ref _suppressUntilUtcTicks);
-                if (untilTicks <= current)
+                long current = Interlocked.Read(ref _suppressUntilTimestamp);
+                if (untilTimestamp <= current)
                 {
                     break;
                 }
 
-                if (Interlocked.CompareExchange(ref _suppressUntilUtcTicks, untilTicks, current) == current)
+                if (Interlocked.CompareExchange(ref _suppressUntilTimestamp, untilTimestamp, current) == current)
                 {
                     break;
                 }
@@ -61,21 +78,21 @@ namespace CryoTray.Services
 
             lock (_lock)
             {
-                if (_shuttingDown || _debounceTimer == null)
+                if (_shuttingDown || !_hasPendingTrim || _debounceTimer == null)
                 {
                     return;
                 }
 
-                long remainingTicks = Interlocked.Read(ref _suppressUntilUtcTicks) - DateTime.UtcNow.Ticks;
-                if (remainingTicks <= 0)
+                long remaining = Interlocked.Read(ref _suppressUntilTimestamp) - Stopwatch.GetTimestamp();
+                if (remaining <= 0)
                 {
                     return;
                 }
 
-                TimeSpan pushedDelay = TimeSpan.FromTicks(remainingTicks) + TimeSpan.FromMilliseconds(100);
-                int generation = ++_pendingGeneration;
-                _debounceTimer.Dispose();
-                _debounceTimer = new Timer(OnTimerElapsed, generation, pushedDelay, Timeout.InfiniteTimeSpan);
+                TimeSpan pushedDelay = TimeSpan.FromSeconds((double)remaining / Stopwatch.Frequency)
+                    + TimeSpan.FromMilliseconds(100);
+                ++_pendingGeneration;
+                _debounceTimer.Change(pushedDelay, Timeout.InfiniteTimeSpan);
             }
         }
 
@@ -93,7 +110,7 @@ namespace CryoTray.Services
             {
                 lock (_lock)
                 {
-                    return _debounceTimer != null;
+                    return _hasPendingTrim;
                 }
             }
         }
@@ -102,8 +119,8 @@ namespace CryoTray.Services
         {
             if (skipIfRecentlyTrimmed)
             {
-                long lastTicks = Interlocked.Read(ref _lastTrimCompletedUtcTicks);
-                if (lastTicks > 0 && DateTime.UtcNow.Ticks - lastTicks < MinDeactivatedInterval.Ticks)
+                long lastTs = Interlocked.Read(ref _lastTrimCompletedTimestamp);
+                if (lastTs > 0 && Stopwatch.GetElapsedTime(lastTs) < MinDeactivatedInterval)
                 {
                     return;
                 }
@@ -123,37 +140,42 @@ namespace CryoTray.Services
                 }
 
                 ScheduledCountForTest++;
-                int generation = ++_pendingGeneration;
+                ++_pendingGeneration;
+                _hasPendingTrim = true;
                 if (_debounceTimer == null)
                 {
-                    _debounceTimer = new Timer(OnTimerElapsed, generation, effectiveDelay, Timeout.InfiniteTimeSpan);
+                    _debounceTimer = new Timer(OnTimerElapsed, null, effectiveDelay, Timeout.InfiniteTimeSpan);
                 }
                 else
                 {
-                    _debounceTimer.Dispose();
-                    _debounceTimer = new Timer(OnTimerElapsed, generation, effectiveDelay, Timeout.InfiniteTimeSpan);
+                    _debounceTimer.Change(effectiveDelay, Timeout.InfiniteTimeSpan);
                 }
             }
         }
 
         public void CancelPending(bool shuttingDown = false)
         {
-            Timer? timer;
+            Timer? timer = null;
             Timer? idleTimer = null;
             lock (_lock)
             {
+                _pendingGeneration++;
+                _hasPendingTrim = false;
                 if (shuttingDown)
                 {
                     _shuttingDown = true;
+                    timer = _debounceTimer;
+                    _debounceTimer = null;
                     idleTimer = _idleMonitorTimer;
                     _idleMonitorTimer = null;
                     _idleCanTrimPredicate = null;
                     _idleWorkingSetProvider = null;
+                    _idleMonitorPaused = false;
                 }
-
-                _pendingGeneration++;
-                timer = _debounceTimer;
-                _debounceTimer = null;
+                else
+                {
+                    _debounceTimer?.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+                }
             }
 
             timer?.Dispose();
@@ -174,8 +196,31 @@ namespace CryoTray.Services
 
                 _idleCanTrimPredicate = canTrimPredicate;
                 _idleWorkingSetProvider = workingSetProvider ?? ReadCurrentProcessWorkingSetBytes;
-                _idleMonitorTimer?.Dispose();
-                _idleMonitorTimer = new Timer(OnIdleMonitorElapsed, null, IdleMonitorInterval, IdleMonitorInterval);
+                _consecutiveCalmChecks = 0;
+                _idleMonitorPaused = false;
+                if (_idleMonitorTimer == null)
+                {
+                    _idleMonitorTimer = new Timer(OnIdleMonitorElapsed, null, IdleMonitorInterval, IdleMonitorInterval);
+                }
+                else
+                {
+                    _idleMonitorTimer.Change(IdleMonitorInterval, IdleMonitorInterval);
+                }
+            }
+        }
+
+        public void ResumeIdleMonitor()
+        {
+            lock (_lock)
+            {
+                if (_shuttingDown || !_idleMonitorPaused || _idleMonitorTimer == null)
+                {
+                    return;
+                }
+
+                _consecutiveCalmChecks = 0;
+                _idleMonitorPaused = false;
+                _idleMonitorTimer.Change(IdleMonitorInterval, IdleMonitorInterval);
             }
         }
 
@@ -204,7 +249,32 @@ namespace CryoTray.Services
                 long ws = wsProvider != null ? wsProvider() : ReadCurrentProcessWorkingSetBytes();
                 if (ShouldTrimIdleWorkingSet(ws, isInteractive: false))
                 {
+                    lock (_lock)
+                    {
+                        _consecutiveCalmChecks = 0;
+                    }
+
                     ScheduleTrim(TimeSpan.FromMilliseconds(250), skipIfRecentlyTrimmed: true);
+                    return;
+                }
+
+                if (ws > 0 && ws < IdleCalmWorkingSetBytes)
+                {
+                    lock (_lock)
+                    {
+                        if (++_consecutiveCalmChecks >= IdleCalmChecksBeforePause && _idleMonitorTimer != null)
+                        {
+                            _idleMonitorPaused = true;
+                            _idleMonitorTimer.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+                        }
+                    }
+                }
+                else
+                {
+                    lock (_lock)
+                    {
+                        _consecutiveCalmChecks = 0;
+                    }
                 }
             }
             catch
@@ -212,20 +282,25 @@ namespace CryoTray.Services
             }
         }
 
-        private static long ReadCurrentProcessWorkingSetBytes()
-        {
-            using var proc = Process.GetCurrentProcess();
-            return proc.WorkingSet64;
-        }
+        private static long ReadCurrentProcessWorkingSetBytes() =>
+            NativeProcessMemory.TryGetWorkingSetBytes((uint)Environment.ProcessId, out long ws)
+                ? ws
+                : 0;
 
         internal void ResetForTest()
         {
             CancelPending(shuttingDown: false);
-            Interlocked.Exchange(ref _suppressUntilUtcTicks, 0);
-            Interlocked.Exchange(ref _lastTrimCompletedUtcTicks, 0);
+            Interlocked.Exchange(ref _suppressUntilTimestamp, 0);
+            Interlocked.Exchange(ref _lastTrimCompletedTimestamp, 0);
+            Interlocked.Exchange(ref _lastManagedHeapBytes, 0);
+            Interlocked.Exchange(ref _trimCount, 0);
+            Interlocked.Exchange(ref _lastTrimSavedBytes, 0);
+            Interlocked.Exchange(ref _totalTrimSavedBytes, 0);
             lock (_lock)
             {
                 _shuttingDown = false;
+                _consecutiveCalmChecks = 0;
+                _idleMonitorPaused = false;
                 ScheduledCountForTest = 0;
                 ExecutedCountForTest = 0;
             }
@@ -234,21 +309,16 @@ namespace CryoTray.Services
 
         private void OnTimerElapsed(object? state)
         {
-            int firedGeneration = state is int g ? g : -1;
-            Timer? timerToDispose = null;
-
             lock (_lock)
             {
-                if (_shuttingDown || firedGeneration != _pendingGeneration)
+                if (_shuttingDown || !_hasPendingTrim)
                 {
                     return;
                 }
 
-                timerToDispose = _debounceTimer;
-                _debounceTimer = null;
+                _hasPendingTrim = false;
             }
 
-            timerToDispose?.Dispose();
             ExecuteTrimCore();
         }
 
@@ -271,15 +341,16 @@ namespace CryoTray.Services
                     return;
                 }
 
-                long remainingTicks = Interlocked.Read(ref _suppressUntilUtcTicks) - DateTime.UtcNow.Ticks;
-                if (remainingTicks > 0)
+                long remaining = Interlocked.Read(ref _suppressUntilTimestamp) - Stopwatch.GetTimestamp();
+                if (remaining > 0)
                 {
-                    ScheduleTrim(TimeSpan.FromTicks(remainingTicks) + TimeSpan.FromMilliseconds(100));
+                    ScheduleTrim(TimeSpan.FromSeconds((double)remaining / Stopwatch.Frequency)
+                        + TimeSpan.FromMilliseconds(100));
                     return;
                 }
 
                 ExecutedCountForTest++;
-                Interlocked.Exchange(ref _lastTrimCompletedUtcTicks, DateTime.UtcNow.Ticks);
+                Interlocked.Exchange(ref _lastTrimCompletedTimestamp, Stopwatch.GetTimestamp());
                 Action? custom = TrimExecutorForTest;
                 if (custom != null)
                 {
@@ -287,16 +358,37 @@ namespace CryoTray.Services
                     return;
                 }
 
-                GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, blocking: true, compacting: true);
-                GC.WaitForPendingFinalizers();
-                if (IsShuttingDown())
+                long beforeWs = ReadCurrentProcessWorkingSetBytes();
+                long currentHeap = GC.GetTotalMemory(forceFullCollection: false);
+                long previousHeap = Interlocked.Read(ref _lastManagedHeapBytes);
+                bool shouldCollect = currentHeap >= ManagedHeapCompactionThresholdBytes ||
+                    currentHeap - previousHeap >= MinManagedHeapGrowthForGcBytes;
+
+                if (shouldCollect)
                 {
-                    return;
+                    GCSettings.LargeObjectHeapCompactionMode = GCLargeObjectHeapCompactionMode.CompactOnce;
+                    GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, blocking: true, compacting: true);
+                    GC.WaitForPendingFinalizers();
+                    if (IsShuttingDown())
+                    {
+                        return;
+                    }
+
+                    Interlocked.Exchange(ref _lastManagedHeapBytes, GC.GetTotalMemory(forceFullCollection: false));
                 }
 
-                using var process = Process.GetCurrentProcess();
-                NativeMethods.EmptyWorkingSet(process.Handle);
-                Interlocked.Exchange(ref _lastTrimCompletedUtcTicks, DateTime.UtcNow.Ticks);
+                NativeProcessMemory.TryEmptyCurrentWorkingSet();
+                long afterWs = ReadCurrentProcessWorkingSetBytes();
+                long saved = beforeWs > afterWs ? beforeWs - afterWs : 0;
+
+                Interlocked.Increment(ref _trimCount);
+                Interlocked.Exchange(ref _lastTrimSavedBytes, saved);
+                if (saved > 0)
+                {
+                    Interlocked.Add(ref _totalTrimSavedBytes, saved);
+                }
+
+                Interlocked.Exchange(ref _lastTrimCompletedTimestamp, Stopwatch.GetTimestamp());
             }
             catch
             {
