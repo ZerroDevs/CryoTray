@@ -478,6 +478,17 @@ namespace CryoTray
                         });
                     }
 
+                case CliCommandKind.Compact:
+                case CliCommandKind.Expand:
+                    {
+                        return await Dispatcher.InvokeAsync(() =>
+                        {
+                            bool compact = request.Kind == CliCommandKind.Compact;
+                            _mainWindow?.SetCompactDockMode(compact);
+                            return new CliCommandResponse(0, $"OK: Window {(compact ? "COMPACT" : "EXPANDED")}");
+                        });
+                    }
+
                 case CliCommandKind.OverlayOn:
                 case CliCommandKind.OverlayOff:
                 case CliCommandKind.OverlayToggle:

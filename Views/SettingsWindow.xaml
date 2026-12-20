@@ -940,6 +940,8 @@
                     <!-- Temperature alerts are grouped here so the mute and test controls sit together. -->
                     <TextBlock Text="{DynamicResource Settings_TemperatureAlerts}" Foreground="{DynamicResource TextPrimaryBrush}" FontWeight="SemiBold" FontSize="13" Margin="0,0,0,6"/>
                     <CheckBox x:Name="ChkMuteTemperatureAlerts" Content="{DynamicResource Settings_MuteAlerts}" Checked="SettingChanged" Unchecked="SettingChanged"/>
+                    <CheckBox x:Name="ChkAutoMuteAlertsInFullscreen" Content="{DynamicResource Settings_AutoMuteFullscreen}" Checked="SettingChanged" Unchecked="SettingChanged" Margin="0,4,0,0"/>
+                    <TextBlock Text="{DynamicResource Settings_AutoMuteFullscreenDesc}" Foreground="{DynamicResource TextMutedBrush}" FontSize="11" TextWrapping="Wrap" Margin="28,2,0,4"/>
                     <Button x:Name="BtnTestAlert" Content="{DynamicResource Settings_TestAlert}" Click="BtnTestAlert_Click" Style="{StaticResource SettingsFooterButton}" HorizontalAlignment="Left" Margin="0,4,0,6"/>
                     <CheckBox x:Name="ChkFanHealthAlerts" Content="{DynamicResource Settings_FanHealthAlerts}" Checked="SettingChanged" Unchecked="SettingChanged"/>
                     <TextBlock Text="{DynamicResource Settings_FanHealthAlertsDesc}" Foreground="{DynamicResource TextMutedBrush}" FontSize="11" TextWrapping="Wrap" Margin="28,2,0,10"/>
@@ -1351,6 +1353,25 @@
                     <TextBlock Text="{DynamicResource Settings_OverlayOpacityDesc}" Foreground="{DynamicResource TextMutedBrush}" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,8"/>
                     <TextBlock Text="{DynamicResource Settings_OverlayReadouts}" Foreground="{DynamicResource TextPrimaryBrush}" FontWeight="SemiBold" FontSize="13" Margin="0,8,0,4"/>
                     <TextBlock Text="{DynamicResource Settings_OverlayReadoutsDesc}" Foreground="{DynamicResource TextMutedBrush}" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                        <Button x:Name="BtnOverlayPresetMinimal"
+                                Content="{DynamicResource Settings_OverlayPresetMinimal}"
+                                Click="BtnOverlayPreset_Click"
+                                Tag="Minimal"
+                                Style="{StaticResource SettingsFooterButton}"
+                                Margin="0,0,6,0"/>
+                        <Button x:Name="BtnOverlayPresetGaming"
+                                Content="{DynamicResource Settings_OverlayPresetGaming}"
+                                Click="BtnOverlayPreset_Click"
+                                Tag="Gaming"
+                                Style="{StaticResource SettingsFooterButton}"
+                                Margin="0,0,6,0"/>
+                        <Button x:Name="BtnOverlayPresetFull"
+                                Content="{DynamicResource Settings_OverlayPresetFull}"
+                                Click="BtnOverlayPreset_Click"
+                                Tag="Full"
+                                Style="{StaticResource SettingsFooterButton}"/>
+                    </StackPanel>
                     <CheckBox x:Name="ChkOverlayCpuTemp" Content="{DynamicResource Settings_OverlayCpuTemp}" Checked="SettingChanged" Unchecked="SettingChanged"/>
                     <CheckBox x:Name="ChkOverlayCpuLoad" Content="{DynamicResource Settings_OverlayCpuLoad}" Checked="SettingChanged" Unchecked="SettingChanged"/>
                     <CheckBox x:Name="ChkOverlayCpuPower" Content="{DynamicResource Settings_OverlayCpuPower}" Checked="SettingChanged" Unchecked="SettingChanged"/>
@@ -1979,7 +2000,83 @@
                                        Foreground="{DynamicResource TextMutedBrush}"
                                        FontSize="10.5"
                                        TextWrapping="Wrap"
-                                       Margin="0,0,0,10"/>
+                                       Margin="0,0,0,8"/>
+
+                            <TextBlock Text="{DynamicResource Settings_BgTrimExclusions}"
+                                       Foreground="{DynamicResource TextSecondaryBrush}"
+                                       FontSize="11.5"
+                                       FontWeight="SemiBold"
+                                       Margin="0,2,0,2"/>
+                            <TextBlock Text="{DynamicResource Settings_BgTrimExclusionsHint}"
+                                       Foreground="{DynamicResource TextMutedBrush}"
+                                       FontSize="10.5"
+                                       TextWrapping="Wrap"
+                                       Margin="0,0,0,6"/>
+                            <Grid Margin="0,0,0,6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBox x:Name="TxtBgTrimExclusionInput"
+                                         Margin="0,0,8,0"
+                                         Padding="8,5"
+                                         Background="{DynamicResource InputBackgroundBrush}"
+                                         Foreground="{DynamicResource TextPrimaryBrush}"
+                                         BorderBrush="{DynamicResource BorderBrush}"
+                                         BorderThickness="1"
+                                         CaretBrush="{DynamicResource TextPrimaryBrush}"
+                                         VerticalContentAlignment="Center"
+                                         KeyDown="TxtBgTrimExclusionInput_KeyDown"
+                                         AutomationProperties.Name="{DynamicResource Settings_BgTrimExclusions}"/>
+                                <Button Grid.Column="1"
+                                        x:Name="BtnAddBgTrimExclusion"
+                                        Content="{DynamicResource Settings_BgTrimExclusionAdd}"
+                                        Click="BtnAddBgTrimExclusion_Click"
+                                        Style="{StaticResource SettingsFooterButton}"/>
+                            </Grid>
+                            <TextBlock Text="{DynamicResource Settings_AutopilotAddRunning}"
+                                       Foreground="{DynamicResource TextSecondaryBrush}"
+                                       FontSize="11"
+                                       Margin="0,2,0,4"/>
+                            <Grid Margin="0,0,0,6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <ComboBox x:Name="CmbBgTrimRunningApps"
+                                          DisplayMemberPath="DisplayName"
+                                          Margin="0,0,8,0"
+                                          AutomationProperties.Name="{DynamicResource Settings_AutopilotAddRunning}"/>
+                                <Button Grid.Column="1"
+                                        x:Name="BtnAddBgTrimRunningApp"
+                                        Content="{DynamicResource Settings_BgTrimExclusionAdd}"
+                                        Click="BtnAddBgTrimRunningApp_Click"
+                                        Style="{StaticResource SettingsFooterButton}"/>
+                            </Grid>
+                            <Button x:Name="BtnBrowseBgTrimApp"
+                                    Content="{DynamicResource Settings_AutopilotBrowse}"
+                                    Click="BtnBrowseBgTrimApp_Click"
+                                    Style="{StaticResource SettingsFooterButton}"
+                                    HorizontalAlignment="Left"
+                                    Margin="0,0,0,6"/>
+                            <Border Background="{DynamicResource CardBackgroundBrush}"
+                                    BorderBrush="{DynamicResource BorderBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="5"
+                                    Padding="4"
+                                    Margin="0,0,0,10">
+                                <Grid>
+                                    <TextBlock x:Name="TxtBgTrimExclusionsEmpty"
+                                               Text="{DynamicResource Settings_BgTrimExclusionsEmpty}"
+                                               Foreground="{DynamicResource TextMutedBrush}"
+                                               FontSize="11"
+                                               Margin="6,5"
+                                               IsHitTestVisible="False"/>
+                                    <ScrollViewer MaxHeight="96" VerticalScrollBarVisibility="Auto">
+                                        <StackPanel x:Name="PnlBgTrimExclusions"/>
+                                    </ScrollViewer>
+                                </Grid>
+                            </Border>
 
                             <StackPanel x:Name="PnlAutoPurgeOptions" IsEnabled="False">
                                 <CheckBox x:Name="ChkAutoPurgeDuringGames"

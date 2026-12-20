@@ -52,6 +52,32 @@ namespace CryoTray.Services
             Observe(snapshot, DateTime.UtcNow);
         }
 
+        internal static bool ShouldSuppressAlert(
+            AppSettings settings,
+            bool autopilotActive,
+            bool isFullscreen,
+            bool isCritical)
+        {
+            if (settings.DisableAllNotifications || settings.MuteTemperatureAlerts)
+            {
+                return true;
+            }
+
+            if (!settings.AutoMuteAlertsInFullscreen)
+            {
+                return false;
+            }
+
+            // When a Game Mode / Autopilot app is active, suppress all alerts automatically.
+            if (autopilotActive)
+            {
+                return true;
+            }
+
+            // In fullscreen (non-Game-Mode), mute low/medium alerts and allow only critical spikes.
+            return isFullscreen && !isCritical;
+        }
+
         internal void Observe(HardwareSnapshot snapshot, DateTime nowUtc)
         {
             var settings = SettingsService.Instance.Current;
@@ -64,6 +90,12 @@ namespace CryoTray.Services
                     _states.Clear();
                     _gpuDeltaAboveSince = null;
                     _gpuDeltaLastAlertUtc = null;
+                    return;
+                }
+
+                bool autopilotActive = AutopilotService.Instance.CurrentState.IsActive;
+                if (settings.AutoMuteAlertsInFullscreen && autopilotActive)
+                {
                     return;
                 }
 
@@ -157,8 +189,21 @@ namespace CryoTray.Services
                 }
             }
 
+            bool isFullscreen = false;
+            if (pendingAlerts.Count > 0 && settings.AutoMuteAlertsInFullscreen)
+            {
+                isFullscreen = AutopilotService.IsFullscreen3DOrBorderlessActive();
+            }
+
             foreach (var alert in pendingAlerts)
             {
+                if (settings.AutoMuteAlertsInFullscreen &&
+                    isFullscreen &&
+                    alert.CurrentCelsius < alert.ThresholdCelsius + 10)
+                {
+                    continue;
+                }
+
                 AlertRaised?.Invoke(alert);
             }
         }

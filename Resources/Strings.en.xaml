@@ -47,6 +47,16 @@
     <sys:String x:Key="Main_TooltipTools">Tools</sys:String>
     <sys:String x:Key="Main_TooltipSettings">Settings</sys:String>
     <sys:String x:Key="Main_TooltipSystemInfo">System Information</sys:String>
+    <sys:String x:Key="Main_TooltipMiniMode">Compact Dock Mode</sys:String>
+    <sys:String x:Key="Main_TooltipExpandMode">Expand Full View</sys:String>
+    <sys:String x:Key="Main_MiniCoolingOn">Cooling ON</sys:String>
+    <sys:String x:Key="Main_MiniCoolingOff">Cooling OFF</sys:String>
+    <sys:String x:Key="Main_TooltipGpuDetailsToggle">Toggle GPU Details</sys:String>
+    <sys:String x:Key="Main_RamStandbyBgTrim">Standby {0} · BG Trim {1}</sys:String>
+    <sys:String x:Key="Main_RamBgTrimState">BG Trim {0}</sys:String>
+    <sys:String x:Key="Main_RamAutoFreedTooltip">Last auto-freed: {0}</sys:String>
+    <sys:String x:Key="Main_AutopilotBgTrimProtected">{0} protected · BG Trim ON</sys:String>
+    <sys:String x:Key="Main_AutopilotBgTrimFreed">{0} protected · Last freed {1}</sys:String>
     <sys:String x:Key="Main_TooltipMinimize">Minimize to Tray</sys:String>
     <sys:String x:Key="Main_CloseSettingsAutomation">Close settings</sys:String>
     <sys:String x:Key="Overlay_CloseAutomation">Close overlay</sys:String>
@@ -197,6 +207,16 @@
     <sys:String x:Key="Ram_Cached">Cached:</sys:String>
     <sys:String x:Key="Ram_HardwareReserved">Hardware Reserved:</sys:String>
     <sys:String x:Key="Ram_FooterHint">Click the clean icon to free unused memory</sys:String>
+    <sys:String x:Key="Ram_TopProcessesTitle">Top RAM processes</sys:String>
+    <sys:String x:Key="Main_TotalPowerFormat">Total {0}W</sys:String>
+    <sys:String x:Key="Main_TotalPowerTooltip">Total (CPU + GPU): {0}W</sys:String>
+    <sys:String x:Key="Settings_AutoMuteFullscreen">Auto-mute alerts in fullscreen / Game Mode</sys:String>
+    <sys:String x:Key="Settings_AutoMuteFullscreenDesc">Mutes low/medium alerts in fullscreen (keeping critical alerts), and mutes all alerts when a Game Mode app is active or when notifications are globally muted.</sys:String>
+    <sys:String x:Key="Settings_OverlayPresetMinimal">Minimal</sys:String>
+    <sys:String x:Key="Settings_OverlayPresetGaming">Gaming</sys:String>
+    <sys:String x:Key="Settings_OverlayPresetFull">Full</sys:String>
+    <sys:String x:Key="Main_WhatsNewBanner" xml:space="preserve">What's new in {0}&#x0a;• Compact Dock live charts &amp; CLI (/compact, /expand)&#x0a;• Top RAM processes &amp; background trim exclusions&#x0a;• Overlay presets &amp; smart fullscreen alert mute</sys:String>
+    <sys:String x:Key="Main_WhatsNewBullets" xml:space="preserve">• Compact Dock live charts &amp; CLI (/compact, /expand)&#x0a;• Top RAM processes &amp; background trim exclusions&#x0a;• Overlay presets &amp; smart fullscreen alert mute</sys:String>
     <sys:String x:Key="Ram_FooterOptimizing">Optimizing system memory...</sys:String>
     <sys:String x:Key="Ram_FooterNoScope">Enable at least one cleaning option in the menu</sys:String>
     <sys:String x:Key="Ram_FooterAdminRequired">Run CryoTray as administrator to optimize memory</sys:String>
@@ -893,8 +913,14 @@ Cooling Mode on</sys:String>
     <sys:String x:Key="Settings_AutoBgTrimEnable">Trim background apps during games (excludes Game Mode &amp; system apps)</sys:String>
     <sys:String x:Key="Settings_AutoBgTrimDesc">Automatically trims background apps (&gt;= 50 MB) while Autopilot detects a game, without touching the game, Game Mode apps, or critical Windows/audio/display processes.</sys:String>
     <sys:String x:Key="Settings_MemBgTrimActive">Background game trim: Active (games &amp; system protected)</sys:String>
+    <sys:String x:Key="Settings_MemBgTrimActiveGame">Background game trim: Active ({0} &amp; system protected)</sys:String>
     <sys:String x:Key="Settings_MemBgTrimOff">Background game trim: Off</sys:String>
     <sys:String x:Key="Settings_MemBgTrimLast">Background game trim: Active · Last freed {0} ({1} apps)</sys:String>
+    <sys:String x:Key="Settings_MemBgTrimActiveGameLast">Background game trim: Active ({0} protected) · Last freed {1} ({2} apps)</sys:String>
+    <sys:String x:Key="Settings_BgTrimExclusions">Protected apps (excluded from background trim)</sys:String>
+    <sys:String x:Key="Settings_BgTrimExclusionsHint">Add process names (e.g. obs64 or discord.exe) to keep them untouched while trimming.</sys:String>
+    <sys:String x:Key="Settings_BgTrimExclusionsEmpty">No custom exclusions added yet.</sys:String>
+    <sys:String x:Key="Settings_BgTrimExclusionAdd">Add</sys:String>
     <sys:String x:Key="Settings_AutoPurgeFreeThreshold">Trigger only when Free RAM falls below</sys:String>
     <sys:String x:Key="Settings_AutoPurgeStandbyThreshold">Trigger only when Standby cache exceeds</sys:String>
     <sys:String x:Key="Settings_AutoPurgeCooldown">Minimum cooldown between attempts</sys:String>
@@ -906,6 +932,7 @@ Cooling Mode on</sys:String>
     <sys:String x:Key="Settings_AutoPurgeStatusJustNow">Last auto-purge: just now · Freed {0}</sys:String>
     <sys:String x:Key="Settings_AutoPurgeStatusFailed">Last auto-purge failed · check administrator permissions.</sys:String>
     <sys:String x:Key="Activity_AutoPurgeCompleted">Automatic standby purge freed {0}.</sys:String>
+    <sys:String x:Key="Activity_BackgroundTrimCompleted">Background game trim trimmed {0} apps and freed {1}.</sys:String>
 
     <sys:String x:Key="Settings_KeepAwakeTitle">Keep Awake (Prevent Sleep Temporarily)</sys:String>
     <sys:String x:Key="Settings_KeepAwakeDesc">Temporarily blocks automatic sleep without changing your Windows power plan. Keep Awake always starts off; stopping it or closing CryoTray releases the wake lock.</sys:String>

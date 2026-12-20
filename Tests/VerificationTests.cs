@@ -102,6 +102,7 @@ namespace CryoTray.Tests
             allPassed &= TestGameReadyModeContracts();
             allPassed &= TestHistoryHealthWatchPresetsAndCliContracts();
             allPassed &= TestPerformanceOptimizationContracts();
+            allPassed &= TestStandbyPurgeBackgroundTrim();
             allPassed &= FollowUpVerificationTests.RunNonElevatedChecks();
 
             Console.WriteLine("==================================================");
@@ -187,6 +188,7 @@ namespace CryoTray.Tests
             allPassed &= TestGameReadyModeContracts();
             allPassed &= TestHistoryHealthWatchPresetsAndCliContracts();
             allPassed &= TestPerformanceOptimizationContracts();
+            allPassed &= TestStandbyPurgeBackgroundTrim();
             allPassed &= FollowUpVerificationTests.RunNonElevatedChecks();
             allPassed &= UpdateVerificationTests.RunNonElevatedChecks();
 
@@ -3985,7 +3987,8 @@ namespace CryoTray.Tests
                                     {
                                         bool isLayoutPreset = mi.Tag is string tag &&
                                             (tag == "Minimal" || tag == "Gaming" || tag == "Diagnostics");
-                                        if (mi.IsCheckable && !isLayoutPreset)
+                                        bool isCompactDock = mi.Name == "MenuToolsCompactDock";
+                                        if (mi.IsCheckable && !isLayoutPreset && !isCompactDock)
                                         {
                                             throw new Exception("ToolsContextMenu item unexpectedly checkable.");
                                         }
@@ -4001,7 +4004,7 @@ namespace CryoTray.Tests
                                     }
                                 }
 
-                                if (itemCount != 12 || sepCount != 1 || ramMenu.Items.Count != 6)
+                                if (itemCount != 13 || sepCount != 1 || ramMenu.Items.Count != 6)
                                 {
                                     throw new Exception($"Unexpected menu structure: toolsItems={itemCount}, toolsSep={sepCount}, ramItems={ramMenu.Items.Count}");
                                 }
@@ -7687,7 +7690,7 @@ namespace CryoTray.Tests
                 }
 
                 string csvPath = Path.Combine(temp, "history.csv");
-                int rows = history.ExportCsv(csvPath, 1);
+                int rows = history.ExportCsv(csvPath, 1, t0.AddMinutes(3));
                 string csv = File.ReadAllText(csvPath);
                 if (rows != 2 || !csv.Contains("timestamp_utc", StringComparison.Ordinal))
                 {
@@ -7972,6 +7975,62 @@ namespace CryoTray.Tests
                 finally
                 {
                     SettingsService.Instance.SettingsChanged -= OnChanged;
+                }
+
+                Console.WriteLine("PASSED");
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"FAILED: {ex.Message}");
+                return false;
+            }
+        }
+
+        private static bool TestStandbyPurgeBackgroundTrim()
+        {
+            Console.Write("[TEST] StandbyPurgeService background game trim... ");
+            try
+            {
+                var now = new DateTime(2026, 12, 20, 1, 0, 0, DateTimeKind.Utc);
+                if (StandbyPurgeService.ShouldTrimBackgroundApps(false, true, now, null, 5) ||
+                    StandbyPurgeService.ShouldTrimBackgroundApps(true, false, now, null, 5) ||
+                    !StandbyPurgeService.ShouldTrimBackgroundApps(true, true, now, null, 5) ||
+                    StandbyPurgeService.ShouldTrimBackgroundApps(true, true, now, now.AddMinutes(-2), 5) ||
+                    !StandbyPurgeService.ShouldTrimBackgroundApps(true, true, now, now.AddMinutes(-5), 5))
+                {
+                    throw new Exception("ShouldTrimBackgroundApps gate/cooldown logic mismatch.");
+                }
+
+                var settings = new AppSettings
+                {
+                    AutopilotWhitelist = new List<string> { "GameOne.exe" },
+                    AutopilotAppProfiles = new Dictionary<string, string> { { "GameTwo", "Gaming" } },
+                    AutopilotAppActions = new Dictionary<string, AutopilotAppActionSetting>
+                    {
+                        { "GameThree.exe", new AutopilotAppActionSetting() }
+                    },
+                    BackgroundTrimExclusions = new List<string> { "CustomTool.exe", "AudioApp" }
+                };
+                var apState = new AutopilotState(true, "ActiveGame.exe", "Gaming", true, null);
+                var protectedSet = StandbyPurgeService.BuildProtectedProcessSet(settings, apState);
+
+                string[] expectedProtected =
+                {
+                    "System", "dwm", "audiodg", "csrss", "explorer", "CryoTray", "nvcontainer",
+                    "ActiveGame", "gameone", "GameTwo", "gamethree", "CustomTool", "audioapp"
+                };
+                foreach (string name in expectedProtected)
+                {
+                    if (!protectedSet.Contains(name))
+                    {
+                        throw new Exception($"Expected '{name}' to be in protected process set.");
+                    }
+                }
+
+                if (protectedSet.Contains("notepad"))
+                {
+                    throw new Exception("Unexpected process 'notepad' found in protected process set.");
                 }
 
                 Console.WriteLine("PASSED");

@@ -32,6 +32,8 @@ namespace CryoTray.Services
         Notifications,
         Schedule,
         HistoryExport,
+        Compact,
+        Expand,
         Status
     }
 
@@ -235,6 +237,12 @@ namespace CryoTray.Services
                     return new CliParseResult(true, true, new CliCommandRequest(CliCommandKind.HistoryExport, path));
                 }
 
+                case "compact":
+                    return new CliParseResult(true, true, new CliCommandRequest(CliCommandKind.Compact));
+
+                case "expand":
+                    return new CliParseResult(true, true, new CliCommandRequest(CliCommandKind.Expand));
+
                 case "status":
                     return new CliParseResult(true, true, new CliCommandRequest(CliCommandKind.Status));
 
@@ -252,6 +260,8 @@ namespace CryoTray.Services
                 "                              gaming-low, gaming-medium, gaming-high, gaming-ultimate,",
                 "                              ext:<guid>, or pinned plan GUID / name)",
                 "  /ram-optimize               Run RAM cleanup using configured CryoTray scopes",
+                "  /compact                    Switch main window to Compact Dock Mode",
+                "  /expand                     Expand main window back to Full View",
                 "  /game-ready [on|off|toggle] Switch Gaming plan, flush Standby RAM, hold 0.5ms timer",
                 "  /overlay [on|off|toggle]    Show, hide, or toggle the floating overlay",
                 "  /keep-awake [on|off|toggle|status]  Start or stop Keep Awake (indefinite)",

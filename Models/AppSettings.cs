@@ -171,9 +171,13 @@ namespace CryoTray.Models
 
         // Background app working-set trim during active games (excludes game, Game Mode / Autopilot apps, and critical OS/audio/display processes)
         public bool AutoBackgroundTrimDuringGamesEnabled { get; set; } = true;
+        public List<string> BackgroundTrimExclusions { get; set; } = new();
 
         // Keep Awake is runtime-only; only the harmless display preference persists.
         public bool KeepAwakeAllowDisplayOff { get; set; } = true;
+        public bool CompactDockMode { get; set; } = false;
+        public bool TopRamProcessesExpanded { get; set; } = true;
+        public string LastSeenWhatsNewVersion { get; set; } = "";
 
         // Overlay
         public bool OverlayEnabled { get; set; } = false;
@@ -197,6 +201,7 @@ namespace CryoTray.Models
         public int HighTempThresholdDisk { get; set; } = 60;
         public bool DisableAllNotifications { get; set; } = false;
         public bool MuteTemperatureAlerts { get; set; } = false;
+        public bool AutoMuteAlertsInFullscreen { get; set; } = false;
         public bool GpuDeltaAlertsEnabled { get; set; } = true;
         public int GpuHotspotDeltaThresholdCelsius { get; set; } = 25;
         public bool FanHealthAlertsEnabled { get; set; } = true;

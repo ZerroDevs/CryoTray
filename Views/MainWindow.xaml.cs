@@ -84,6 +84,13 @@ namespace CryoTray.Views
         private DispatcherTimer? _copyFeedbackTimer;
         private bool _isCopyFeedbackActive;
         private bool _ramTooltipPinned;
+        private bool _isMiniMode;
+        private bool _topRamProcessesExpanded = true;
+        private List<TelemetrySample> _miniChartSamples = new();
+        private double _miniCpuMinV = 25;
+        private double _miniCpuMaxV = 90;
+        private double _miniGpuMinV = 25;
+        private double _miniGpuMaxV = 90;
 
         private static Brush SsdHealthGoodBrush => ThemeService.GetBrush("SuccessTextBrush");
         private static Brush SsdHealthFairBrush => ThemeService.GetBrush("WarningTextBrush");
@@ -324,6 +331,8 @@ namespace CryoTray.Views
         public MainWindow()
         {
             InitializeComponent();
+            _isMiniMode = SettingsService.Instance.Current.CompactDockMode;
+            _topRamProcessesExpanded = SettingsService.Instance.Current.TopRamProcessesExpanded;
             TextScaleService.Attach(this, scaleHeight: false);
             LocalizationService.Instance.ApplyWindow(this);
             DataContext = this;
@@ -779,6 +788,18 @@ namespace CryoTray.Views
                 ? FlowDirection.RightToLeft
                 : FlowDirection.LeftToRight;
 
+            var bgStatus = StandbyPurgeService.Instance.GetBackgroundTrimStatus();
+            string bgSuffix = "";
+            if (bgStatus.Enabled)
+            {
+                bgSuffix = bgStatus.LastAttemptUtc.HasValue && bgStatus.LastTrimmedCount > 0
+                    ? LocalizationService.Format(
+                        "Main_AutopilotBgTrimFreed",
+                        appName,
+                        MemoryTelemetryService.FormatBytes(bgStatus.LastFreedBytes))
+                    : LocalizationService.Format("Main_AutopilotBgTrimProtected", appName);
+            }
+
             if (actionsService.HasAppliedActions)
             {
                 string label = string.IsNullOrWhiteSpace(actionsService.AppliedProcess)
@@ -786,6 +807,10 @@ namespace CryoTray.Views
                     : actionsService.AppliedProcess;
                 string summary = FormatAutopilotActionSummary(actionsService.AppliedActions);
                 string line = summary.Length > 0 ? $"{label} · {summary}" : label;
+                if (!string.IsNullOrEmpty(bgSuffix))
+                {
+                    line = $"{line} · {bgSuffix}";
+                }
                 TxtAutopilotStatus.Text = line;
                 TxtAutopilotStatus.ToolTip = line;
                 if (BtnAutopilotRestore != null)
@@ -796,9 +821,11 @@ namespace CryoTray.Views
                 return;
             }
 
-            TxtAutopilotStatus.Text = LocalizationService.Format(
-                "Main_AutopilotGameMode", profileName);
-            TxtAutopilotStatus.ToolTip = appName;
+            string gameModeText = LocalizationService.Format("Main_AutopilotGameMode", profileName);
+            TxtAutopilotStatus.Text = !string.IsNullOrEmpty(bgSuffix)
+                ? $"{gameModeText} · {bgSuffix}"
+                : gameModeText;
+            TxtAutopilotStatus.ToolTip = !string.IsNullOrEmpty(bgSuffix) ? bgSuffix : appName;
             if (BtnAutopilotRestore != null)
             {
                 BtnAutopilotRestore.Visibility = Visibility.Collapsed;
@@ -879,6 +906,22 @@ namespace CryoTray.Views
             var s = SettingsService.Instance.Current;
             double height = 2 + 34;
 
+            if (_isMiniMode && MiniDockBar != null && MiniDockBar.Visibility == Visibility.Visible)
+            {
+                height += MiniDockBar.Height;
+                height *= TextScaleService.Factor;
+                Rect miniWorkArea = WindowPlacementHelper.GetMonitorWorkAreaDips(this);
+                height = Math.Clamp(height, 140, Math.Max(140, miniWorkArea.Height - 24));
+                if (Math.Abs(Height - height) >= 0.1)
+                {
+                    Height = height;
+                    if (s.AnchorToTray)
+                    {
+                        Top = miniWorkArea.Bottom - Height - 12;
+                    }
+                }
+                return;
+            }
             if (PawnIoBanner.Visibility == Visibility.Visible)
             {
                 height += PawnIoBanner.Height;
@@ -889,7 +932,13 @@ namespace CryoTray.Views
             }
             if (UpdateSuccessBanner.Visibility == Visibility.Visible)
             {
-                height += UpdateSuccessBanner.Height;
+                double bannerH = UpdateSuccessBanner.ActualHeight;
+                if (bannerH <= 0 || double.IsNaN(bannerH))
+                {
+                    UpdateSuccessBanner.Measure(new Size(Math.Max(200, Width), double.PositiveInfinity));
+                    bannerH = UpdateSuccessBanner.DesiredSize.Height;
+                }
+                height += bannerH > 0 ? bannerH : 44;
             }
 
             if (HeroCardBorder.Visibility == Visibility.Visible)
@@ -1403,6 +1452,35 @@ namespace CryoTray.Views
 
             ApplyFanTheme(palette, isCooling);
 
+            if (TxtMiniCoolingState != null && BtnMiniCoolingToggle != null)
+            {
+                TxtMiniCoolingState.Text = LocalizationService.Get(
+                    isCooling ? "Main_MiniCoolingOn" : "Main_MiniCoolingOff");
+                string profileLabel = profile != null
+                    ? LocalizationService.GetProfileName(profile)
+                    : LocalizationService.Get("Common_Unknown");
+                BtnMiniCoolingToggle.ToolTip = $"{TxtMiniCoolingState.Text} · {profileLabel}";
+                bool useProfileToggle = ShouldUseProfileCoolingToggleColors(profile, ThemeService.IsHighContrast);
+                if (isCooling)
+                {
+                    BtnMiniCoolingToggle.Background = useProfileToggle
+                        ? new SolidColorBrush(ParseColor(palette.ToggleTrack))
+                        : ThemeService.GetBrush(ThemeService.IsHighContrast ? "AccentBrush" : "AccentButtonBrush");
+                    BtnMiniCoolingToggle.Foreground = useProfileToggle
+                        ? new SolidColorBrush(ParseColor(palette.ToggleText))
+                        : ThemeService.GetBrush("AccentButtonTextBrush");
+                }
+                else
+                {
+                    BtnMiniCoolingToggle.Background = profile != null
+                        ? new SolidColorBrush(ParseColor(palette.ToggleTrack))
+                        : ThemeService.GetBrush("InputBackgroundBrush");
+                    BtnMiniCoolingToggle.Foreground = profile != null
+                        ? new SolidColorBrush(ParseColor(palette.ToggleText))
+                        : ThemeService.GetBrush("TextPrimaryBrush");
+                }
+            }
+
             if (isCooling)
             {
                 // Cooling and Legacy keep the exact original blue ON treatment; Eco uses its own palette.
@@ -1546,6 +1624,18 @@ namespace CryoTray.Views
                 TxtHeroTemp.Text = "--";
             }
             TxtHeroUnit.Text = unit;
+            if (TxtMiniCpuTemp != null)
+            {
+                TxtMiniCpuTemp.Text = $"{TxtHeroTemp.Text}{unit}";
+                bool cpuHot = double.IsFinite(snapshot.CpuTemp) && snapshot.CpuTemp >= s.HighTempThresholdCpu;
+                TxtMiniCpuTemp.Foreground = ThemeService.GetBrush(cpuHot ? "DangerTextBrush" : "TextPrimaryBrush");
+            }
+            if (TxtMiniCpuSub != null)
+            {
+                string loadText = double.IsFinite(snapshot.CpuLoad) ? $"{Math.Round(snapshot.CpuLoad)}%" : "--%";
+                string wattsText = snapshot.CpuPackageWatts.HasValue ? $"{snapshot.CpuPackageWatts.Value}W" : "--W";
+                TxtMiniCpuSub.Text = $"{loadText} · {wattsText}";
+            }
 
             // CPU Speed & Small CPU label
             TxtCpuSmallLabel.Text = FormatCpuSmallRowLabel(snapshot.CpuName, snapshot.CpuVendor);
@@ -1581,6 +1671,14 @@ namespace CryoTray.Views
                 TxtRamPercent.Text = "--%";
             }
             UpdateMemoryBreakdownUi(snapshot);
+            if (TxtMiniRamPercent != null)
+            {
+                TxtMiniRamPercent.Text = TxtRamPercent.Text;
+            }
+            if (TxtMiniRamRatio != null)
+            {
+                TxtMiniRamRatio.Text = $"{TxtRamRatio.Text} GB";
+            }
 
             // GPU Row
             TxtGpuLabel.Text = LocalizationService.Get("Main_GpuLabel");
@@ -1608,6 +1706,46 @@ namespace CryoTray.Views
             TxtGpuName.ToolTip = string.IsNullOrWhiteSpace(fullGpuName)
                 ? null
                 : fullGpuName;
+            if (TxtMiniGpuTemp != null)
+            {
+                TxtMiniGpuTemp.Text = TxtGpuTemp.Text;
+                bool gpuHot = double.IsFinite(snapshot.GpuTemp) && snapshot.GpuTemp >= s.HighTempThresholdGpu;
+                TxtMiniGpuTemp.Foreground = ThemeService.GetBrush(gpuHot ? "DangerTextBrush" : "TextPrimaryBrush");
+            }
+            if (TxtMiniGpuSub != null)
+            {
+                string loadText = double.IsFinite(snapshot.GpuLoad) ? $"{Math.Round(snapshot.GpuLoad)}%" : "--%";
+                string wattsText = snapshot.GpuPowerWatts.HasValue ? $"{snapshot.GpuPowerWatts.Value}W" : "--W";
+                TxtMiniGpuSub.Text = $"{loadText} · {wattsText}";
+            }
+
+            if (snapshot.CpuPackageWatts.HasValue || snapshot.GpuPowerWatts.HasValue)
+            {
+                double totalW = (snapshot.CpuPackageWatts ?? 0) + (snapshot.GpuPowerWatts ?? 0);
+                int roundedTotalW = (int)Math.Round(totalW);
+                string totalTip = LocalizationService.Format("Main_TotalPowerTooltip", roundedTotalW);
+                TxtCpuPackageWatts.ToolTip = totalTip;
+                if (MiniDockBar != null)
+                {
+                    MiniDockBar.ToolTip = totalTip;
+                }
+                if (TxtMiniTotalPower != null)
+                {
+                    TxtMiniTotalPower.Text = LocalizationService.Format("Main_TotalPowerFormat", roundedTotalW);
+                    TxtMiniTotalPower.Visibility = Visibility.Visible;
+                }
+            }
+            else
+            {
+                if (MiniDockBar != null)
+                {
+                    MiniDockBar.ToolTip = null;
+                }
+                if (TxtMiniTotalPower != null)
+                {
+                    TxtMiniTotalPower.Visibility = Visibility.Collapsed;
+                }
+            }
 
             double? hotspotT = snapshot.GpuHotspotTemp.HasValue
                 ? (isFahrenheit ? snapshot.GpuHotspotTemp.Value * 9 / 5 + 32 : snapshot.GpuHotspotTemp.Value)
@@ -1677,6 +1815,173 @@ namespace CryoTray.Views
             _lastChartRedrawUtc = DateTime.UtcNow;
             DrawCpuChart();
             DrawGpuChart();
+            DrawMiniCharts();
+        }
+
+        private void DrawMiniCharts()
+        {
+            if (!_isMiniMode || MiniDockBar == null || MiniDockBar.Visibility != Visibility.Visible)
+            {
+                return;
+            }
+
+            var samples = HardwareMonitorService.Instance.RingBuffer.GetRecentSamples(_timeframeSamples);
+            if (samples.Count == 0)
+            {
+                return;
+            }
+
+            _miniChartSamples = samples;
+            var settings = SettingsService.Instance.Current;
+            bool isFahrenheit = string.Equals(settings.TemperatureUnit, "Fahrenheit", StringComparison.OrdinalIgnoreCase);
+
+            var activeProfile = GetCpuSampleProfile(samples[^1]);
+            var cpuColor = ParseColor(activeProfile.Palette.ChartLine);
+            var gpuColor = Color.FromRgb(124, 179, 66);
+
+            DrawMiniSparkline(
+                MiniCpuChartCanvas,
+                samples.Select(s => s.CpuTemp).ToList(),
+                isFahrenheit,
+                cpuColor,
+                out _miniCpuMinV,
+                out _miniCpuMaxV);
+            DrawMiniSparkline(
+                MiniGpuChartCanvas,
+                samples.Select(s => s.GpuTemp).ToList(),
+                isFahrenheit,
+                gpuColor,
+                out _miniGpuMinV,
+                out _miniGpuMaxV);
+        }
+
+        private static void DrawMiniSparkline(
+            Canvas? canvas,
+            List<double> rawValues,
+            bool isFahrenheit,
+            Color strokeColor,
+            out double minOut,
+            out double maxOut)
+        {
+            minOut = 25;
+            maxOut = 90;
+            if (canvas == null)
+            {
+                return;
+            }
+
+            double w = canvas.ActualWidth;
+            double h = canvas.ActualHeight;
+            if (w < 10 || h < 10)
+            {
+                return;
+            }
+
+            canvas.Children.Clear();
+            var values = rawValues
+                .Where(v => double.IsFinite(v) && v > 0)
+                .Select(v => isFahrenheit ? (v * 9.0 / 5.0 + 32.0) : v)
+                .ToList();
+            if (values.Count < 2)
+            {
+                return;
+            }
+
+            double minV = Math.Floor(values.Min() - 4);
+            double maxV = Math.Ceiling(values.Max() + 4);
+            if (maxV - minV < 10)
+            {
+                maxV = minV + 10;
+            }
+
+            minOut = minV;
+            maxOut = maxV;
+
+            double padTop = 6;
+            double padBottom = 4;
+            double plotH = Math.Max(4, h - padTop - padBottom);
+            double stepX = w / Math.Max(1, values.Count - 1);
+
+            var visual = new DrawingVisual();
+            using (DrawingContext dc = visual.RenderOpen())
+            {
+                var gridPen = new Pen(new SolidColorBrush(Color.FromArgb(24, 255, 255, 255)), 1);
+                gridPen.Freeze();
+                dc.DrawLine(gridPen, new Point(0, padTop + plotH * 0.5), new Point(w, padTop + plotH * 0.5));
+
+                var lineGeo = new StreamGeometry();
+                var fillGeo = new StreamGeometry();
+                Point lastPoint = default;
+                double peakVal = double.MinValue;
+                Point peakPoint = default;
+
+                using (var lg = lineGeo.Open())
+                using (var fg = fillGeo.Open())
+                {
+                    for (int i = 0; i < values.Count; i++)
+                    {
+                        double x = i * stepX;
+                        double norm = Math.Clamp((values[i] - minV) / (maxV - minV), 0, 1);
+                        double y = padTop + plotH * (1.0 - norm);
+                        var pt = new Point(x, y);
+
+                        if (values[i] >= peakVal)
+                        {
+                            peakVal = values[i];
+                            peakPoint = pt;
+                        }
+
+                        if (i == 0)
+                        {
+                            lg.BeginFigure(pt, false, false);
+                            fg.BeginFigure(new Point(x, h), true, true);
+                            fg.LineTo(pt, false, false);
+                        }
+                        else
+                        {
+                            lg.LineTo(pt, true, false);
+                            fg.LineTo(pt, false, false);
+                        }
+
+                        lastPoint = pt;
+                    }
+
+                    fg.LineTo(new Point(lastPoint.X, h), false, false);
+                }
+
+                lineGeo.Freeze();
+                fillGeo.Freeze();
+
+                var fillBrush = new LinearGradientBrush(
+                    Color.FromArgb(72, strokeColor.R, strokeColor.G, strokeColor.B),
+                    Color.FromArgb(8, strokeColor.R, strokeColor.G, strokeColor.B),
+                    90);
+                fillBrush.Freeze();
+                dc.DrawGeometry(fillBrush, null, fillGeo);
+
+                var linePen = new Pen(new SolidColorBrush(strokeColor), 1.6);
+                linePen.Freeze();
+                dc.DrawGeometry(null, linePen, lineGeo);
+
+                var dotBrush = new SolidColorBrush(strokeColor);
+                dotBrush.Freeze();
+                dc.DrawEllipse(dotBrush, null, peakPoint, 2.5, 2.5);
+            }
+
+            canvas.Children.Add(new VisualHost(visual));
+        }
+
+        private sealed class VisualHost : FrameworkElement
+        {
+            private readonly Visual _visual;
+            public VisualHost(Visual visual)
+            {
+                _visual = visual;
+                AddVisualChild(_visual);
+                IsHitTestVisible = false;
+            }
+            protected override int VisualChildrenCount => 1;
+            protected override Visual GetVisualChild(int index) => _visual;
         }
 
         private static string FormatGpuVramUsage(HardwareSnapshot snapshot)
@@ -4044,6 +4349,129 @@ namespace CryoTray.Views
             PowerPlanService.Instance.ToggleCoolingMode();
         }
 
+        private void MiniCpuChartCanvas_MouseMove(object sender, MouseEventArgs e)
+        {
+            if (_miniChartSamples.Count < 2 || MiniCpuChartCanvas == null || MiniCpuChartHoverCanvas == null)
+            {
+                return;
+            }
+
+            double w = MiniCpuChartCanvas.ActualWidth;
+            double h = MiniCpuChartCanvas.ActualHeight;
+            if (w <= 0 || h <= 0)
+            {
+                return;
+            }
+
+            double hoverX = e.GetPosition(MiniCpuChartCanvas).X;
+            double stepX = w / Math.Max(1, _miniChartSamples.Count - 1);
+            int index = Math.Clamp((int)Math.Round(hoverX / stepX), 0, _miniChartSamples.Count - 1);
+            var sample = _miniChartSamples[index];
+            double temperature = sample.CpuTemp;
+            if (!double.IsFinite(temperature) || temperature <= 0)
+            {
+                CpuChartTooltip.IsOpen = false;
+                return;
+            }
+
+            bool isFahrenheit = string.Equals(SettingsService.Instance.Current.TemperatureUnit, "Fahrenheit", StringComparison.OrdinalIgnoreCase);
+            double displayTemp = isFahrenheit ? (temperature * 9.0 / 5.0) + 32.0 : temperature;
+            string unit = isFahrenheit ? "°F" : "°C";
+            double plotH = Math.Max(4, h - 10);
+            double norm = Math.Clamp((displayTemp - _miniCpuMinV) / Math.Max(1, _miniCpuMaxV - _miniCpuMinV), 0, 1);
+            double x = index * stepX;
+            double y = 6 + plotH * (1.0 - norm);
+
+            TxtCpuChartTooltipValue.Text = LocalizationService.Format("Main_CpuChartValue", Math.Round(displayTemp), unit);
+            TxtCpuChartTooltipTime.Text = sample.Timestamp.ToString("h:mm:ss tt", CultureInfo.CurrentCulture);
+            UpdateChartEventTooltip(TxtCpuChartTooltipEvent, _cpuChartEvents, sample.Timestamp);
+
+            var profile = GetCpuSampleProfile(sample);
+            DrawChartHoverMarker(MiniCpuChartHoverCanvas, x, y, h, ParseColor(profile.Palette.ChartLine));
+            ShowChartTooltip(CpuChartTooltip, MiniCpuChartCanvas, x, y, w);
+        }
+
+        private void MiniCpuChartCanvas_MouseLeave(object sender, MouseEventArgs e)
+        {
+            CpuChartTooltip.IsOpen = false;
+            MiniCpuChartHoverCanvas?.Children.Clear();
+        }
+
+        private void MiniGpuChartCanvas_MouseMove(object sender, MouseEventArgs e)
+        {
+            if (_miniChartSamples.Count < 2 || MiniGpuChartCanvas == null || MiniGpuChartHoverCanvas == null)
+            {
+                return;
+            }
+
+            double w = MiniGpuChartCanvas.ActualWidth;
+            double h = MiniGpuChartCanvas.ActualHeight;
+            if (w <= 0 || h <= 0)
+            {
+                return;
+            }
+
+            double hoverX = e.GetPosition(MiniGpuChartCanvas).X;
+            double stepX = w / Math.Max(1, _miniChartSamples.Count - 1);
+            int index = Math.Clamp((int)Math.Round(hoverX / stepX), 0, _miniChartSamples.Count - 1);
+            var sample = _miniChartSamples[index];
+            double temperature = sample.GpuTemp;
+            if (!double.IsFinite(temperature) || temperature <= 0)
+            {
+                GpuChartTooltip.IsOpen = false;
+                return;
+            }
+
+            bool isFahrenheit = string.Equals(SettingsService.Instance.Current.TemperatureUnit, "Fahrenheit", StringComparison.OrdinalIgnoreCase);
+            double displayTemp = isFahrenheit ? (temperature * 9.0 / 5.0) + 32.0 : temperature;
+            string unit = isFahrenheit ? "°F" : "°C";
+            double plotH = Math.Max(4, h - 10);
+            double norm = Math.Clamp((displayTemp - _miniGpuMinV) / Math.Max(1, _miniGpuMaxV - _miniGpuMinV), 0, 1);
+            double x = index * stepX;
+            double y = 6 + plotH * (1.0 - norm);
+
+            TxtGpuChartTooltipValue.Text = $"GPU {Math.Round(displayTemp)}{unit}";
+            TxtGpuChartTooltipTime.Text = sample.Timestamp.ToString("h:mm:ss tt", CultureInfo.CurrentCulture);
+            UpdateChartEventTooltip(TxtGpuChartTooltipEvent, _gpuChartEvents, sample.Timestamp);
+
+            DrawChartHoverMarker(MiniGpuChartHoverCanvas, x, y, h, Color.FromRgb(124, 179, 66));
+            ShowChartTooltip(GpuChartTooltip, MiniGpuChartCanvas, x, y, w);
+        }
+
+        private void MiniGpuChartCanvas_MouseLeave(object sender, MouseEventArgs e)
+        {
+            GpuChartTooltip.IsOpen = false;
+            MiniGpuChartHoverCanvas?.Children.Clear();
+        }
+
+        public void SetCompactDockMode(bool compact)
+        {
+            _isMiniMode = compact;
+            var settings = SettingsService.Instance.Current;
+            settings.CompactDockMode = _isMiniMode;
+            SettingsService.Instance.Save();
+            ApplyTelemetryVisibility(settings);
+            UpdateWindowHeight();
+            if (_isMiniMode)
+            {
+                Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(DrawMiniCharts));
+            }
+        }
+
+        private void BtnMiniMode_Click(object sender, RoutedEventArgs e)
+        {
+            SetCompactDockMode(!_isMiniMode);
+        }
+
+        private void BtnToggleGpuDetails_Click(object sender, RoutedEventArgs e)
+        {
+            var settings = SettingsService.Instance.Current;
+            settings.ShowGpuDetails = !settings.ShowGpuDetails;
+            SettingsService.Instance.Save();
+            ApplyTelemetryVisibility(settings);
+            UpdateWindowHeight();
+        }
+
         private void BtnStressTest_Click(object sender, RoutedEventArgs e)
         {
             ToggleStressTestDialog();
@@ -4074,6 +4502,10 @@ namespace CryoTray.Views
             ToolsContextMenu.FlowDirection = FlowDirection;
             bool isRecordingCsv = TelemetryCsvService.Instance.IsRecording;
             MenuToolsRecordCsv.Header = LocalizationService.Get(isRecordingCsv ? "Main_ToolsStopCsvLog" : "Main_ToolsStartCsvLog");
+            if (MenuToolsCompactDock != null)
+            {
+                MenuToolsCompactDock.IsChecked = _isMiniMode;
+            }
             RefreshLayoutMenuChecks();
         }
 
@@ -4537,8 +4969,28 @@ namespace CryoTray.Views
                 return;
             }
 
+            if (TxtUpdateSuccess == null)
+            {
+                return;
+            }
+
             var completion = (System.Windows.Application.Current as App)?.PendingUpdateSuccess;
-            if (completion == null)
+            string currentVersion = UpdateService.CurrentVersion;
+            var settings = SettingsService.Instance.Current;
+            string bullets = LocalizationService.Get("Main_WhatsNewBullets");
+
+            if (completion != null)
+            {
+                TxtUpdateSuccess.Text = LocalizationService.Format(
+                    "Update_SuccessBanner", completion.FromVersion, completion.ToVersion);
+            }
+            else if (!string.Equals(settings.LastSeenWhatsNewVersion, currentVersion, StringComparison.OrdinalIgnoreCase))
+            {
+                string fullWhatsNew = LocalizationService.Format("Main_WhatsNewBanner", currentVersion);
+                int nl = fullWhatsNew.IndexOf('\n');
+                TxtUpdateSuccess.Text = nl >= 0 ? fullWhatsNew[..nl] : fullWhatsNew;
+            }
+            else
             {
                 if (UpdateSuccessBanner.Visibility == Visibility.Visible)
                 {
@@ -4547,8 +4999,13 @@ namespace CryoTray.Views
                 return;
             }
 
-            TxtUpdateSuccess.Text = LocalizationService.Format(
-                "Update_SuccessBanner", completion.FromVersion, completion.ToVersion);
+            if (TxtUpdateSuccessDetails != null)
+            {
+                TxtUpdateSuccessDetails.Text = bullets;
+                TxtUpdateSuccessDetails.Visibility = string.IsNullOrWhiteSpace(bullets)
+                    ? Visibility.Collapsed
+                    : Visibility.Visible;
+            }
 
             if (UpdateSuccessBanner.Visibility == Visibility.Visible)
             {
@@ -4559,7 +5016,7 @@ namespace CryoTray.Views
             _updateSuccessTimer?.Stop();
             _updateSuccessTimer = new DispatcherTimer
             {
-                Interval = TimeSpan.FromSeconds(20)
+                Interval = TimeSpan.FromSeconds(15)
             };
             _updateSuccessTimer.Tick += UpdateSuccessTimer_Tick;
             _updateSuccessTimer.Start();
@@ -4584,6 +5041,14 @@ namespace CryoTray.Views
 
             if (consume)
             {
+                string currentVersion = UpdateService.CurrentVersion;
+                var settings = SettingsService.Instance.Current;
+                if (!string.Equals(settings.LastSeenWhatsNewVersion, currentVersion, StringComparison.OrdinalIgnoreCase))
+                {
+                    settings.LastSeenWhatsNewVersion = currentVersion;
+                    SettingsService.Instance.Save();
+                }
+
                 (System.Windows.Application.Current as App)?.ConsumeUpdateSuccess();
             }
         }
@@ -5053,6 +5518,83 @@ namespace CryoTray.Views
         private void RamBreakdownToolTip_Opened(object sender, RoutedEventArgs e)
         {
             UpdateMemoryBreakdownUi(HardwareMonitorService.Instance.CurrentSnapshot);
+            UpdateTopRamProcessesTooltip();
+        }
+
+        private void UpdateTopRamProcessesTooltip()
+        {
+            if (PnlTipTopProcesses == null || TxtTipTopProcesses == null)
+            {
+                return;
+            }
+
+            var totals = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
+            foreach (Process proc in Process.GetProcesses())
+            {
+                try
+                {
+                    if (proc.Id <= 4)
+                    {
+                        continue;
+                    }
+
+                    long ws = proc.WorkingSet64;
+                    if (ws <= 0)
+                    {
+                        continue;
+                    }
+
+                    string name = proc.ProcessName;
+                    totals[name] = totals.TryGetValue(name, out long existing) ? existing + ws : ws;
+                }
+                catch
+                {
+                }
+                finally
+                {
+                    proc.Dispose();
+                }
+            }
+
+            var top3 = totals
+                .OrderByDescending(kv => kv.Value)
+                .Take(3)
+                .ToList();
+            if (top3.Count == 0)
+            {
+                PnlTipTopProcesses.Visibility = Visibility.Collapsed;
+                return;
+            }
+
+            TxtTipTopProcesses.Text = string.Join(
+                "\n",
+                top3.Select(kv => $"{kv.Key}  —  {MemoryTelemetryService.FormatBytes((ulong)kv.Value)}"));
+            TxtTipTopProcesses.Visibility = _topRamProcessesExpanded ? Visibility.Visible : Visibility.Collapsed;
+            if (TxtTopProcessesChevron != null)
+            {
+                TxtTopProcessesChevron.Text = _topRamProcessesExpanded
+                    ? "▾"
+                    : (LocalizationService.Instance.IsArabic ? "◂" : "▸");
+            }
+            PnlTipTopProcesses.Visibility = Visibility.Visible;
+        }
+
+        private void BtnToggleTopProcesses_Click(object sender, RoutedEventArgs e)
+        {
+            _topRamProcessesExpanded = !_topRamProcessesExpanded;
+            var settings = SettingsService.Instance.Current;
+            settings.TopRamProcessesExpanded = _topRamProcessesExpanded;
+            SettingsService.Instance.Save();
+            if (TxtTipTopProcesses != null)
+            {
+                TxtTipTopProcesses.Visibility = _topRamProcessesExpanded ? Visibility.Visible : Visibility.Collapsed;
+            }
+            if (TxtTopProcessesChevron != null)
+            {
+                TxtTopProcessesChevron.Text = _topRamProcessesExpanded
+                    ? "▾"
+                    : (LocalizationService.Instance.IsArabic ? "◂" : "▸");
+            }
         }
 
         private void RamBreakdownToolTip_Closed(object sender, RoutedEventArgs e)
@@ -5147,6 +5689,21 @@ namespace CryoTray.Views
         private async void BtnOptimizeRam_Click(object sender, RoutedEventArgs e)
         {
             await MemoryOptimizerService.Instance.OptimizeAsync(MemoryOptimizationTrigger.Manual);
+        }
+
+        private void BtnMiniOptimizeRam_MouseRightButtonUp(object sender, MouseButtonEventArgs e)
+        {
+            if (RamScopeMenu == null || BtnMiniOptimizeRam == null)
+            {
+                return;
+            }
+
+            RamScopeMenu.PlacementTarget = BtnMiniOptimizeRam;
+            RamScopeMenu.Placement = PlacementMode.Top;
+            RamScopeMenu.HorizontalOffset = 0;
+            RamScopeMenu.VerticalOffset = -4;
+            RamScopeMenu.IsOpen = true;
+            e.Handled = true;
         }
 
         private void BtnOptimizeRamMenu_Click(object sender, RoutedEventArgs e)
@@ -5266,6 +5823,10 @@ namespace CryoTray.Views
         {
             RefreshQuickActions();
             BtnOptimizeRam.IsEnabled = !isOptimizing;
+            if (BtnMiniOptimizeRam != null)
+            {
+                BtnMiniOptimizeRam.IsEnabled = !isOptimizing;
+            }
             if (isOptimizing)
             {
                 RamCheckIcon.Visibility = Visibility.Collapsed;
@@ -5333,6 +5894,7 @@ namespace CryoTray.Views
                 TipBarStandbyCol.Width = new GridLength(0, GridUnitType.Star);
                 TipBarFreeCol.Width = new GridLength(1, GridUnitType.Star);
                 UpdateMemoryTooltipFooter();
+                UpdateRamSubstatusAndTooltip(null);
                 return;
             }
 
@@ -5346,6 +5908,12 @@ namespace CryoTray.Views
             RamBarInUseCol.Width = new GridLength(rowInUseRatio, GridUnitType.Star);
             RamBarStandbyCol.Width = new GridLength(rowStandbyRatio, GridUnitType.Star);
             RamBarFreeCol.Width = new GridLength(rowFreeRatio, GridUnitType.Star);
+            if (MiniRamBarInUseCol != null)
+            {
+                MiniRamBarInUseCol.Width = new GridLength(rowInUseRatio, GridUnitType.Star);
+                MiniRamBarStandbyCol.Width = new GridLength(rowStandbyRatio, GridUnitType.Star);
+                MiniRamBarFreeCol.Width = new GridLength(rowFreeRatio, GridUnitType.Star);
+            }
 
             ulong barModified = mem.HasPageListBreakdown ? mem.ModifiedBytes : 0UL;
             ulong barStandby = mem.HasPageListBreakdown ? mem.StandbyBytes : 0UL;
@@ -5357,6 +5925,7 @@ namespace CryoTray.Views
             TipBarStandbyCol.Width = new GridLength(barStandby / barDenom, GridUnitType.Star);
             TipBarFreeCol.Width = new GridLength(barFree / barDenom, GridUnitType.Star);
 
+            UpdateRamSubstatusAndTooltip(mem);
             TxtTipInstalled.Text = LocalizationService.Format(
                 "Ram_InstalledFormat",
                 MemoryTelemetryService.FormatBytes(mem.InstalledBytes));
@@ -5601,8 +6170,82 @@ namespace CryoTray.Views
             return trimmed;
         }
 
+        private void UpdateRamSubstatusAndTooltip(MemoryBreakdown? mem)
+        {
+            var bgStatus = StandbyPurgeService.Instance.GetBackgroundTrimStatus();
+            string stateWord = LocalizationService.Get(bgStatus.Enabled ? "Common_On" : "Common_Off");
+
+            if (TxtRamStandbySub != null)
+            {
+                if (mem != null && mem.HasPageListBreakdown)
+                {
+                    TxtRamStandbySub.Text = LocalizationService.Format(
+                        "Main_RamStandbyBgTrim",
+                        MemoryTelemetryService.FormatBytes(mem.StandbyBytes),
+                        stateWord);
+                }
+                else
+                {
+                    TxtRamStandbySub.Text = LocalizationService.Format("Main_RamBgTrimState", stateWord);
+                }
+                TxtRamStandbySub.Visibility = Visibility.Visible;
+            }
+
+            if (BtnOptimizeRam != null)
+            {
+                string baseTip = LocalizationService.Get("Ram_OptimizeButtonTooltip");
+                var purgeStatus = StandbyPurgeService.Instance.GetStatus();
+                ulong lastFreed = bgStatus.LastAttemptUtc.HasValue && bgStatus.LastTrimmedCount > 0
+                    ? bgStatus.LastFreedBytes
+                    : (purgeStatus.LastAttemptUtc.HasValue && purgeStatus.LastSucceeded ? purgeStatus.LastFreedBytes : 0);
+
+                string tipText = lastFreed > 0
+                    ? $"{baseTip}\n{LocalizationService.Format("Main_RamAutoFreedTooltip", MemoryTelemetryService.FormatBytes(lastFreed))}"
+                    : baseTip;
+                BtnOptimizeRam.ToolTip = tipText;
+                if (BtnMiniOptimizeRam != null)
+                {
+                    BtnMiniOptimizeRam.ToolTip = tipText;
+                }
+            }
+        }
+
         private void ApplyTelemetryVisibility(AppSettings settings)
         {
+            if (TxtMiniCoolingState != null)
+            {
+                bool isCooling = PowerPlanService.Instance.IsCoolingModeActive;
+                TxtMiniCoolingState.Text = LocalizationService.Get(
+                    isCooling ? "Main_MiniCoolingOn" : "Main_MiniCoolingOff");
+            }
+
+            if (TxtGpuDetailsChevron != null)
+            {
+                TxtGpuDetailsChevron.Text = settings.ShowGpuDetails ? "▴" : "▾";
+            }
+
+            if (_isMiniMode)
+            {
+                if (MiniDockBar != null)
+                {
+                    MiniDockBar.Visibility = Visibility.Visible;
+                }
+                HeroCardBorder.Visibility = Visibility.Collapsed;
+                HeroRowDefinition.Height = new GridLength(0);
+                CpuLargeChartContainer.Visibility = Visibility.Collapsed;
+                CoolingModeRow.Visibility = Visibility.Collapsed;
+                CoolingRowDefinition.Height = new GridLength(0);
+                QuickActionsRow.Visibility = Visibility.Collapsed;
+                TelemetryRowsPanel.Visibility = Visibility.Collapsed;
+                return;
+            }
+
+            if (MiniDockBar != null)
+            {
+                MiniDockBar.Visibility = Visibility.Collapsed;
+            }
+            TelemetryRowsPanel.Visibility = Visibility.Visible;
+
             HeroCardBorder.Visibility = settings.ShowHeroCard
                 ? Visibility.Visible
                 : Visibility.Collapsed;

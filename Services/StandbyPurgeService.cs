@@ -241,6 +241,14 @@ namespace CryoTray.Services
                 AddName(set, name);
             }
 
+            if (settings.BackgroundTrimExclusions != null)
+            {
+                foreach (string name in settings.BackgroundTrimExclusions)
+                {
+                    AddName(set, name);
+                }
+            }
+
             return set;
         }
 
@@ -322,6 +330,16 @@ namespace CryoTray.Services
             {
                 _lastBgTrimCount = trimmedCount;
                 _lastBgTrimFreedBytes = freed;
+            }
+
+            if (trimmedCount > 0)
+            {
+                ActivityLogService.Instance.Record(
+                    ActivitySeverity.Info,
+                    "memory",
+                    "Activity_BackgroundTrimCompleted",
+                    trimmedCount,
+                    MemoryTelemetryService.FormatBytes(freed));
             }
 
             RaiseStatusChanged();

@@ -47,6 +47,16 @@
     <sys:String x:Key="Main_TooltipTools">الأدوات</sys:String>
     <sys:String x:Key="Main_TooltipSettings">الإعدادات</sys:String>
     <sys:String x:Key="Main_TooltipSystemInfo">معلومات النظام</sys:String>
+    <sys:String x:Key="Main_TooltipMiniMode">وضع الشريط المصغّر</sys:String>
+    <sys:String x:Key="Main_TooltipExpandMode">توسيع العرض الكامل</sys:String>
+    <sys:String x:Key="Main_MiniCoolingOn">التبريد فعّال</sys:String>
+    <sys:String x:Key="Main_MiniCoolingOff">التبريد متوقف</sys:String>
+    <sys:String x:Key="Main_TooltipGpuDetailsToggle">إظهار/إخفاء تفاصيل الكرت</sys:String>
+    <sys:String x:Key="Main_RamStandbyBgTrim">Standby {0} · التنظيف {1}</sys:String>
+    <sys:String x:Key="Main_RamBgTrimState">تنظيف الخلفية {0}</sys:String>
+    <sys:String x:Key="Main_RamAutoFreedTooltip">آخر تحرير تلقائي: {0}</sys:String>
+    <sys:String x:Key="Main_AutopilotBgTrimProtected">{0} محمي · تنظيف الخلفية فعّال</sys:String>
+    <sys:String x:Key="Main_AutopilotBgTrimFreed">{0} محمي · آخر توفير {1}</sys:String>
     <sys:String x:Key="Main_TooltipMinimize">تصغير إلى شريط المهام</sys:String>
     <sys:String x:Key="Main_CloseSettingsAutomation">إغلاق الإعدادات</sys:String>
     <sys:String x:Key="Overlay_CloseAutomation">إغلاق التراكب</sys:String>
@@ -197,6 +207,16 @@
     <sys:String x:Key="Ram_Cached">المخزنة مؤقتاً:</sys:String>
     <sys:String x:Key="Ram_HardwareReserved">محجوزة للعتاد:</sys:String>
     <sys:String x:Key="Ram_FooterHint">انقر أيقونة التنظيف لتحرير الذاكرة غير المستخدمة</sys:String>
+    <sys:String x:Key="Ram_TopProcessesTitle">أعلى العمليات استهلاكاً للرام</sys:String>
+    <sys:String x:Key="Main_TotalPowerFormat">الإجمالي {0}W</sys:String>
+    <sys:String x:Key="Main_TotalPowerTooltip">الإجمالي (المعالج + الكرت): {0}W</sys:String>
+    <sys:String x:Key="Settings_AutoMuteFullscreen">كتم التنبيهات تلقائياً في ملء الشاشة ووضع الألعاب</sys:String>
+    <sys:String x:Key="Settings_AutoMuteFullscreenDesc">يكتم التنبيهات المنخفضة والمتوسطة في ملء الشاشة (مع إبقاء الحرجة فقط)، ويكتم جميع التنبيهات أثناء تشغيل تطبيق في Game Mode أو عند كتم الإشعارات كلياً.</sys:String>
+    <sys:String x:Key="Settings_OverlayPresetMinimal">مبسّط</sys:String>
+    <sys:String x:Key="Settings_OverlayPresetGaming">ألعاب</sys:String>
+    <sys:String x:Key="Settings_OverlayPresetFull">كامل</sys:String>
+    <sys:String x:Key="Main_WhatsNewBanner" xml:space="preserve">الجديد في {0}&#x0a;• الوضع المصغّر برسوم بيانية وأوامر CLI&#x0a;• أعلى عمليات الرام واستثناءات تنظيف الخلفية&#x0a;• أوضاع التراكب وكتم التنبيهات الذكي</sys:String>
+    <sys:String x:Key="Main_WhatsNewBullets" xml:space="preserve">• الوضع المصغّر برسوم بيانية وأوامر CLI&#x0a;• أعلى عمليات الرام واستثناءات تنظيف الخلفية&#x0a;• أوضاع التراكب وكتم التنبيهات الذكي</sys:String>
     <sys:String x:Key="Ram_FooterOptimizing">جارٍ تحسين ذاكرة النظام...</sys:String>
     <sys:String x:Key="Ram_FooterNoScope">فعّل خيار تنظيف واحداً على الأقل من القائمة</sys:String>
     <sys:String x:Key="Ram_FooterAdminRequired">شغّل CryoTray كمسؤول لتحسين الذاكرة</sys:String>
@@ -893,8 +913,14 @@ https://github.com/ZerroDevs/CryoTray</sys:String>
     <sys:String x:Key="Settings_AutoBgTrimEnable">تنظيف رام تطبيقات الخلفية أثناء اللعب (يستثني اللعبة وGame Mode والنظام)</sys:String>
     <sys:String x:Key="Settings_AutoBgTrimDesc">يقلّم رام التطبيقات الخلفية (&gt;= 50 MB) تلقائياً عند تشغيل لعبة في Autopilot، بدون لمس اللعبة أو تطبيقات Game Mode أو عمليات ويندوز والصوت والشاشة الحرجة.</sys:String>
     <sys:String x:Key="Settings_MemBgTrimActive">تنظيف الخلفية أثناء اللعب: فعّال (اللعبة والنظام محميان)</sys:String>
+    <sys:String x:Key="Settings_MemBgTrimActiveGame">تنظيف الخلفية أثناء اللعب: فعّال ({0} والنظام محميان)</sys:String>
     <sys:String x:Key="Settings_MemBgTrimOff">تنظيف الخلفية أثناء اللعب: متوقف</sys:String>
     <sys:String x:Key="Settings_MemBgTrimLast">تنظيف الخلفية أثناء اللعب: فعّال · آخر توفير {0} ({1} تطبيق)</sys:String>
+    <sys:String x:Key="Settings_MemBgTrimActiveGameLast">تنظيف الخلفية أثناء اللعب: فعّال ({0} محمي) · آخر توفير {1} ({2} تطبيق)</sys:String>
+    <sys:String x:Key="Settings_BgTrimExclusions">تطبيقات محمية من تنظيف الخلفية</sys:String>
+    <sys:String x:Key="Settings_BgTrimExclusionsHint">أضف اسم العملية (مثل obs64 أو discord.exe) لإبقائها بدون تقليم أثناء اللعب.</sys:String>
+    <sys:String x:Key="Settings_BgTrimExclusionsEmpty">لا توجد استثناءات مخصصة حالياً.</sys:String>
+    <sys:String x:Key="Settings_BgTrimExclusionAdd">إضافة</sys:String>
     <sys:String x:Key="Settings_AutoPurgeFreeThreshold">فعّل فقط عندما تنخفض الرام الحرة تحت</sys:String>
     <sys:String x:Key="Settings_AutoPurgeStandbyThreshold">فعّل فقط عندما يتجاوز كاش Standby</sys:String>
     <sys:String x:Key="Settings_AutoPurgeCooldown">فترة التهدئة الدنيا بين المحاولات</sys:String>
@@ -906,6 +932,7 @@ https://github.com/ZerroDevs/CryoTray</sys:String>
     <sys:String x:Key="Settings_AutoPurgeStatusJustNow">آخر تفريغ تلقائي: الآن · تم تحرير {0}</sys:String>
     <sys:String x:Key="Settings_AutoPurgeStatusFailed">فشل آخر تفريغ تلقائي · تحقق من صلاحيات المسؤول.</sys:String>
     <sys:String x:Key="Activity_AutoPurgeCompleted">تم التفريغ التلقائي لكاش Standby وتحرير {0}.</sys:String>
+    <sys:String x:Key="Activity_BackgroundTrimCompleted">قلّم تنظيف الخلفية {0} تطبيقات وحرّر {1}.</sys:String>
 
     <sys:String x:Key="Settings_KeepAwakeTitle">إبقاء الجهاز مستيقظاً مؤقتاً (Keep Awake)</sys:String>
     <sys:String x:Key="Settings_KeepAwakeDesc">يمنع السكون التلقائي مؤقتاً دون تغيير خطة طاقة Windows. يبدأ Keep Awake معطّلاً دائماً؛ إيقافه أو إغلاق CryoTray يحرر قفل الاستيقاظ.</sys:String>

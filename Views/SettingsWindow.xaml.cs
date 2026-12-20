@@ -449,6 +449,10 @@ namespace CryoTray.Views
             TxtBatteryWearThreshold.Text = $"{(int)Math.Round(SldBatteryWearThreshold.Value)}%";
             PnlBatteryWearThreshold.IsEnabled = s.BatteryWearAlertEnabled;
             ChkMuteTemperatureAlerts.IsChecked = s.MuteTemperatureAlerts;
+            if (ChkAutoMuteAlertsInFullscreen != null)
+            {
+                ChkAutoMuteAlertsInFullscreen.IsChecked = s.AutoMuteAlertsInFullscreen;
+            }
             ChkFanHealthAlerts.IsChecked = s.FanHealthAlertsEnabled;
             ChkGpuDeltaAlerts.IsChecked = s.GpuDeltaAlertsEnabled;
             SldGpuDeltaThreshold.Value = Math.Clamp(s.GpuHotspotDeltaThresholdCelsius, 15, 40);
@@ -583,6 +587,7 @@ namespace CryoTray.Views
                     .ToString(CultureInfo.InvariantCulture));
             ChkTimerPauseOnBattery.IsChecked = s.TimerResolutionPauseOnBattery;
             RefreshAutopilotWhitelist();
+            RefreshBgTrimExclusions();
 
             ChkGpuPowerEnabled.IsChecked = s.GpuPowerControlEnabled;
             ChkGpuReapplyOnStartup.IsChecked = s.GpuReapplyPowerLimitOnStartup;
@@ -688,6 +693,7 @@ namespace CryoTray.Views
                 RefreshCachedBoostPeakUi();
                 RefreshSleepTimeoutsUi(SettingsService.Instance.Current);
                 RefreshAutopilotWhitelist();
+            RefreshBgTrimExclusions();
                 RefreshDiskDriveListSafely();
                 RefreshFanAliasListSafely();
                 RefreshHotkeyFeedback();
@@ -723,7 +729,7 @@ namespace CryoTray.Views
                 if (child is FrameworkElement element &&
                     (element.Visibility != Visibility.Visible ||
                      element.Name is "PnlFanAliases" or "PnlDiskDrives" or
-                     "PnlAutopilotWhitelist" or "PnlActivity" or "PnlSettingsSearchResults" or
+                     "PnlAutopilotWhitelist" or "PnlBgTrimExclusions" or "PnlActivity" or "PnlSettingsSearchResults" or
                      "PnlBuiltInProfileVisibility" or "PnlExternalPowerProfiles" or
                      "PnlFanNamesContent" or "PnlManageProfilesContent" or
                      "PnlSleepTimeoutsContent" or "PnlActivityContent"))
@@ -1683,6 +1689,7 @@ namespace CryoTray.Views
             settings.AutopilotAppActions?.Remove(processName);
             SettingsService.Instance.Save();
             RefreshAutopilotWhitelist();
+            RefreshBgTrimExclusions();
         }
 
         private void AutopilotProfileCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -1758,6 +1765,7 @@ namespace CryoTray.Views
                 settings.AutopilotWhitelist.Add(displayName);
                 SettingsService.Instance.Save();
                 RefreshAutopilotWhitelist();
+            RefreshBgTrimExclusions();
             }
         }
 
@@ -1800,6 +1808,21 @@ namespace CryoTray.Views
             if (CmbRunningApps.SelectedItem == null && list.Count > 0)
             {
                 CmbRunningApps.SelectedIndex = 0;
+            }
+
+            if (CmbBgTrimRunningApps != null)
+            {
+                string? selectedBg = (CmbBgTrimRunningApps.SelectedItem as RunningAppOption)?.ProcessName;
+                CmbBgTrimRunningApps.ItemsSource = list;
+                if (selectedBg != null)
+                {
+                    CmbBgTrimRunningApps.SelectedItem = list.FirstOrDefault(app =>
+                        string.Equals(app.ProcessName, selectedBg, StringComparison.OrdinalIgnoreCase));
+                }
+                if (CmbBgTrimRunningApps.SelectedItem == null && list.Count > 0)
+                {
+                    CmbBgTrimRunningApps.SelectedIndex = 0;
+                }
             }
         }
 
@@ -2188,9 +2211,24 @@ namespace CryoTray.Views
             if (TxtMemBgTrimStatus != null)
             {
                 var bg = StandbyPurgeService.Instance.GetBackgroundTrimStatus();
+                bool hasGame = bg.AutopilotActive && !string.IsNullOrWhiteSpace(bg.ActiveGameProcess);
                 if (!bg.Enabled)
                 {
                     TxtMemBgTrimStatus.Text = LocalizationService.Get("Settings_MemBgTrimOff");
+                }
+                else if (hasGame && bg.LastAttemptUtc.HasValue && bg.LastTrimmedCount > 0)
+                {
+                    TxtMemBgTrimStatus.Text = LocalizationService.Format(
+                        "Settings_MemBgTrimActiveGameLast",
+                        bg.ActiveGameProcess,
+                        MemoryTelemetryService.FormatBytes(bg.LastFreedBytes),
+                        bg.LastTrimmedCount);
+                }
+                else if (hasGame)
+                {
+                    TxtMemBgTrimStatus.Text = LocalizationService.Format(
+                        "Settings_MemBgTrimActiveGame",
+                        bg.ActiveGameProcess);
                 }
                 else if (bg.LastAttemptUtc.HasValue && bg.LastTrimmedCount > 0)
                 {
@@ -2203,6 +2241,165 @@ namespace CryoTray.Views
                 {
                     TxtMemBgTrimStatus.Text = LocalizationService.Get("Settings_MemBgTrimActive");
                 }
+            }
+        }
+
+        private void RefreshBgTrimExclusions()
+        {
+            if (PnlBgTrimExclusions == null || TxtBgTrimExclusionsEmpty == null)
+            {
+                return;
+            }
+
+            PnlBgTrimExclusions.Children.Clear();
+            var list = SettingsService.Instance.Current.BackgroundTrimExclusions ?? new List<string>();
+            var entries = list.Where(entry => !string.IsNullOrWhiteSpace(entry)).ToList();
+            TxtBgTrimExclusionsEmpty.Visibility = entries.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+
+            foreach (string entry in entries)
+            {
+                var row = new Border
+                {
+                    BorderBrush = ThemeService.GetBrush("BorderBrush"),
+                    BorderThickness = new Thickness(0, 0, 0, 1),
+                    Padding = new Thickness(6, 4, 4, 4)
+                };
+
+                var rowGrid = new Grid();
+                rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+                var label = new TextBlock
+                {
+                    Text = entry,
+                    Foreground = ThemeService.GetBrush("TextPrimaryBrush"),
+                    FontSize = 11.5,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    TextTrimming = TextTrimming.CharacterEllipsis
+                };
+                Grid.SetColumn(label, 0);
+                rowGrid.Children.Add(label);
+
+                var removeBtn = new Button
+                {
+                    Content = "✕",
+                    Tag = entry,
+                    Padding = new Thickness(6, 1, 6, 1),
+                    FontSize = 11,
+                    Background = Brushes.Transparent,
+                    BorderThickness = new Thickness(0),
+                    Foreground = ThemeService.GetBrush("TextMutedBrush"),
+                    Cursor = Cursors.Hand
+                };
+                removeBtn.Click += (_, _) =>
+                {
+                    var current = SettingsService.Instance.Current.BackgroundTrimExclusions;
+                    if (current != null)
+                    {
+                        current.RemoveAll(item => string.Equals(item, entry, StringComparison.OrdinalIgnoreCase));
+                        SettingsService.Instance.Save();
+                        RefreshBgTrimExclusions();
+                    }
+                };
+                Grid.SetColumn(removeBtn, 1);
+                rowGrid.Children.Add(removeBtn);
+
+                row.Child = rowGrid;
+                PnlBgTrimExclusions.Children.Add(row);
+            }
+        }
+
+        private void AddBgTrimExclusion(string? entry)
+        {
+            if (string.IsNullOrWhiteSpace(entry))
+            {
+                return;
+            }
+
+            string trimmed = entry.Trim().Trim('"');
+            string clean;
+            try
+            {
+                clean = Path.GetFileNameWithoutExtension(trimmed).Trim();
+            }
+            catch
+            {
+                clean = trimmed;
+            }
+
+            if (clean.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+            {
+                clean = clean[..^4].Trim();
+            }
+
+            if (string.IsNullOrWhiteSpace(clean))
+            {
+                return;
+            }
+
+            string currentExecutable = Path.GetFileNameWithoutExtension(Environment.ProcessPath ?? "");
+            if (string.Equals(clean, currentExecutable, StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
+            var settings = SettingsService.Instance.Current;
+            settings.BackgroundTrimExclusions ??= new List<string>();
+            if (!settings.BackgroundTrimExclusions.Any(existing =>
+                    string.Equals(existing, clean, StringComparison.OrdinalIgnoreCase)))
+            {
+                settings.BackgroundTrimExclusions.Add(clean);
+                SettingsService.Instance.Save();
+                RefreshBgTrimExclusions();
+            }
+        }
+
+        private void AddBgTrimExclusionFromInput()
+        {
+            if (TxtBgTrimExclusionInput == null)
+            {
+                return;
+            }
+
+            AddBgTrimExclusion(TxtBgTrimExclusionInput.Text);
+            TxtBgTrimExclusionInput.Text = string.Empty;
+        }
+
+        private void BtnAddBgTrimRunningApp_Click(object sender, RoutedEventArgs e)
+        {
+            if (CmbBgTrimRunningApps?.SelectedItem is RunningAppOption runningApp)
+            {
+                AddBgTrimExclusion(runningApp.ProcessName);
+            }
+        }
+
+        private void BtnBrowseBgTrimApp_Click(object sender, RoutedEventArgs e)
+        {
+            var dialog = new OpenFileDialog
+            {
+                Title = LocalizationService.Get("Settings_AutopilotBrowseTitle"),
+                Filter = LocalizationService.Get("Common_ExeFilter"),
+                CheckFileExists = true,
+                Multiselect = false
+            };
+
+            if (dialog.ShowDialog() == true)
+            {
+                AddBgTrimExclusion(dialog.FileName);
+            }
+        }
+
+        private void BtnAddBgTrimExclusion_Click(object sender, RoutedEventArgs e)
+        {
+            AddBgTrimExclusionFromInput();
+        }
+
+        private void TxtBgTrimExclusionInput_KeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key == Key.Enter)
+            {
+                AddBgTrimExclusionFromInput();
+                e.Handled = true;
             }
         }
 
@@ -2568,6 +2765,10 @@ namespace CryoTray.Views
             s.BatteryWearAlertThresholdPercent = Math.Clamp(
                 (int)Math.Round(SldBatteryWearThreshold.Value), 5, 50);
             s.MuteTemperatureAlerts = ChkMuteTemperatureAlerts.IsChecked == true;
+            if (ChkAutoMuteAlertsInFullscreen != null)
+            {
+                s.AutoMuteAlertsInFullscreen = ChkAutoMuteAlertsInFullscreen.IsChecked == true;
+            }
             s.FanHealthAlertsEnabled = ChkFanHealthAlerts.IsChecked == true;
             s.GpuDeltaAlertsEnabled = ChkGpuDeltaAlerts.IsChecked == true;
             s.GpuHotspotDeltaThresholdCelsius = (int)SldGpuDeltaThreshold.Value;
@@ -2874,11 +3075,42 @@ namespace CryoTray.Views
                 RefreshPowerProfileChoices();
                 RefreshFanAliasListSafely();
                 RefreshAutopilotWhitelist();
+            RefreshBgTrimExclusions();
                 RefreshDiskDriveListSafely();
                 RefreshHotkeyFeedback();
                 RefreshRamHotkeyFeedback();
                 UpdateSettingsSearchResults();
             }));
+        }
+
+        private void BtnOverlayPreset_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is not Button { Tag: string preset })
+            {
+                return;
+            }
+
+            _isBinding = true;
+            try
+            {
+                bool gaming = string.Equals(preset, "Gaming", StringComparison.Ordinal);
+                bool full = string.Equals(preset, "Full", StringComparison.Ordinal);
+
+                ChkOverlayCpuTemp.IsChecked = true;
+                ChkOverlayGpuTemp.IsChecked = true;
+                ChkOverlayCpuLoad.IsChecked = gaming || full;
+                ChkOverlayCpuClock.IsChecked = gaming || full;
+                ChkOverlayGpuLoad.IsChecked = gaming || full;
+                ChkOverlayShowRam.IsChecked = gaming || full;
+                ChkOverlayCpuPower.IsChecked = full;
+                ChkOverlayGpuPower.IsChecked = full;
+            }
+            finally
+            {
+                _isBinding = false;
+            }
+
+            SaveUiIntoSettings();
         }
 
         private void BtnTestAlert_Click(object sender, RoutedEventArgs e)
@@ -4146,6 +4378,7 @@ namespace CryoTray.Views
             SettingsService.Instance.Save();
             RefreshPowerProfileChoices();
             RefreshAutopilotWhitelist();
+            RefreshBgTrimExclusions();
         }
 
         private bool _isRefreshingExternalProfiles;
@@ -4162,6 +4395,7 @@ namespace CryoTray.Views
                 {
                     LoadPowerProfiles(settings);
                     RefreshAutopilotWhitelist();
+            RefreshBgTrimExclusions();
                 }
                 finally
                 {
@@ -4363,6 +4597,7 @@ namespace CryoTray.Views
             SettingsService.Instance.Save();
             RefreshPowerProfileChoices();
             RefreshAutopilotWhitelist();
+            RefreshBgTrimExclusions();
             if (fallbackApplied)
             {
                 PowerPlanService.Instance.RefreshActiveProfile();
@@ -4394,6 +4629,7 @@ namespace CryoTray.Views
             SettingsService.Instance.Save();
             RefreshPowerProfileChoices();
             RefreshAutopilotWhitelist();
+            RefreshBgTrimExclusions();
         }
 
         private void ExternalPlanColor_Click(object sender, RoutedEventArgs e)
@@ -4415,6 +4651,7 @@ namespace CryoTray.Views
                 entry.AccentColor = hex;
                 RefreshPowerProfileChoices();
                 RefreshAutopilotWhitelist();
+            RefreshBgTrimExclusions();
                 PowerPlanService.Instance.ReapplyActiveProfileValues();
             });
         }
@@ -4462,6 +4699,7 @@ namespace CryoTray.Views
             SettingsService.Instance.Save();
             RefreshPowerProfileChoices();
             RefreshAutopilotWhitelist();
+            RefreshBgTrimExclusions();
             PowerPlanService.Instance.ReapplyActiveProfileValues();
         }
 
@@ -4505,6 +4743,7 @@ namespace CryoTray.Views
             SettingsService.Instance.Save();
             RefreshPowerProfileChoices();
             RefreshAutopilotWhitelist();
+            RefreshBgTrimExclusions();
             if (resetPreferred || PowerPlanService.Instance.GetActiveSchemeGuid() == targetGuid)
             {
                 PowerPlanService.Instance.RefreshActiveProfile();
@@ -4552,6 +4791,7 @@ namespace CryoTray.Views
             SettingsService.Instance.Save();
             RefreshPowerProfileChoices();
             RefreshAutopilotWhitelist();
+            RefreshBgTrimExclusions();
             if (resetPreferred || PowerPlanService.Instance.GetActiveSchemeGuid() == targetGuid)
             {
                 PowerPlanService.Instance.RefreshActiveProfile();

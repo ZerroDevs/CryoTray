@@ -607,6 +607,13 @@
 
                 <!-- Action Icons -->
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <!-- Mini / Compact Dock Mode -->
+                    <Button x:Name="BtnMiniMode" Style="{StaticResource TitleActionBtn}" Click="BtnMiniMode_Click" ToolTip="{DynamicResource Main_TooltipMiniMode}" AutomationProperties.Name="{DynamicResource Main_TooltipMiniMode}">
+                        <Path x:Name="MiniModeIconPath" Data="M2,4 L14,4 L14,12 L2,12 Z M4,9 L12,9"
+                              Stroke="{DynamicResource IconBrush}" StrokeThickness="1.4"
+                              StrokeLineJoin="Round" Width="18" Height="18" Stretch="Uniform"/>
+                    </Button>
+
                     <!-- CPU Stress Test (Outline chip) -->
                     <Button x:Name="BtnStressTest" Style="{StaticResource TitleActionBtn}" Click="BtnStressTest_Click" ToolTip="{DynamicResource Main_TooltipStressTest}" AutomationProperties.Name="{DynamicResource Main_TooltipStressTest}">
                         <Grid Width="19" Height="19">
@@ -668,6 +675,10 @@
                                           IsCheckable="True"
                                           Tag="Diagnostics"
                                           Click="MenuToolsLayoutPreset_Click"/>
+                                <MenuItem x:Name="MenuToolsCompactDock"
+                                          Header="{DynamicResource Main_TooltipMiniMode}"
+                                          IsCheckable="True"
+                                          Click="BtnMiniMode_Click"/>
                                 <MenuItem x:Name="MenuToolsStartupManager"
                                           Header="{DynamicResource Main_ToolsStartupManager}"
                                           Click="MenuToolsStartupManager_Click"/>
@@ -709,11 +720,214 @@
                 </StackPanel>
             </Grid>
 
-            <!-- 1B. TOP NOTICES (PawnIO and update banner) -->
+            <!-- 1B. MINI DOCK BAR + TOP NOTICES -->
             <StackPanel Grid.Row="1">
+            <Border x:Name="MiniDockBar"
+                    Height="178"
+                    Background="{DynamicResource WindowBackgroundBrush}"
+                    BorderBrush="{DynamicResource DividerBrush}"
+                    BorderThickness="0,1,0,0"
+                    Padding="10,10,10,10"
+                    Visibility="Collapsed">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <!-- Row 0: CPU & GPU Live Chart Cards -->
+                    <Grid Grid.Row="0" Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="8"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+
+                        <!-- CPU Mini Card -->
+                        <Border Grid.Column="0"
+                                Background="{DynamicResource CardBackgroundBrush}"
+                                BorderBrush="{DynamicResource BorderStrongBrush}"
+                                BorderThickness="1"
+                                CornerRadius="5"
+                                ClipToBounds="True">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="2"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="*"/>
+                                </Grid.RowDefinitions>
+                                <Rectangle Grid.Row="0" Fill="{DynamicResource AccentBrush}"/>
+                                <Grid Grid.Row="1" Margin="9,6,9,4" FlowDirection="LeftToRight">
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="CPU" Foreground="{DynamicResource TextTitleBrush}" FontSize="10.5" FontWeight="Bold"/>
+                                        <TextBlock x:Name="TxtMiniCpuSub" Text="--% · --W" Foreground="{DynamicResource TextMutedBrush}" FontSize="9.5" Margin="0,1,0,0"/>
+                                    </StackPanel>
+                                    <TextBlock x:Name="TxtMiniCpuTemp"
+                                               Text="--°C"
+                                               Foreground="{DynamicResource TextPrimaryBrush}"
+                                               FontSize="20"
+                                               FontWeight="Light"
+                                               HorizontalAlignment="Right"
+                                               VerticalAlignment="Center"/>
+                                </Grid>
+                                <Border Grid.Row="2"
+                                        Background="{DynamicResource InsetBackgroundBrush}"
+                                        BorderBrush="{DynamicResource DividerBrush}"
+                                        BorderThickness="0,1,0,0">
+                                    <Grid>
+                                        <Canvas x:Name="MiniCpuChartCanvas"
+                                                FlowDirection="LeftToRight"
+                                                ClipToBounds="True"
+                                                Background="Transparent"
+                                                MouseMove="MiniCpuChartCanvas_MouseMove"
+                                                MouseLeave="MiniCpuChartCanvas_MouseLeave"/>
+                                        <Canvas x:Name="MiniCpuChartHoverCanvas"
+                                                FlowDirection="LeftToRight"
+                                                ClipToBounds="True"
+                                                IsHitTestVisible="False"/>
+                                    </Grid>
+                                </Border>
+                            </Grid>
+                        </Border>
+
+                        <!-- GPU Mini Card -->
+                        <Border Grid.Column="2"
+                                Background="{DynamicResource CardBackgroundBrush}"
+                                BorderBrush="{DynamicResource BorderStrongBrush}"
+                                BorderThickness="1"
+                                CornerRadius="5"
+                                ClipToBounds="True">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="2"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="*"/>
+                                </Grid.RowDefinitions>
+                                <Rectangle Grid.Row="0" Fill="#7CB342"/>
+                                <Grid Grid.Row="1" Margin="9,6,9,4" FlowDirection="LeftToRight">
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="GPU" Foreground="{DynamicResource TextTitleBrush}" FontSize="10.5" FontWeight="Bold"/>
+                                        <TextBlock x:Name="TxtMiniGpuSub" Text="--% · --W" Foreground="{DynamicResource TextMutedBrush}" FontSize="9.5" Margin="0,1,0,0"/>
+                                    </StackPanel>
+                                    <TextBlock x:Name="TxtMiniGpuTemp"
+                                               Text="--°C"
+                                               Foreground="{DynamicResource TextPrimaryBrush}"
+                                               FontSize="20"
+                                               FontWeight="Light"
+                                               HorizontalAlignment="Right"
+                                               VerticalAlignment="Center"/>
+                                </Grid>
+                                <Border Grid.Row="2"
+                                        Background="{DynamicResource InsetBackgroundBrush}"
+                                        BorderBrush="{DynamicResource DividerBrush}"
+                                        BorderThickness="0,1,0,0">
+                                    <Grid>
+                                        <Canvas x:Name="MiniGpuChartCanvas"
+                                                FlowDirection="LeftToRight"
+                                                ClipToBounds="True"
+                                                Background="Transparent"
+                                                MouseMove="MiniGpuChartCanvas_MouseMove"
+                                                MouseLeave="MiniGpuChartCanvas_MouseLeave"/>
+                                        <Canvas x:Name="MiniGpuChartHoverCanvas"
+                                                FlowDirection="LeftToRight"
+                                                ClipToBounds="True"
+                                                IsHitTestVisible="False"/>
+                                    </Grid>
+                                </Border>
+                            </Grid>
+                        </Border>
+                    </Grid>
+
+                    <!-- Row 1: RAM Bar + Cooling Toggle + Expand -->
+                    <Border Grid.Row="1"
+                            Background="{DynamicResource CardBackgroundBrush}"
+                            BorderBrush="{DynamicResource BorderStrongBrush}"
+                            BorderThickness="1"
+                            CornerRadius="5"
+                            Padding="10,7">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+
+                            <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,10,0" FlowDirection="LeftToRight">
+                                <Grid Margin="0,0,0,4">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBlock Text="RAM" Foreground="{DynamicResource TextTitleBrush}" FontSize="10.5" FontWeight="Bold" Margin="0,0,6,0"/>
+                                        <TextBlock x:Name="TxtMiniRamRatio" Text="-- / -- GB" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="10.5" VerticalAlignment="Center"/>
+                                        <TextBlock x:Name="TxtMiniTotalPower" Text="" Foreground="{DynamicResource TextMutedBrush}" FontSize="9.5" FlowDirection="LeftToRight" VerticalAlignment="Center" Margin="8,0,0,0" Visibility="Collapsed"/>
+                                    </StackPanel>
+                                    <TextBlock x:Name="TxtMiniRamPercent" Text="--%" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="10.5" FontWeight="SemiBold" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                                </Grid>
+                                <Border Height="4" Background="{DynamicResource CardAltBackgroundBrush}" CornerRadius="2" ClipToBounds="True">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition x:Name="MiniRamBarInUseCol" Width="0*"/>
+                                            <ColumnDefinition x:Name="MiniRamBarStandbyCol" Width="0*"/>
+                                            <ColumnDefinition x:Name="MiniRamBarFreeCol" Width="1*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Rectangle Grid.Column="0" Fill="{DynamicResource RamAccentBrush}"/>
+                                        <Rectangle Grid.Column="1" Fill="#546E7A"/>
+                                        <Rectangle Grid.Column="2" Fill="{DynamicResource CardAltBackgroundBrush}"/>
+                                    </Grid>
+                                </Border>
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button x:Name="BtnMiniOptimizeRam"
+                                        Width="26" Height="26"
+                                        Margin="0,0,6,0"
+                                        Click="BtnOptimizeRam_Click"
+                                        MouseRightButtonUp="BtnMiniOptimizeRam_MouseRightButtonUp"
+                                        ToolTip="{DynamicResource Ram_OptimizeButtonTooltip}"
+                                        Cursor="Hand"
+                                        Background="{DynamicResource InputBackgroundBrush}"
+                                        BorderBrush="{DynamicResource BorderSubtleBrush}"
+                                        BorderThickness="1"
+                                        FocusVisualStyle="{x:Null}"
+                                        AutomationProperties.Name="{DynamicResource Ram_OptimizeAutomation}">
+                                    <Path Data="M10.5,1.5 L7.2,6.2 L4.5,6.2 L2.5,12.5 L6.8,12.5 L7.5,10.2 L8.3,12.5 L11.5,12.5 L9.8,6.2 L12,3 Z M4.6,7.6 L9.3,7.6"
+                                          Stroke="{DynamicResource TextPrimaryBrush}"
+                                          StrokeThickness="1.2"
+                                          StrokeLineJoin="Round"
+                                          StrokeStartLineCap="Round"
+                                          StrokeEndLineCap="Round"
+                                          Width="13" Height="13" Stretch="Uniform"
+                                          HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Button>
+                                <Button x:Name="BtnMiniCoolingToggle"
+                                        Click="BtnCoolingToggle_Click"
+                                        Style="{StaticResource UpdateBannerButtonStyle}"
+                                        Background="{DynamicResource AccentButtonBrush}"
+                                        Foreground="{DynamicResource AccentButtonTextBrush}"
+                                        BorderBrush="Transparent"
+                                        Padding="10,5"
+                                        FontSize="10.5"
+                                        FontWeight="SemiBold"
+                                        Margin="0,0,6,0"
+                                        Cursor="Hand">
+                                    <TextBlock x:Name="TxtMiniCoolingState" Text="{DynamicResource Main_MiniCoolingOn}"/>
+                                </Button>
+                                <Button x:Name="BtnMiniExpand"
+                                        Click="BtnMiniMode_Click"
+                                        Style="{StaticResource TitleActionBtn}"
+                                        Width="26" Height="26"
+                                        ToolTip="{DynamicResource Main_TooltipExpandMode}"
+                                        AutomationProperties.Name="{DynamicResource Main_TooltipExpandMode}">
+                                    <Path Data="M3,7 L8,2 L13,7 M3,13 L13,13"
+                                          Stroke="{DynamicResource IconBrush}" StrokeThickness="1.4"
+                                          StrokeLineJoin="Round" Width="13" Height="13" Stretch="Uniform"/>
+                                </Button>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                </Grid>
+            </Border>
             <Border x:Name="UpdateSuccessBanner"
-                    Height="44"
-                    Background="#B31E4A2A"
+                    MinHeight="44"
+                    Padding="0,8"
+                    Background="#CC1A3D24"
                     BorderBrush="#663FAE5A"
                     BorderThickness="0,0,0,1"
                     Visibility="Collapsed">
@@ -725,6 +939,7 @@
                     </Grid.ColumnDefinitions>
                     <Path Grid.Column="0"
                           Data="M1,6 L5,10 L11,2"
+                          FlowDirection="LeftToRight"
                           Stroke="#7EDB8A"
                           StrokeThickness="1.8"
                           StrokeStartLineCap="Round"
@@ -732,22 +947,31 @@
                           Width="13"
                           Height="13"
                           Stretch="Uniform"
-                          VerticalAlignment="Center"
-                          Margin="0,0,8,0"/>
-                    <TextBlock x:Name="TxtUpdateSuccess"
-                               Grid.Column="1"
-                               Foreground="#E6FFFFFF"
-                               FontSize="11.5"
-                               VerticalAlignment="Center"
-                               TextTrimming="CharacterEllipsis"
-                               AutomationProperties.LiveSetting="Assertive"/>
+                          VerticalAlignment="Top"
+                          Margin="0,3,9,0"/>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock x:Name="TxtUpdateSuccess"
+                                   Foreground="#F5FFFFFF"
+                                   FontSize="11.5"
+                                   FontWeight="SemiBold"
+                                   TextWrapping="Wrap"
+                                   AutomationProperties.LiveSetting="Assertive"/>
+                        <TextBlock x:Name="TxtUpdateSuccessDetails"
+                                   Foreground="#D0FFFFFF"
+                                   FontSize="10.5"
+                                   LineHeight="16"
+                                   Margin="0,3,0,0"
+                                   TextWrapping="Wrap"
+                                   Visibility="Collapsed"/>
+                    </StackPanel>
                     <Button x:Name="BtnUpdateSuccessClose"
                             Grid.Column="2"
                             Click="BtnUpdateSuccessClose_Click"
                             Style="{StaticResource UpdateBannerCloseStyle}"
                             Width="24"
                             Height="24"
-                            VerticalAlignment="Center"
+                            VerticalAlignment="Top"
+                            Margin="6,-1,0,0"
                             ToolTip="{DynamicResource Update_SuccessClose}"
                             AutomationProperties.Name="{DynamicResource Update_SuccessClose}">
                         <Path Data="M2,2 L10,10 M10,2 L2,10"
@@ -1745,7 +1969,16 @@
                                     <Path Data="M3,6 L17,6 L17,13 L3,13 Z M5,13 L5,16 M8,13 L8,16 M12,13 L12,16 M15,13 L15,16 M6,8 L8,8 L8,11 L6,11 Z M11,8 L14,8 L14,11 L11,11 Z"
                                           Stroke="{DynamicResource TextTitleBrush}" StrokeThickness="1.2" StrokeLineJoin="Round" Stretch="Uniform" Width="18" Height="18" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                 </Grid>
-                                <TextBlock Text="{DynamicResource Main_LabelRam}" Foreground="{DynamicResource TextTitleBrush}" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="{DynamicResource Main_LabelRam}" Foreground="{DynamicResource TextTitleBrush}" FontSize="12.5" FontWeight="SemiBold"/>
+                                    <TextBlock x:Name="TxtRamStandbySub"
+                                               Text=""
+                                               Foreground="{DynamicResource TextMutedBrush}"
+                                               FontSize="9.5"
+                                               FlowDirection="LeftToRight"
+                                               TextTrimming="CharacterEllipsis"
+                                               Visibility="Collapsed"/>
+                                </StackPanel>
                             </StackPanel>
 
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" FlowDirection="LeftToRight">
@@ -1874,6 +2107,38 @@
                                                 </Grid>
 
                                                 <Rectangle Height="1" Fill="{DynamicResource DividerBrush}" Margin="0,0,0,6"/>
+                                                <StackPanel x:Name="PnlTipTopProcesses" Margin="0,0,0,6" Visibility="Collapsed">
+                                                    <Button x:Name="BtnToggleTopProcesses"
+                                                            Click="BtnToggleTopProcesses_Click"
+                                                            Background="Transparent"
+                                                            BorderThickness="0"
+                                                            Padding="0"
+                                                            HorizontalContentAlignment="Stretch"
+                                                            Cursor="Hand"
+                                                            FocusVisualStyle="{x:Null}">
+                                                        <Grid>
+                                                            <TextBlock Text="{DynamicResource Ram_TopProcessesTitle}"
+                                                                       Foreground="{DynamicResource TextSecondaryBrush}"
+                                                                       FontSize="10.5"
+                                                                       FontWeight="SemiBold"
+                                                                       VerticalAlignment="Center"/>
+                                                            <TextBlock x:Name="TxtTopProcessesChevron"
+                                                                       Text="▾"
+                                                                       Foreground="{DynamicResource TextMutedBrush}"
+                                                                       FontSize="10.5"
+                                                                       HorizontalAlignment="Right"
+                                                                       VerticalAlignment="Center"/>
+                                                        </Grid>
+                                                    </Button>
+                                                    <TextBlock x:Name="TxtTipTopProcesses"
+                                                               Text=""
+                                                               Foreground="{DynamicResource TextPrimaryBrush}"
+                                                               FontSize="10.5"
+                                                               FlowDirection="LeftToRight"
+                                                               Margin="0,3,0,0"
+                                                               LineHeight="15"/>
+                                                    <Rectangle Height="1" Fill="{DynamicResource DividerBrush}" Margin="0,6,0,0"/>
+                                                </StackPanel>
                                                 <TextBlock x:Name="TxtTipFooter"
                                                            Text="{DynamicResource Ram_FooterHint}"
                                                            Foreground="{DynamicResource TextDimBrush}"
@@ -2106,6 +2371,7 @@
                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                     <Path x:Name="RamCheckIcon"
                                           Data="M2,7 L5.5,10.5 L12,3.5"
+                                          FlowDirection="LeftToRight"
                                           Stroke="{DynamicResource RamAccentBrush}"
                                           StrokeThickness="1.7"
                                           StrokeLineJoin="Round"
@@ -2288,6 +2554,22 @@
                                                VerticalAlignment="Center"
                                                Margin="8,0,0,0"
                                                Visibility="Collapsed"/>
+                                    <Button x:Name="BtnToggleGpuDetails"
+                                            Click="BtnToggleGpuDetails_Click"
+                                            Background="Transparent"
+                                            BorderThickness="0"
+                                            Padding="5,0"
+                                            Margin="4,0,0,0"
+                                            VerticalAlignment="Center"
+                                            Cursor="Hand"
+                                            ToolTip="{DynamicResource Main_TooltipGpuDetailsToggle}"
+                                            AutomationProperties.Name="{DynamicResource Main_TooltipGpuDetailsToggle}">
+                                        <TextBlock x:Name="TxtGpuDetailsChevron"
+                                                   Text="▾"
+                                                   Foreground="{DynamicResource TextMutedBrush}"
+                                                   FontSize="10.5"
+                                                   VerticalAlignment="Center"/>
+                                    </Button>
                                 </StackPanel>
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,1,0,0">
                                     <TextBlock x:Name="TxtGpuTemp"

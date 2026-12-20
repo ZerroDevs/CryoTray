@@ -300,7 +300,7 @@ namespace CryoTray.Services
                 .ToList();
         }
 
-        public int ExportCsv(string filePath, int days = MaxDays)
+        public int ExportCsv(string filePath, int days = MaxDays, DateTime? utcNow = null)
         {
             if (string.IsNullOrWhiteSpace(filePath))
             {
@@ -308,7 +308,7 @@ namespace CryoTray.Services
             }
 
             int clampedDays = Math.Clamp(days, 1, MaxDays);
-            DateTime now = DateTime.UtcNow;
+            DateTime now = utcNow ?? DateTime.UtcNow;
             DateTime cutoff = now.AddDays(-clampedDays);
             List<HistoryBucket> buckets;
             lock (_sync)
