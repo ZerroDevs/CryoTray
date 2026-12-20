@@ -40,7 +40,7 @@ namespace CryoTray.Tests
             {
                 var tracker = new TelemetryDemandTracker();
                 Assert(tracker.Current == TelemetryDemand.None, "initial demand");
-                Assert(TelemetryPollPolicy.GetInterval(tracker.Current) == TimeSpan.FromSeconds(3), "idle interval");
+                Assert(TelemetryPollPolicy.GetInterval(tracker.Current) == TimeSpan.FromSeconds(10), "idle interval");
 
                 using (tracker.Acquire("dashboard", TelemetryDemand.Dashboard))
                 {
@@ -57,10 +57,10 @@ namespace CryoTray.Tests
 
                 using (tracker.Acquire("tray", TelemetryDemand.Tray))
                 {
-                    Assert(TelemetryPollPolicy.GetInterval(tracker.Current) == TimeSpan.FromSeconds(2), "tray interval");
+                    Assert(TelemetryPollPolicy.GetInterval(tracker.Current) == TimeSpan.FromSeconds(5), "tray interval");
                 }
 
-                Assert(TelemetryPollPolicy.GetInterval(TelemetryDemand.None) == TimeSpan.FromSeconds(3), "none interval");
+                Assert(TelemetryPollPolicy.GetInterval(TelemetryDemand.None) == TimeSpan.FromSeconds(10), "none interval");
                 Assert(TelemetryPollPolicy.ShouldReadStorage(TelemetryDemand.Dashboard), "dashboard storage");
                 Assert(!TelemetryPollPolicy.ShouldReadStorage(TelemetryDemand.Tray), "tray storage");
                 Assert(TelemetryPollPolicy.ShouldReadFans(TelemetryDemand.Alerts), "alert fans");
@@ -70,15 +70,15 @@ namespace CryoTray.Tests
                 Assert(TelemetryPollPolicy.IsStorageRefreshDue(
                     DateTime.MinValue, now, TelemetryDemand.Dashboard), "first storage");
                 Assert(!TelemetryPollPolicy.IsStorageRefreshDue(
-                    now.AddSeconds(-5), now, TelemetryDemand.Dashboard), "storage 5s");
+                    now.AddSeconds(-15), now, TelemetryDemand.Dashboard), "storage 15s");
                 Assert(TelemetryPollPolicy.IsStorageRefreshDue(
-                    now.AddSeconds(-11), now, TelemetryDemand.Dashboard), "storage 11s");
+                    now.AddSeconds(-31), now, TelemetryDemand.Dashboard), "storage 31s");
                 Assert(!TelemetryPollPolicy.IsStorageRefreshDue(
-                    now.AddSeconds(-11), now, TelemetryDemand.Alerts), "alert storage 11s");
-                Assert(TelemetryPollPolicy.IsStorageRefreshDue(
                     now.AddSeconds(-31), now, TelemetryDemand.Alerts), "alert storage 31s");
+                Assert(TelemetryPollPolicy.IsStorageRefreshDue(
+                    now.AddSeconds(-61), now, TelemetryDemand.Alerts), "alert storage 61s");
                 Assert(!TelemetryPollPolicy.IsStorageRefreshDue(
-                    now.AddSeconds(-31), now, TelemetryDemand.Tray), "tray storage 31s");
+                    now.AddSeconds(-61), now, TelemetryDemand.Tray), "tray storage 61s");
 
                 tracker.SetBaseline(TelemetryDemand.Tray);
                 var first = tracker.Acquire("window", TelemetryDemand.Settings);

@@ -7309,9 +7309,9 @@ namespace CryoTray.Tests
 
                 // 2. Granular TempAlerts avoids storage/fan polling while keeping Alerts backwards-compatible.
                 var tempOnlyDemand = TelemetryDemand.Tray | TelemetryDemand.TempAlerts;
-                if (TelemetryPollPolicy.GetInterval(tempOnlyDemand) != TimeSpan.FromSeconds(2))
+                if (TelemetryPollPolicy.GetInterval(tempOnlyDemand) != TimeSpan.FromSeconds(5))
                 {
-                    throw new Exception("TempAlerts must stay on 2s background cadence.");
+                    throw new Exception("TempAlerts must stay on 5s background cadence.");
                 }
                 if (TelemetryPollPolicy.ShouldReadStorage(tempOnlyDemand) || TelemetryPollPolicy.ShouldReadFans(tempOnlyDemand))
                 {

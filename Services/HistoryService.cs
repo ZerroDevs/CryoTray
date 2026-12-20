@@ -32,6 +32,9 @@ namespace CryoTray.Services
         private readonly string _folder;
         private readonly string _filePath;
         private readonly SortedDictionary<DateTime, HistoryBucket> _buckets = new();
+        private readonly List<string> _pendingLines = new();
+        private static readonly TimeSpan DiskFlushInterval = TimeSpan.FromMinutes(10);
+        private DateTime _lastDiskFlushUtc = DateTime.UtcNow;
         private HistoryBucket? _openBucket;
         private DateTime _openBucketStart;
         private DateTime _lastObserveUtc;
@@ -216,7 +219,7 @@ namespace CryoTray.Services
         {
             lock (_sync)
             {
-                FlushOpenLocked();
+                FlushOpenLocked(forceWrite: true);
             }
         }
 
@@ -454,9 +457,21 @@ namespace CryoTray.Services
             };
         }
 
-        private void FlushOpenLocked()
+        private void FlushOpenLocked(bool forceWrite = false)
         {
-            if (_openBucket == null || !_openDirty)
+            if (_openBucket != null && _openDirty)
+            {
+                _pendingLines.Add(JsonSerializer.Serialize(_openBucket, JsonOptions));
+                _openDirty = false;
+            }
+
+            if (_pendingLines.Count == 0)
+            {
+                return;
+            }
+
+            DateTime now = DateTime.UtcNow;
+            if (!forceWrite && now - _lastDiskFlushUtc < DiskFlushInterval)
             {
                 return;
             }
@@ -464,14 +479,13 @@ namespace CryoTray.Services
             try
             {
                 Directory.CreateDirectory(_folder);
-                string line = JsonSerializer.Serialize(_openBucket, JsonOptions);
-                File.AppendAllText(_filePath, line + Environment.NewLine, Utf8NoBom);
+                File.AppendAllText(_filePath, string.Join(Environment.NewLine, _pendingLines) + Environment.NewLine, Utf8NoBom);
+                _pendingLines.Clear();
+                _lastDiskFlushUtc = now;
             }
             catch
             {
             }
-
-            _openDirty = false;
         }
 
         private void Load()

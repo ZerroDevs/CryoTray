@@ -48,8 +48,8 @@ namespace CryoTray.Services
             }
 
             return (demand & BackgroundDemand) != 0
-                ? TimeSpan.FromSeconds(2)
-                : TimeSpan.FromSeconds(3);
+                ? TimeSpan.FromSeconds(5)
+                : TimeSpan.FromSeconds(10);
         }
 
         public static bool ShouldReadStorage(TelemetryDemand demand) =>
@@ -59,7 +59,7 @@ namespace CryoTray.Services
             (demand & FanDemand) != 0;
 
         public static TimeSpan GetStorageRefreshInterval(TelemetryDemand demand) =>
-            IsInteractive(demand) ? TimeSpan.FromSeconds(10) : TimeSpan.FromSeconds(30);
+            IsInteractive(demand) ? TimeSpan.FromSeconds(30) : TimeSpan.FromSeconds(60);
 
         public static bool IsStorageRefreshDue(
             DateTime lastRefreshUtc,
