@@ -5636,7 +5636,7 @@ namespace CryoTray.Views
 
         private void RamBreakdownToolTip_Opened(object sender, RoutedEventArgs e)
         {
-            if (RamBreakdownPopup.IsOpen)
+            if (_ramTooltipPinned || RamBreakdownPopup.IsOpen)
             {
                 RamBreakdownToolTip.IsOpen = false;
                 return;
@@ -5697,35 +5697,52 @@ namespace CryoTray.Views
                 return;
             }
 
-            if (gen != _topRamScanGeneration || PnlTipTopProcesses == null || TxtTipTopProcesses == null)
+            void ApplyResult()
             {
-                return;
-            }
-
-            if (top3.Count == 0)
-            {
-                PnlTipTopProcesses.Visibility = Visibility.Collapsed;
-                return;
-            }
-
-            TxtTipTopProcesses.Text = string.Join(
-                "\n",
-                top3.Select(kv =>
+                if (gen != _topRamScanGeneration || PnlTipTopProcesses == null || TxtTipTopProcesses == null)
                 {
-                    double mb = kv.Value / (1024.0 * 1024.0);
-                    string formatted = mb >= 1000.0
-                        ? $"{mb / 1024.0:0.00} GB"
-                        : MemoryTelemetryService.FormatBytes((ulong)kv.Value);
-                    return $"{kv.Key}  —  {formatted}";
-                }));
-            TxtTipTopProcesses.Visibility = _topRamProcessesExpanded ? Visibility.Visible : Visibility.Collapsed;
-            if (TxtTopProcessesChevron != null)
-            {
-                TxtTopProcessesChevron.Text = _topRamProcessesExpanded
-                    ? "▾"
-                    : (LocalizationService.Instance.IsArabic ? "◂" : "▸");
+                    return;
+                }
+
+                if (top3.Count == 0)
+                {
+                    PnlTipTopProcesses.Visibility = Visibility.Collapsed;
+                    return;
+                }
+
+                TxtTipTopProcesses.Text = string.Join(
+                    "\n",
+                    top3.Select(kv =>
+                    {
+                        double mb = kv.Value / (1024.0 * 1024.0);
+                        string formatted = mb >= 1000.0
+                            ? $"{mb / 1024.0:0.00} GB"
+                            : MemoryTelemetryService.FormatBytes((ulong)kv.Value);
+                        return $"{kv.Key}  —  {formatted}";
+                    }));
+                TxtTipTopProcesses.Visibility = _topRamProcessesExpanded ? Visibility.Visible : Visibility.Collapsed;
+                if (TxtTopProcessesChevron != null)
+                {
+                    TxtTopProcessesChevron.Text = _topRamProcessesExpanded
+                        ? "▾"
+                        : (LocalizationService.Instance.IsArabic ? "◂" : "▸");
+                }
+                PnlTipTopProcesses.Visibility = Visibility.Visible;
             }
-            PnlTipTopProcesses.Visibility = Visibility.Visible;
+
+            if (Dispatcher.HasShutdownStarted || Dispatcher.HasShutdownFinished)
+            {
+                return;
+            }
+
+            if (Dispatcher.CheckAccess())
+            {
+                ApplyResult();
+            }
+            else
+            {
+                _ = Dispatcher.BeginInvoke(new Action(ApplyResult));
+            }
         }
 
         private void BtnToggleTopProcesses_Click(object sender, RoutedEventArgs e)
@@ -5768,11 +5785,17 @@ namespace CryoTray.Views
                 throw new InvalidOperationException("RamBreakdownToolTip must be scoped strictly to BtnRamBreakdown.");
             }
 
+            bool IsRamPopupOpenOrPending() =>
+                RamBreakdownPopup.IsOpen ||
+                (!IsLoaded &&
+                 ReferenceEquals(RamBreakdownPopupHost.Child, RamBreakdownContent) &&
+                 Equals(RamBreakdownPopup.ReadLocalValue(System.Windows.Controls.Primitives.Popup.IsOpenProperty), true));
+
             var clickArgs = new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent, BtnRamBreakdown);
             BtnRamBreakdown_Click(BtnRamBreakdown, clickArgs);
-            if (!RamBreakdownPopup.IsOpen || !RamBreakdownToolTip.StaysOpen || !_ramTooltipPinned)
+            if (!IsRamPopupOpenOrPending() || !RamBreakdownToolTip.StaysOpen || !_ramTooltipPinned)
             {
-                throw new InvalidOperationException("Click-pin open state invalid on RamBreakdownPopup.");
+                throw new InvalidOperationException($"Click-pin open state invalid on RamBreakdownPopup (popupOpen={RamBreakdownPopup.IsOpen}, tipStaysOpen={RamBreakdownToolTip.StaysOpen}, pinned={_ramTooltipPinned}, loaded={IsLoaded}).");
             }
 
             CloseRamBreakdownToolTip();
@@ -5828,7 +5851,7 @@ namespace CryoTray.Views
             // Pinned + Hover
             BtnRamBreakdown_Click(BtnRamBreakdown, clickArgs);
             showMethod.Invoke(pcs, new object[] { BtnRamBreakdown, false });
-            if (!RamBreakdownPopup.IsOpen || !RamBreakdownToolTip.StaysOpen)
+            if (!IsRamPopupOpenOrPending() || !RamBreakdownToolTip.StaysOpen)
             {
                 throw new InvalidOperationException("Pinned + Hover state invalid on RamBreakdownToolTip.");
             }

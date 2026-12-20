@@ -2229,7 +2229,7 @@
                                        PlacementTarget="{Binding ElementName=BtnRamBreakdown}"
                                        VerticalOffset="-6"
                                        PopupAnimation="Fade"
-                                       StaysOpen="False"
+                                       StaysOpen="True"
                                        Closed="RamBreakdownPopup_Closed">
                                     <Border x:Name="RamBreakdownPopupHost"
                                             Background="{DynamicResource MenuBackgroundBrush}"
