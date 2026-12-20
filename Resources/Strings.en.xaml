@@ -938,8 +938,11 @@ Cooling Mode on</sys:String>
     <sys:String x:Key="History_ScorecardCopy">Copy</sys:String>
     <sys:String x:Key="History_ScorecardCopied">Scorecard copied to clipboard.</sys:String>
     <sys:String x:Key="History_ScorecardExportPng">Export PNG</sys:String>
+    <sys:String x:Key="History_ScorecardCopyPng">Copy PNG</sys:String>
+    <sys:String x:Key="History_ScorecardPngCopied">Share card PNG copied to clipboard.</sys:String>
     <sys:String x:Key="History_ScorecardExportTitle">Export CryoTray Share Card</sys:String>
-    <sys:String x:Key="History_ScorecardExported">Share card saved: {0}</sys:String>
+    <sys:String x:Key="History_ScorecardExported">Share card saved &amp; copied: {0}</sys:String>
+    <sys:String x:Key="History_ScorecardOpenFolder">Open folder</sys:String>
     <sys:String x:Key="History_ScorecardExportFailed">Export failed: {0}</sys:String>
     <sys:String x:Key="History_ScorecardSub">{0} min · {1} cleanups · {2}</sys:String>
     <sys:String x:Key="History_ScorecardRamFreed">RAM Freed</sys:String>

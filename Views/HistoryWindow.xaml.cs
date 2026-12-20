@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Threading.Tasks;
@@ -18,6 +19,7 @@ namespace CryoTray.Views
     public partial class HistoryWindow : Window
     {
         private HistoryReport? _report;
+        private string? _lastExportedPngPath;
         private bool _isLoading;
         private bool _isClosed;
 
@@ -364,9 +366,47 @@ namespace CryoTray.Views
             }
         }
 
+        private RenderTargetBitmap RenderShareCardBitmap(GameSessionRecord session)
+        {
+            bool isFahrenheit = SettingsService.Instance.Current.TemperatureUnit == "Fahrenheit";
+            FrameworkElement card = BuildShareCardElement(session, isFahrenheit);
+            const int width = 1200;
+            const int height = 630;
+            var size = new Size(width, height);
+            card.Measure(size);
+            card.Arrange(new Rect(size));
+            card.UpdateLayout();
+
+            var rtb = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
+            rtb.Render(card);
+            rtb.Freeze();
+            return rtb;
+        }
+
+        private void BtnCopyShareCardPng_Click(object sender, RoutedEventArgs e)
+        {
+            var sessions = GameSessionHistoryService.Instance.GetRecentSessions();
+            if (sessions.Count == 0)
+            {
+                return;
+            }
+
+            try
+            {
+                RenderTargetBitmap rtb = RenderShareCardBitmap(sessions[0]);
+                Clipboard.SetImage(rtb);
+                TxtStatus.Text = LocalizationService.Get("History_ScorecardPngCopied");
+            }
+            catch (Exception ex)
+            {
+                TxtStatus.Text = LocalizationService.Format("History_ScorecardExportFailed", ex.Message);
+            }
+        }
+
         private void BtnExportShareCard_Click(object sender, RoutedEventArgs e)
         {
-            if (ScorecardBorder.Visibility != Visibility.Visible)
+            var sessions = GameSessionHistoryService.Instance.GetRecentSessions();
+            if (sessions.Count == 0)
             {
                 return;
             }
@@ -386,16 +426,27 @@ namespace CryoTray.Views
 
             try
             {
-                ScorecardBorder.UpdateLayout();
-                int width = Math.Max(1, (int)Math.Ceiling(ScorecardBorder.ActualWidth * 2));
-                int height = Math.Max(1, (int)Math.Ceiling(ScorecardBorder.ActualHeight * 2));
-                var rtb = new RenderTargetBitmap(width, height, 192, 192, PixelFormats.Pbgra32);
-                rtb.Render(ScorecardBorder);
+                RenderTargetBitmap rtb = RenderShareCardBitmap(sessions[0]);
                 var encoder = new PngBitmapEncoder();
                 encoder.Frames.Add(BitmapFrame.Create(rtb));
                 using (var fs = File.Create(dialog.FileName))
                 {
                     encoder.Save(fs);
+                }
+
+                try
+                {
+                    Clipboard.SetImage(rtb);
+                }
+                catch
+                {
+                    // Ignore transient clipboard lock errors; the PNG file is already saved.
+                }
+
+                _lastExportedPngPath = dialog.FileName;
+                if (BtnOpenExportFolder != null)
+                {
+                    BtnOpenExportFolder.Visibility = Visibility.Visible;
                 }
 
                 TxtStatus.Text = LocalizationService.Format("History_ScorecardExported", System.IO.Path.GetFileName(dialog.FileName));
@@ -404,6 +455,202 @@ namespace CryoTray.Views
             {
                 TxtStatus.Text = LocalizationService.Format("History_ScorecardExportFailed", ex.Message);
             }
+        }
+
+        private void BtnOpenExportFolder_Click(object sender, RoutedEventArgs e)
+        {
+            if (string.IsNullOrWhiteSpace(_lastExportedPngPath) || !File.Exists(_lastExportedPngPath))
+            {
+                return;
+            }
+
+            try
+            {
+                Process.Start(new ProcessStartInfo
+                {
+                    FileName = "explorer.exe",
+                    Arguments = $"/select,\"{_lastExportedPngPath}\"",
+                    UseShellExecute = true
+                });
+            }
+            catch (Exception ex)
+            {
+                TxtStatus.Text = ex.Message;
+            }
+        }
+
+        private static FrameworkElement BuildShareCardElement(GameSessionRecord s, bool isFahrenheit)
+        {
+            var bgBrush = new LinearGradientBrush(
+                Color.FromRgb(0x0D, 0x11, 0x17),
+                Color.FromRgb(0x0F, 0x17, 0x24),
+                new Point(0, 0),
+                new Point(1, 1));
+            var borderBrush = new SolidColorBrush(Color.FromRgb(0x26, 0x31, 0x42));
+            var cardBg = new SolidColorBrush(Color.FromArgb(0x26, 0xFF, 0xFF, 0xFF));
+            var cardBorder = new SolidColorBrush(Color.FromArgb(0x1E, 0xFF, 0xFF, 0xFF));
+            var accentCyan = new SolidColorBrush(Color.FromRgb(0x38, 0xBD, 0xF8));
+            var accentGreen = new SolidColorBrush(Color.FromRgb(0x4A, 0xDE, 0x80));
+            var accentPurple = new SolidColorBrush(Color.FromRgb(0xA7, 0x8B, 0xFA));
+            var textPrimary = new SolidColorBrush(Color.FromRgb(0xF8, 0xFA, 0xFC));
+            var textSecondary = new SolidColorBrush(Color.FromRgb(0x94, 0xA3, 0xB8));
+            var textMuted = new SolidColorBrush(Color.FromRgb(0x64, 0x74, 0x8B));
+            var badgeText = new SolidColorBrush(Color.FromRgb(0x09, 0x11, 0x1A));
+
+            var root = new Border
+            {
+                Width = 1200,
+                Height = 630,
+                Background = bgBrush,
+                BorderBrush = borderBrush,
+                BorderThickness = new Thickness(2),
+                CornerRadius = new CornerRadius(24),
+                Padding = new Thickness(60, 50, 60, 44),
+                FlowDirection = FlowDirection.LeftToRight
+            };
+
+            var grid = new Grid();
+            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+            // Top bar
+            var topGrid = new Grid();
+            var brandRow = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            brandRow.Children.Add(new Border
+            {
+                Background = accentCyan,
+                CornerRadius = new CornerRadius(8),
+                Padding = new Thickness(14, 6, 14, 6),
+                Child = new TextBlock { Text = "CryoTray", Foreground = badgeText, FontSize = 18, FontWeight = FontWeights.Bold }
+            });
+            var ver = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version;
+            string versionTag = ver != null ? $"v{ver.Major}.{ver.Minor}.{ver.Build}" : "v0.0.116";
+            brandRow.Children.Add(new TextBlock
+            {
+                Text = $"{versionTag}  ·  Post-Game Snapshot",
+                Foreground = textSecondary,
+                FontSize = 18,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(12, 0, 0, 0)
+            });
+            topGrid.Children.Add(brandRow);
+            topGrid.Children.Add(new TextBlock
+            {
+                Text = $"{s.EndedUtc.ToLocalTime():yyyy-MM-dd HH:mm}",
+                Foreground = textMuted,
+                FontSize = 16,
+                HorizontalAlignment = HorizontalAlignment.Right,
+                VerticalAlignment = VerticalAlignment.Center
+            });
+            Grid.SetRow(topGrid, 0);
+            grid.Children.Add(topGrid);
+
+            // Center content
+            var center = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            center.Children.Add(new TextBlock
+            {
+                Text = "GAME SESSION REPORT",
+                Foreground = textMuted,
+                FontSize = 14,
+                FontWeight = FontWeights.SemiBold
+            });
+            string displayGame = string.IsNullOrWhiteSpace(s.GameName)
+                ? "Game"
+                : char.ToUpper(s.GameName[0], CultureInfo.InvariantCulture) + s.GameName[1..];
+            center.Children.Add(new TextBlock
+            {
+                Text = $"{displayGame}  ·  {s.DurationMinutes:0.0} min  ·  {s.CleanupCount} cleanups",
+                Foreground = textPrimary,
+                FontSize = 42,
+                FontWeight = FontWeights.Bold,
+                Margin = new Thickness(0, 6, 0, 6)
+            });
+            var specParts = new List<string>(3);
+            var snap = HardwareMonitorService.Instance.CurrentSnapshot;
+            if (!string.IsNullOrWhiteSpace(snap.CpuName))
+            {
+                specParts.Add(snap.CpuName.Trim());
+            }
+            if (!string.IsNullOrWhiteSpace(snap.GpuName))
+            {
+                specParts.Add(snap.GpuName.Trim());
+            }
+            if (MemoryTelemetryService.TryReadBreakdown(out var memSpec) && memSpec.InstalledBytes > 0)
+            {
+                double gb = memSpec.InstalledBytes / (1024.0 * 1024.0 * 1024.0);
+                specParts.Add($"{Math.Round(gb):0} GB RAM");
+            }
+            string specsLine = specParts.Count > 0
+                ? string.Join("  ·  ", specParts)
+                : "";
+            if (!string.IsNullOrEmpty(specsLine))
+            {
+                center.Children.Add(new TextBlock
+                {
+                    Text = specsLine,
+                    Foreground = textSecondary,
+                    FontSize = 18,
+                    Margin = new Thickness(0, 0, 0, 32)
+                });
+            }
+            else
+            {
+                center.Margin = new Thickness(0, 0, 0, 12);
+            }
+
+            var statsGrid = new System.Windows.Controls.Primitives.UniformGrid { Columns = 4 };
+            Border MakeStat(string label, string value, Brush valueBrush, Thickness margin) => new()
+            {
+                Background = cardBg,
+                BorderBrush = cardBorder,
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(16),
+                Padding = new Thickness(24, 22, 24, 22),
+                Margin = margin,
+                Child = new StackPanel
+                {
+                    Children =
+                    {
+                        new TextBlock { Text = label, Foreground = textSecondary, FontSize = 15 },
+                        new TextBlock { Text = value, Foreground = valueBrush, FontSize = 30, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 10, 0, 0) }
+                    }
+                }
+            };
+
+            string cpuVal = s.MaxCpuTempC > 0 ? $"{FormatTemp(s.AvgCpuTempC, true, isFahrenheit).Replace(" ", "")} / {FormatTemp(s.MaxCpuTempC, true, isFahrenheit).Replace(" ", "")}" : "—";
+            string gpuVal = s.MaxGpuTempC > 0 ? $"{FormatTemp(s.AvgGpuTempC, true, isFahrenheit).Replace(" ", "")} / {FormatTemp(s.MaxGpuTempC, true, isFahrenheit).Replace(" ", "")}" : "—";
+            string minFreeVal = s.MinFreeRamBytes > 0 ? MemoryTelemetryService.FormatBytes(s.MinFreeRamBytes) : "—";
+
+            statsGrid.Children.Add(MakeStat("RAM Freed", MemoryTelemetryService.FormatBytes(s.RamFreedBytes), accentGreen, new Thickness(0, 0, 18, 0)));
+            statsGrid.Children.Add(MakeStat("Min Free RAM", minFreeVal, textPrimary, new Thickness(0, 0, 18, 0)));
+            statsGrid.Children.Add(MakeStat("CPU Avg / Peak", cpuVal, accentCyan, new Thickness(0, 0, 18, 0)));
+            statsGrid.Children.Add(MakeStat("GPU Avg / Peak", gpuVal, accentPurple, new Thickness(0)));
+            center.Children.Add(statsGrid);
+
+            Grid.SetRow(center, 1);
+            grid.Children.Add(center);
+
+            // Footer
+            var footer = new Border
+            {
+                BorderBrush = cardBorder,
+                BorderThickness = new Thickness(0, 1, 0, 0),
+                Padding = new Thickness(0, 18, 0, 0)
+            };
+            var footerGrid = new Grid();
+            footerGrid.Children.Add(new TextBlock
+            {
+                Text = "github.com/ZerroDevs/CryoTray",
+                Foreground = textMuted,
+                FontSize = 16
+            });
+            footer.Child = footerGrid;
+            Grid.SetRow(footer, 2);
+            grid.Children.Add(footer);
+
+            root.Child = grid;
+            return root;
         }
 
         private static void AddRow(StackPanel panel, string label, string value, bool alternate = false)

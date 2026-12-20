@@ -59,6 +59,18 @@ CryoTray does not control fans or voltages. Cooling Mode changes Windows process
 | Network use | GitHub Releases update checks and downloads only |
 | License | Apache License 2.0 |
 
+## What's New in v0.0.117
+
+- **Redesigned App Identity (`#D4 Graphite & Electric Ice` + `#L1 Clean Rim Frost`)**:
+  - Updated `Cooling_ON.png`, `Cooling_OFF.png`, `CryoTray.ico` (multi-size `16–256` for installer, taskbar, and desktop shortcut), and `docs/assets/` website icons with machined graphite bezels and sculpted 9-blade turbines.
+  - Refreshed `CryoTray_Logo.png` (About page) with a clean frosted top rim, dripping icy bottom crust, and melt droplets.
+  - Upgraded the animated **Dashboard Fan** to the frameless 9-blade `V4` rotor with amber `C` hub while keeping profile-synced colors and animation speeds intact.
+- **Fixed `1200×630` Post-Game Scorecard Share Card**:
+  - Replaced clipped scroll-viewport rendering with a dedicated off-screen `1200×630` gradient card formatted for Discord, X, and Reddit (includes CryoTray version tag, capitalized game title + duration + cleanups, and live CPU/GPU/RAM specs).
+  - Added a standalone **`Copy PNG`** button alongside **`Export PNG`** (auto-copies image to clipboard) and an **`Open folder`** button to reveal the saved file in Explorer.
+- **Interactive Memory Breakdown Popup**:
+  - Clicking the **RAM pill** now opens a real interactive `Popup` (`RamBreakdownPopup`) so the **`Top RAM processes`** collapse/expand toggle works reliably with hover highlight and `GB`/`MB` formatting (`>= 1000 MB` displayed as `GB`).
+
 ## What's New in v0.0.116
 
 - **Smart RAM Engine**: Exact per-process working-set delta and `FreeBytes`/`StandbyBytes` measurement (eliminating misleading `0.0 MB` reports), coordinated `BackgroundTrim` + `StandbyPurge` passes, **Pre-Game Warm Trim** on launch, **Tiered Pressure Modes** (`Normal ≥ 3 GB`, `Elevated 1.5–3 GB` idle-only, `Critical < 1.5 GB`), **Idle-Only App Check**, **Early Emergency Trim** (`≥ 500 MB` drop), **High VRAM Pressure Buffer** (`+512 MB` when VRAM ≥ 90%), adaptive cooldown, and **Post-Game RAM Summary** (`Activity_RamSessionSummary`) with expanded `250`-event activity retention.

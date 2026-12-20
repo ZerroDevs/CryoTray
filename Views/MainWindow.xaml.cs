@@ -5547,7 +5547,7 @@ namespace CryoTray.Views
                 CpuCoresPopup.IsOpen = false;
                 e.Handled = true;
             }
-            if (e.Key == Key.Escape && RamBreakdownToolTip.IsOpen)
+            if (e.Key == Key.Escape && (RamBreakdownToolTip.IsOpen || RamBreakdownPopup.IsOpen))
             {
                 CloseRamBreakdownToolTip();
                 e.Handled = true;
@@ -5561,7 +5561,9 @@ namespace CryoTray.Views
         {
             ShowKeyboardFocusCues = false;
             UpdateCpuTempFocusRing();
-            if (_ramTooltipPinned && e.OriginalSource is DependencyObject source && !IsDescendantOf(source, BtnRamBreakdown))
+            if (_ramTooltipPinned && e.OriginalSource is DependencyObject source &&
+                !IsDescendantOf(source, BtnRamBreakdown) &&
+                !IsDescendantOf(source, RamBreakdownPopupHost))
             {
                 CloseRamBreakdownToolTip();
             }
@@ -5585,28 +5587,62 @@ namespace CryoTray.Views
 
         private void BtnRamBreakdown_Click(object sender, RoutedEventArgs e)
         {
-            if (RamBreakdownToolTip.IsOpen && _ramTooltipPinned)
+            if (RamBreakdownPopup.IsOpen || (RamBreakdownToolTip.IsOpen && _ramTooltipPinned))
             {
                 CloseRamBreakdownToolTip();
                 return;
             }
 
             CpuCoresPopup.IsOpen = false;
+            RamBreakdownToolTip.IsOpen = false;
             _ramTooltipPinned = true;
             UpdateMemoryBreakdownUi(HardwareMonitorService.Instance.CurrentSnapshot);
-            RamBreakdownToolTip.IsOpen = true;
+            MoveRamContentToPopup();
+            RamBreakdownPopup.IsOpen = true;
+            UpdateTopRamProcessesTooltip();
         }
 
         private void BtnRamBreakdown_LostKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
         {
-            if (_ramTooltipPinned)
+            if (_ramTooltipPinned && !RamBreakdownPopup.IsOpen && !RamBreakdownPopup.IsKeyboardFocusWithin)
             {
                 CloseRamBreakdownToolTip();
             }
         }
 
+        private void MoveRamContentToPopup()
+        {
+            if (RamBreakdownPopupHost.Child == null && ReferenceEquals(RamBreakdownToolTip.Content, RamBreakdownContent))
+            {
+                RamBreakdownToolTip.Content = null;
+                RamBreakdownPopupHost.Child = RamBreakdownContent;
+            }
+        }
+
+        private void MoveRamContentToToolTip()
+        {
+            if (ReferenceEquals(RamBreakdownPopupHost.Child, RamBreakdownContent))
+            {
+                RamBreakdownPopupHost.Child = null;
+                RamBreakdownToolTip.Content = RamBreakdownContent;
+            }
+        }
+
+        private void RamBreakdownPopup_Closed(object? sender, EventArgs e)
+        {
+            MoveRamContentToToolTip();
+            _ramTooltipPinned = false;
+        }
+
         private void RamBreakdownToolTip_Opened(object sender, RoutedEventArgs e)
         {
+            if (RamBreakdownPopup.IsOpen)
+            {
+                RamBreakdownToolTip.IsOpen = false;
+                return;
+            }
+
+            MoveRamContentToToolTip();
             UpdateMemoryBreakdownUi(HardwareMonitorService.Instance.CurrentSnapshot);
             UpdateTopRamProcessesTooltip();
         }
@@ -5674,7 +5710,14 @@ namespace CryoTray.Views
 
             TxtTipTopProcesses.Text = string.Join(
                 "\n",
-                top3.Select(kv => $"{kv.Key}  —  {MemoryTelemetryService.FormatBytes((ulong)kv.Value)}"));
+                top3.Select(kv =>
+                {
+                    double mb = kv.Value / (1024.0 * 1024.0);
+                    string formatted = mb >= 1000.0
+                        ? $"{mb / 1024.0:0.00} GB"
+                        : MemoryTelemetryService.FormatBytes((ulong)kv.Value);
+                    return $"{kv.Key}  —  {formatted}";
+                }));
             TxtTipTopProcesses.Visibility = _topRamProcessesExpanded ? Visibility.Visible : Visibility.Collapsed;
             if (TxtTopProcessesChevron != null)
             {
@@ -5711,7 +5754,9 @@ namespace CryoTray.Views
         private void CloseRamBreakdownToolTip()
         {
             _ramTooltipPinned = false;
+            RamBreakdownPopup.IsOpen = false;
             RamBreakdownToolTip.IsOpen = false;
+            MoveRamContentToToolTip();
         }
 
         internal void ExerciseRamTooltipLifecycleForTest()
@@ -5725,13 +5770,13 @@ namespace CryoTray.Views
 
             var clickArgs = new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent, BtnRamBreakdown);
             BtnRamBreakdown_Click(BtnRamBreakdown, clickArgs);
-            if (!RamBreakdownToolTip.IsOpen || !RamBreakdownToolTip.StaysOpen || !_ramTooltipPinned)
+            if (!RamBreakdownPopup.IsOpen || !RamBreakdownToolTip.StaysOpen || !_ramTooltipPinned)
             {
-                throw new InvalidOperationException("Click-pin open state invalid on RamBreakdownToolTip.");
+                throw new InvalidOperationException("Click-pin open state invalid on RamBreakdownPopup.");
             }
 
             CloseRamBreakdownToolTip();
-            if (RamBreakdownToolTip.IsOpen || !RamBreakdownToolTip.StaysOpen || _ramTooltipPinned)
+            if (RamBreakdownPopup.IsOpen || RamBreakdownToolTip.IsOpen || !RamBreakdownToolTip.StaysOpen || _ramTooltipPinned)
             {
                 throw new InvalidOperationException("CloseRamBreakdownToolTip must leave ToolTip.StaysOpen true.");
             }
@@ -5783,7 +5828,7 @@ namespace CryoTray.Views
             // Pinned + Hover
             BtnRamBreakdown_Click(BtnRamBreakdown, clickArgs);
             showMethod.Invoke(pcs, new object[] { BtnRamBreakdown, false });
-            if (!RamBreakdownToolTip.IsOpen || !RamBreakdownToolTip.StaysOpen)
+            if (!RamBreakdownPopup.IsOpen || !RamBreakdownToolTip.StaysOpen)
             {
                 throw new InvalidOperationException("Pinned + Hover state invalid on RamBreakdownToolTip.");
             }

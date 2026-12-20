@@ -938,8 +938,11 @@ https://github.com/ZerroDevs/CryoTray</sys:String>
     <sys:String x:Key="History_ScorecardCopy">نسخ</sys:String>
     <sys:String x:Key="History_ScorecardCopied">تم نسخ بطاقة الجلسة إلى الحافظة.</sys:String>
     <sys:String x:Key="History_ScorecardExportPng">تصدير صورة</sys:String>
+    <sys:String x:Key="History_ScorecardCopyPng">نسخ الصورة</sys:String>
+    <sys:String x:Key="History_ScorecardPngCopied">تم نسخ بطاقة الصورة إلى الحافظة.</sys:String>
     <sys:String x:Key="History_ScorecardExportTitle">تصدير بطاقة مشاركة CryoTray</sys:String>
-    <sys:String x:Key="History_ScorecardExported">تم حفظ بطاقة المشاركة: {0}</sys:String>
+    <sys:String x:Key="History_ScorecardExported">تم حفظ ونسخ البطاقة: {0}</sys:String>
+    <sys:String x:Key="History_ScorecardOpenFolder">فتح المجلد</sys:String>
     <sys:String x:Key="History_ScorecardExportFailed">فشل التصدير: {0}</sys:String>
     <sys:String x:Key="History_ScorecardSub">{0} دقيقة · {1} تنظيفات · {2}</sys:String>
     <sys:String x:Key="History_ScorecardRamFreed">الرام المحرّرة</sys:String>
