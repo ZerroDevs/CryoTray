@@ -333,6 +333,7 @@ namespace CryoTray
             TimerResolutionService.Instance.Start();
             StandbyPurgeService.Instance.Start();
             KeepAwakeService.Instance.Start();
+            AutoEcoIdleService.Instance.Start();
             StartupDelayService.Instance.QueueCompleted += OnCryoBootQueueCompleted;
             StartupDelayService.Instance.StartIfDue(isAutostart);
 
@@ -2136,6 +2137,7 @@ namespace CryoTray
             _mainWindow = null;
             main?.Close();
 
+            AutoEcoIdleService.Instance.Dispose();
             MemoryOptimizerService.Instance.Stop();
             AutopilotService.Instance.Stop();
             HardwareMonitorService.Instance.Stop();

@@ -265,6 +265,13 @@
                                Margin="0,20,0,4"/>
                     <StackPanel x:Name="ThermalPanel"/>
 
+                    <TextBlock Text="{DynamicResource Session_MemorySection}"
+                               Foreground="{DynamicResource TextPrimaryBrush}"
+                               FontSize="12"
+                               FontWeight="SemiBold"
+                               Margin="0,20,0,4"/>
+                    <StackPanel x:Name="MemoryPanel"/>
+
                     <TextBlock Text="{DynamicResource Session_TimelineSection}"
                                Foreground="{DynamicResource TextPrimaryBrush}"
                                FontSize="12"
@@ -327,6 +334,11 @@
                                Margin="0,0,12,0"
                                AutomationProperties.LiveSetting="Polite"/>
                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button x:Name="BtnOpenHistory"
+                                Content="{DynamicResource Session_OpenHistory}"
+                                Style="{StaticResource SessionSecondaryButton}"
+                                Click="BtnOpenHistory_Click"
+                                Margin="0,0,8,0"/>
                         <Button x:Name="BtnCopyReport"
                                 Content="{DynamicResource Session_CopyReport}"
                                 Style="{StaticResource SessionSecondaryButton}"

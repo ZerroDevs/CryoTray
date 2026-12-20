@@ -141,6 +141,8 @@ namespace CryoTray.Services
 
                 case "ram-optimize":
                 case "ramoptimize":
+                case "ram-clean":
+                case "ramclean":
                 case "ram":
                     return new CliParseResult(true, true, new CliCommandRequest(CliCommandKind.RamOptimize));
 
@@ -259,7 +261,7 @@ namespace CryoTray.Services
                 "  /profile <key>              Switch profile (cooling, eco, legacy, balanced, work,",
                 "                              gaming-low, gaming-medium, gaming-high, gaming-ultimate,",
                 "                              ext:<guid>, or pinned plan GUID / name)",
-                "  /ram-optimize               Run RAM cleanup using configured CryoTray scopes",
+                "  /ram-optimize (/ram-clean)  Run RAM cleanup using configured CryoTray scopes",
                 "  /compact                    Switch main window to Compact Dock Mode",
                 "  /expand                     Expand main window back to Full View",
                 "  /game-ready [on|off|toggle] Switch Gaming plan, flush Standby RAM, hold 0.5ms timer",

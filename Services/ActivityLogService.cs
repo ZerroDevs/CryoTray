@@ -31,7 +31,7 @@ namespace CryoTray.Services
     /// </summary>
     public sealed class ActivityLogService
     {
-        private const int MaxEvents = 50;
+        private const int MaxEvents = 250;
         private const int RewriteSlack = 50;
         private const long MaxFileBytes = 256 * 1024;
         private static readonly TimeSpan DuplicateWindow = TimeSpan.FromMinutes(5);

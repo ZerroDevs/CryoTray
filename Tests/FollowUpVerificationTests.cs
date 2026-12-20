@@ -169,16 +169,16 @@ namespace CryoTray.Tests
                 }
 
                 log.FlushPendingWrites(compact: true);
-                Assert(log.Snapshot().Count == 50);
-                Assert(log.Snapshot()[0].Detail.Contains("test-255.txt"));
+                Assert(log.Snapshot().Count == 250);
+                Assert(log.Snapshot()[0].Detail.Contains("test-55.txt"));
                 Assert(log.Snapshot()[^1].Detail.Contains("%USERPROFILE%"));
                 Assert(!log.Snapshot()[^1].Detail.Contains(userProfile));
                 Assert(log.SerializeForBundle().Split(
                     Environment.NewLine,
-                    StringSplitOptions.RemoveEmptyEntries).Length == 50);
+                    StringSplitOptions.RemoveEmptyEntries).Length == 250);
 
                 string logPath = Path.Combine(folder, "activity.jsonl");
-                Assert(File.ReadAllLines(logPath).Length == 50);
+                Assert(File.ReadAllLines(logPath).Length == 250);
                 int rewritesAfterCap = log.RewriteCountForTest;
 
                 // Adding 20 events beyond MaxEvents must append without triggering full-file rewrites.
@@ -193,7 +193,7 @@ namespace CryoTray.Tests
                 }
                 log.FlushPendingWrites(compact: false);
                 Assert(log.RewriteCountForTest == rewritesAfterCap);
-                Assert(File.ReadAllLines(logPath).Length == 70);
+                Assert(File.ReadAllLines(logPath).Length == 270);
 
                 string lastDetail = log.Snapshot()[^1].Detail;
                 log.RecordDetail(
@@ -203,11 +203,11 @@ namespace CryoTray.Tests
                     lastDetail,
                     324);
                 log.FlushPendingWrites(compact: true);
-                Assert(log.Snapshot().Count == 50);
-                Assert(File.ReadAllLines(logPath).Length == 50);
+                Assert(log.Snapshot().Count == 250);
+                Assert(File.ReadAllLines(logPath).Length == 250);
 
                 var reloaded = new ActivityLogService(folder);
-                Assert(reloaded.Snapshot().Count == 50);
+                Assert(reloaded.Snapshot().Count == 250);
                 reloaded.Clear();
                 Assert(reloaded.Snapshot().Count == 0);
 

@@ -139,8 +139,12 @@ namespace CryoTray.Services
             }
         }
 
-        public static bool TryTrimIfAbove(uint pid, long minWorkingSetBytes)
+        public static bool TryTrimIfAbove(uint pid, long minWorkingSetBytes) =>
+            TryTrimIfAbove(pid, minWorkingSetBytes, out _);
+
+        public static bool TryTrimIfAbove(uint pid, long minWorkingSetBytes, out ulong reclaimedBytes)
         {
+            reclaimedBytes = 0;
             IntPtr handle = OpenProcess(ProcessQueryLimitedInformation | ProcessSetQuota, false, pid);
             if (handle == IntPtr.Zero)
             {
@@ -156,12 +160,29 @@ namespace CryoTray.Services
                     return false;
                 }
 
-                if ((long)counters.WorkingSetSize.ToUInt64() < minWorkingSetBytes)
+                ulong beforeWs = counters.WorkingSetSize.ToUInt64();
+                if ((long)beforeWs < minWorkingSetBytes)
                 {
                     return false;
                 }
 
-                return EmptyWorkingSet(handle);
+                if (!EmptyWorkingSet(handle))
+                {
+                    return false;
+                }
+
+                ProcessMemoryCounters after = default;
+                after.cb = (uint)Marshal.SizeOf<ProcessMemoryCounters>();
+                if (GetProcessMemoryInfo(handle, out after, after.cb))
+                {
+                    ulong afterWs = after.WorkingSetSize.ToUInt64();
+                    if (beforeWs > afterWs)
+                    {
+                        reclaimedBytes = beforeWs - afterWs;
+                    }
+                }
+
+                return true;
             }
             finally
             {

@@ -344,13 +344,27 @@ namespace CryoTray.Services
 
                     if (succeeded)
                     {
-                        await Task.Delay(50, cancellationToken).ConfigureAwait(false);
+                        await Task.Delay(150, cancellationToken).ConfigureAwait(false);
                     }
 
                     MemoryTelemetryService.TryReadBreakdown(out var after);
-                    ulong freed = succeeded && after.AvailableBytes > before.AvailableBytes
-                        ? after.AvailableBytes - before.AvailableBytes
-                        : 0UL;
+                    ulong freed = 0UL;
+                    if (succeeded)
+                    {
+                        ulong availDelta = after.AvailableBytes > before.AvailableBytes
+                            ? after.AvailableBytes - before.AvailableBytes
+                            : 0UL;
+                        ulong freeDelta = after.FreeBytes > before.FreeBytes
+                            ? after.FreeBytes - before.FreeBytes
+                            : 0UL;
+                        ulong standbyDelta = clearStandby &&
+                                             before.HasPageListBreakdown &&
+                                             after.HasPageListBreakdown &&
+                                             before.StandbyBytes > after.StandbyBytes
+                            ? before.StandbyBytes - after.StandbyBytes
+                            : 0UL;
+                        freed = Math.Max(availDelta, clearStandby ? Math.Max(freeDelta, standbyDelta) : freeDelta);
+                    }
 
                     return new MemoryOptimizationResult(
                         Succeeded: succeeded,

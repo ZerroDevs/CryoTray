@@ -28,9 +28,71 @@ namespace CryoTray.Services
     public sealed class StandbyPurgeService : IDisposable
     {
         private static readonly TimeSpan EvaluationInterval = TimeSpan.FromSeconds(5);
+        private static readonly TimeSpan WarmTrimDelay = TimeSpan.FromSeconds(2);
         private static readonly TimeSpan IdleEvaluationInterval = TimeSpan.FromSeconds(30);
+        private static readonly TimeSpan EmergencyCooldown = TimeSpan.FromSeconds(60);
         private readonly Dictionary<uint, string> _pidNameCache = new();
+        private readonly Dictionary<uint, (long CreationUtc, long CpuTicks)> _prevProcCpu = new();
+        private readonly List<uint> _staleCpuPids = new();
         private const long MinBackgroundTrimWorkingSetBytes = 50L * 1024L * 1024L;
+        private const long MinElevatedTrimWorkingSetBytes = 100L * 1024L * 1024L;
+        private const double NormalFreeRamFloorMb = 3072.0;
+        private const double CriticalFreeRamCeilingMb = 1536.0;
+        private const double HighVramBufferMb = 512.0;
+        private const double HighVramRatioThreshold = 0.90;
+        private const ulong EmergencyDropBytes = 500UL * 1024UL * 1024UL;
+        private const long ActiveCpuTickThreshold = 1_000_000L; // 100 ms of CPU time since last check
+
+        internal enum TrimPressureTier
+        {
+            Normal,
+            Elevated,
+            Critical
+        }
+
+        internal static bool IsHighVramPressure(double? usedMb, double? totalMb)
+        {
+            return usedMb.HasValue && totalMb.HasValue && totalMb.Value > 0 &&
+                   (usedMb.Value / totalMb.Value) >= HighVramRatioThreshold;
+        }
+
+        internal static TrimPressureTier ClassifyPressureTier(double freeMb, bool highVramPressure = false)
+        {
+            double buffer = highVramPressure ? HighVramBufferMb : 0.0;
+            if (freeMb < CriticalFreeRamCeilingMb + buffer)
+            {
+                return TrimPressureTier.Critical;
+            }
+
+            if (freeMb < NormalFreeRamFloorMb + buffer)
+            {
+                return TrimPressureTier.Elevated;
+            }
+
+            return TrimPressureTier.Normal;
+        }
+
+        internal static bool ShouldTriggerEmergencyTrim(
+            double freeMb,
+            ulong previousFreeBytes,
+            ulong currentFreeBytes,
+            DateTime nowUtc,
+            DateTime? lastEmergencyUtc,
+            bool highVramPressure = false)
+        {
+            double criticalCeiling = CriticalFreeRamCeilingMb + (highVramPressure ? HighVramBufferMb : 0.0);
+            if (freeMb >= criticalCeiling || previousFreeBytes == 0 || previousFreeBytes <= currentFreeBytes)
+            {
+                return false;
+            }
+
+            if (previousFreeBytes - currentFreeBytes < EmergencyDropBytes)
+            {
+                return false;
+            }
+
+            return !lastEmergencyUtc.HasValue || nowUtc - lastEmergencyUtc.Value >= EmergencyCooldown;
+        }
 
         private static readonly HashSet<string> ProtectedSystemProcesses = new(StringComparer.OrdinalIgnoreCase)
         {
@@ -78,6 +140,24 @@ namespace CryoTray.Services
         private DateTime? _lastBgTrimUtc;
         private int _lastBgTrimCount;
         private ulong _lastBgTrimFreedBytes;
+        private int _consecutiveLowBgTrims;
+        private bool _wasAutopilotActive;
+        private int _warmTrimPending;
+        private ulong _lastSampleFreeBytes;
+        private DateTime? _lastEmergencyTrimUtc;
+        private DateTime? _sessionStartUtc;
+        private string _sessionGameName = "";
+        private ulong _sessionMinFreeBytes;
+        private long _totalBgTrimCount;
+        private ulong _totalBgTrimFreedBytes;
+        private long _totalAutoPurgeCount;
+        private ulong _totalAutoPurgeFreedBytes;
+        private const ulong LowTrimYieldBytes = 15UL * 1024UL * 1024UL;
+
+        public long TotalBgTrimCount => Interlocked.Read(ref _totalBgTrimCount);
+        public ulong TotalBgTrimFreedBytes { get { lock (_statusSync) { return _totalBgTrimFreedBytes; } } }
+        public long TotalAutoPurgeCount => Interlocked.Read(ref _totalAutoPurgeCount);
+        public ulong TotalAutoPurgeFreedBytes { get { lock (_statusSync) { return _totalAutoPurgeFreedBytes; } } }
 
         public event Action? StatusChanged;
 
@@ -130,6 +210,11 @@ namespace CryoTray.Services
 
         internal void SyncTimerWithSettings()
         {
+            SyncTimerWithSettings(EvaluationInterval);
+        }
+
+        private void SyncTimerWithSettings(TimeSpan initialDelay)
+        {
             var s = SettingsService.Instance.Current;
             bool needBgTrimTimer = s.AutoBackgroundTrimDuringGamesEnabled && AutopilotService.Instance.CurrentState.IsActive;
             bool enabled = s.AutoStandbyPurgeEnabled || needBgTrimTimer;
@@ -142,7 +227,7 @@ namespace CryoTray.Services
 
             if (_timer == null)
             {
-                var created = new Timer(_ => Evaluate(), null, EvaluationInterval, Timeout.InfiniteTimeSpan);
+                var created = new Timer(_ => Evaluate(), null, initialDelay, Timeout.InfiniteTimeSpan);
                 if (Interlocked.CompareExchange(ref _timer, created, null) != null)
                 {
                     created.Dispose();
@@ -152,7 +237,7 @@ namespace CryoTray.Services
             {
                 try
                 {
-                    _timer.Change(EvaluationInterval, Timeout.InfiniteTimeSpan);
+                    _timer.Change(initialDelay, Timeout.InfiniteTimeSpan);
                 }
                 catch (ObjectDisposedException)
                 {
@@ -165,9 +250,106 @@ namespace CryoTray.Services
             SyncTimerWithSettings();
         }
 
-        private void OnAutopilotStateChanged(AutopilotState _)
+        private void OnAutopilotStateChanged(AutopilotState state)
         {
+            if (state.IsActive && !_wasAutopilotActive)
+            {
+                _wasAutopilotActive = true;
+                lock (_statusSync)
+                {
+                    _lastBgTrimUtc = null;
+                    _consecutiveLowBgTrims = 0;
+                    _lastEmergencyTrimUtc = null;
+                    _lastSampleFreeBytes = 0;
+                    _sessionStartUtc = DateTime.UtcNow;
+                    _sessionGameName = string.IsNullOrWhiteSpace(state.ProcessName) ? "Game" : state.ProcessName;
+                    _sessionMinFreeBytes = 0;
+                    _totalBgTrimCount = 0;
+                    _totalBgTrimFreedBytes = 0;
+                    _totalAutoPurgeCount = 0;
+                    _totalAutoPurgeFreedBytes = 0;
+                }
+
+                // Queue one immediate warm cleanup pass when a game starts.
+                GameSessionHistoryService.Instance.BeginSession(state.ProcessName ?? "Game");
+                Volatile.Write(ref _warmTrimPending, 1);
+                SyncTimerWithSettings(WarmTrimDelay);
+                return;
+            }
+
+            if (!state.IsActive && _wasAutopilotActive)
+            {
+                _wasAutopilotActive = false;
+                Volatile.Write(ref _warmTrimPending, 0);
+
+                DateTime? startUtc;
+                string gameName;
+                ulong minFree;
+                long totalOps;
+                ulong totalFreed;
+                lock (_statusSync)
+                {
+                    startUtc = _sessionStartUtc;
+                    gameName = string.IsNullOrWhiteSpace(_sessionGameName) ? "Game" : _sessionGameName;
+                    minFree = _sessionMinFreeBytes;
+                    totalOps = _totalBgTrimCount + _totalAutoPurgeCount;
+                    totalFreed = _totalBgTrimFreedBytes + _totalAutoPurgeFreedBytes;
+                    _lastSampleFreeBytes = 0;
+                    _sessionStartUtc = null;
+                    _sessionGameName = "";
+                    _sessionMinFreeBytes = 0;
+                    _totalBgTrimCount = 0;
+                    _totalBgTrimFreedBytes = 0;
+                    _totalAutoPurgeCount = 0;
+                    _totalAutoPurgeFreedBytes = 0;
+                }
+
+                double minutes = startUtc.HasValue
+                    ? Math.Max(0.0, (DateTime.UtcNow - startUtc.Value).TotalMinutes)
+                    : 0.0;
+                GameSessionHistoryService.Instance.EndSession(minutes, minFree, totalFreed, totalOps);
+                if (totalOps > 0 || minutes >= 0.5)
+                {
+                    string minFreeText = minFree > 0
+                        ? MemoryTelemetryService.FormatBytes(minFree)
+                        : "--";
+                    ActivityLogService.Instance.Record(
+                        ActivitySeverity.Info,
+                        "memory",
+                        "Activity_RamSessionSummary",
+                        gameName,
+                        totalOps,
+                        MemoryTelemetryService.FormatBytes(totalFreed),
+                        minutes.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture),
+                        minFreeText);
+                }
+
+                RaiseStatusChanged();
+            }
+
             SyncTimerWithSettings();
+        }
+
+        private void RecordSessionMinFree(ulong freeBytes)
+        {
+            if (freeBytes == 0)
+            {
+                return;
+            }
+
+            lock (_statusSync)
+            {
+                if (_sessionMinFreeBytes == 0 || freeBytes < _sessionMinFreeBytes)
+                {
+                    _sessionMinFreeBytes = freeBytes;
+                }
+            }
+        }
+
+        private static bool GetCurrentHighVramPressure()
+        {
+            var snap = HardwareMonitorService.Instance.CurrentSnapshot;
+            return IsHighVramPressure(snap.GpuVramUsedMb, snap.GpuVramTotalMb);
         }
 
         public static bool ShouldPurge(
@@ -275,39 +457,104 @@ namespace CryoTray.Services
             }
         }
 
-        private void EvaluateBackgroundTrim(AppSettings settings, AutopilotState apState, DateTime now)
+        private bool EvaluateBackgroundTrim(AppSettings settings, AutopilotState apState, DateTime now)
         {
-            int cooldown = Math.Clamp(settings.AutoPurgeCooldownMinutes, 1, 60);
+            if (!settings.AutoBackgroundTrimDuringGamesEnabled || !apState.IsActive)
+            {
+                Volatile.Write(ref _warmTrimPending, 0);
+                return false;
+            }
+
+            bool isWarmTrim = Interlocked.Exchange(ref _warmTrimPending, 0) == 1;
+            int baseCooldown = Math.Clamp(settings.AutoPurgeCooldownMinutes, 1, 60);
+            int lowYieldStreak;
             DateTime? lastBg;
+            ulong prevSampleFreeBytes;
+            DateTime? lastEmergency;
             lock (_statusSync)
             {
                 lastBg = _lastBgTrimUtc;
+                lowYieldStreak = _consecutiveLowBgTrims;
+                prevSampleFreeBytes = _lastSampleFreeBytes;
+                lastEmergency = _lastEmergencyTrimUtc;
             }
 
-            if (!ShouldTrimBackgroundApps(
+            ulong beforeFreeBytes = 0;
+            double freeMb = 0;
+            bool highVramPressure = GetCurrentHighVramPressure();
+            bool hasBefore = MemoryTelemetryService.TryReadBreakdown(out var before);
+            bool emergencyDue = false;
+            if (hasBefore)
+            {
+                beforeFreeBytes = before.FreeBytes;
+                RecordSessionMinFree(beforeFreeBytes);
+                freeMb = beforeFreeBytes / (1024.0 * 1024.0);
+                double freeThresholdMb = Math.Clamp(settings.AutoPurgeFreeRamThresholdMb, 512, 8192) +
+                                         (highVramPressure ? HighVramBufferMb : 0.0);
+                if (freeMb < freeThresholdMb && lowYieldStreak > 0)
+                {
+                    lowYieldStreak = 0;
+                    lock (_statusSync)
+                    {
+                        _consecutiveLowBgTrims = 0;
+                    }
+                }
+
+                emergencyDue = ShouldTriggerEmergencyTrim(
+                    freeMb,
+                    prevSampleFreeBytes,
+                    beforeFreeBytes,
+                    now,
+                    lastEmergency,
+                    highVramPressure);
+
+                lock (_statusSync)
+                {
+                    _lastSampleFreeBytes = beforeFreeBytes;
+                }
+            }
+
+            TrimPressureTier tier = hasBefore ? ClassifyPressureTier(freeMb, highVramPressure) : TrimPressureTier.Elevated;
+
+            // Normal tier (>= 3 GB free): skip periodic background trimming to avoid unnecessary churn.
+            if (!isWarmTrim && !emergencyDue && tier == TrimPressureTier.Normal)
+            {
+                return false;
+            }
+
+            int effectiveCooldown = lowYieldStreak >= 2
+                ? Math.Clamp(baseCooldown * 2, 1, 60)
+                : baseCooldown;
+
+            if (!isWarmTrim && !emergencyDue &&
+                !ShouldTrimBackgroundApps(
                     settings.AutoBackgroundTrimDuringGamesEnabled,
                     apState.IsActive,
                     now,
                     lastBg,
-                    cooldown))
+                    effectiveCooldown))
             {
-                return;
+                return false;
             }
 
             lock (_statusSync)
             {
                 _lastBgTrimUtc = now;
+                if (emergencyDue)
+                {
+                    _lastEmergencyTrimUtc = now;
+                    _consecutiveLowBgTrims = 0;
+                }
             }
+
+            bool idleOnly = !isWarmTrim && !emergencyDue && tier == TrimPressureTier.Elevated;
+            long minWorkingSetBytes = idleOnly ? MinElevatedTrimWorkingSetBytes : MinBackgroundTrimWorkingSetBytes;
 
             PopulateProtectedProcessSet(_protectedSetCache, settings, apState);
             var protectedSet = _protectedSetCache;
             int selfPid = Environment.ProcessId;
             int trimmedCount = 0;
-            ulong beforeAvailable = 0;
-            if (MemoryTelemetryService.TryReadBreakdown(out var before))
-            {
-                beforeAvailable = before.AvailableBytes;
-            }
+            ulong totalReclaimedWsBytes = 0;
 
             var processes = AutopilotService.EnumerateProcessesByPidToolhelp32(_pidNameCache);
             foreach (var kv in processes)
@@ -327,37 +574,100 @@ namespace CryoTray.Services
                     continue;
                 }
 
-                if (NativeProcessMemory.TryTrimIfAbove(pid, MinBackgroundTrimWorkingSetBytes))
+                if (idleOnly &&
+                    NativeProcessMemory.TryGetWorkingSetAndTimes(pid, out long wsBytes, out long creationUtc, out long totalCpuTicks))
+                {
+                    bool isActive = _prevProcCpu.TryGetValue(pid, out var prev) &&
+                                    prev.CreationUtc == creationUtc &&
+                                    totalCpuTicks - prev.CpuTicks >= ActiveCpuTickThreshold;
+                    _prevProcCpu[pid] = (creationUtc, totalCpuTicks);
+
+                    if (wsBytes < minWorkingSetBytes || isActive)
+                    {
+                        continue;
+                    }
+                }
+
+                if (NativeProcessMemory.TryTrimIfAbove(pid, minWorkingSetBytes, out ulong reclaimed))
                 {
                     trimmedCount++;
+                    totalReclaimedWsBytes += reclaimed;
                 }
             }
 
-            ulong freed = 0;
-            if (trimmedCount > 0 && beforeAvailable > 0 &&
-                MemoryTelemetryService.TryReadBreakdown(out var after) &&
-                after.AvailableBytes > beforeAvailable)
+            // Prune exited PIDs from the CPU delta cache so it stays bounded.
+            if (_prevProcCpu.Count > processes.Count + 16)
             {
-                freed = after.AvailableBytes - beforeAvailable;
+                _staleCpuPids.Clear();
+                foreach (uint pid in _prevProcCpu.Keys)
+                {
+                    if (!processes.ContainsKey(pid))
+                    {
+                        _staleCpuPids.Add(pid);
+                    }
+                }
+
+                foreach (uint pid in _staleCpuPids)
+                {
+                    _prevProcCpu.Remove(pid);
+                }
             }
+
+            ulong freeDelta = 0;
+            ulong afterFreeBytes = 0;
+            if (trimmedCount > 0)
+            {
+                // Give Windows a short window to finish moving trimmed pages into Standby/Free.
+                Thread.Sleep(150);
+                if (MemoryTelemetryService.TryReadBreakdown(out var after))
+                {
+                    afterFreeBytes = after.FreeBytes;
+                    if (beforeFreeBytes > 0 && afterFreeBytes > beforeFreeBytes)
+                    {
+                        freeDelta = afterFreeBytes - beforeFreeBytes;
+                    }
+                }
+            }
+
+            ulong freed = Math.Max(totalReclaimedWsBytes, freeDelta);
 
             lock (_statusSync)
             {
                 _lastBgTrimCount = trimmedCount;
                 _lastBgTrimFreedBytes = freed;
+                if (freed < LowTrimYieldBytes)
+                {
+                    _consecutiveLowBgTrims++;
+                }
+                else
+                {
+                    _consecutiveLowBgTrims = 0;
+                }
+
+                if (trimmedCount > 0 && freed > 0)
+                {
+                    _totalBgTrimCount++;
+                    _totalBgTrimFreedBytes += freed;
+                }
             }
 
-            if (trimmedCount > 0)
+            if (trimmedCount > 0 && freed > 0)
             {
-                ActivityLogService.Instance.Record(
+                string tag = isWarmTrim ? "Warm" : (emergencyDue ? "Emergency" : tier.ToString());
+                string detail = beforeFreeBytes > 0 && afterFreeBytes > 0
+                    ? $"[{tag}] (Free {MemoryTelemetryService.FormatBytes(beforeFreeBytes)} -> {MemoryTelemetryService.FormatBytes(afterFreeBytes)})"
+                    : $"[{tag}]";
+                ActivityLogService.Instance.RecordDetail(
                     ActivitySeverity.Info,
                     "memory",
                     "Activity_BackgroundTrimCompleted",
+                    detail,
                     trimmedCount,
                     MemoryTelemetryService.FormatBytes(freed));
             }
 
             RaiseStatusChanged();
+            return emergencyDue || isWarmTrim;
         }
 
         private void Evaluate()
@@ -374,9 +684,10 @@ namespace CryoTray.Services
                 bool autopilotActive = apState.IsActive;
                 DateTime now = DateTime.UtcNow;
 
+                bool bypassPurgeCooldown = false;
                 if (!MemoryOptimizerService.Instance.IsOptimizing)
                 {
-                    EvaluateBackgroundTrim(settings, apState, now);
+                    bypassPurgeCooldown = EvaluateBackgroundTrim(settings, apState, now);
                 }
 
                 if (!settings.AutoStandbyPurgeEnabled)
@@ -402,6 +713,14 @@ namespace CryoTray.Services
 
                 double freeMb = before.FreeBytes / (1024.0 * 1024.0);
                 double standbyMb = before.StandbyBytes / (1024.0 * 1024.0);
+                double standbyThresholdMb = Math.Clamp(settings.AutoPurgeStandbyThresholdMb, 1024, 32768);
+                double freeThresholdMb = Math.Clamp(settings.AutoPurgeFreeRamThresholdMb, 512, 8192) +
+                                         (autopilotActive && GetCurrentHighVramPressure() ? HighVramBufferMb : 0.0);
+                if (autopilotActive)
+                {
+                    RecordSessionMinFree(before.FreeBytes);
+                }
+
                 int cooldown = Math.Clamp(settings.AutoPurgeCooldownMinutes, 1, 60);
                 DateTime? lastAttempt;
                 lock (_statusSync)
@@ -409,17 +728,21 @@ namespace CryoTray.Services
                     lastAttempt = _lastAttemptUtc;
                 }
 
-                if (!ShouldPurge(
+                bool shouldRunPurge = bypassPurgeCooldown
+                    ? standbyMb > standbyThresholdMb
+                    : ShouldPurge(
                         enabled: true,
                         autopilotActive,
                         settings.AllowAutoPurgeDuringGames,
                         freeMb,
                         standbyMb,
-                        Math.Clamp(settings.AutoPurgeFreeRamThresholdMb, 512, 8192),
-                        Math.Clamp(settings.AutoPurgeStandbyThresholdMb, 1024, 32768),
+                        freeThresholdMb,
+                        standbyThresholdMb,
                         now,
                         lastAttempt,
-                        cooldown))
+                        cooldown);
+
+                if (!shouldRunPurge)
                 {
                     return;
                 }
@@ -439,13 +762,24 @@ namespace CryoTray.Services
                     clearStandby: true);
 
                 ulong freed = 0;
+                ulong afterFreeBytes = 0;
                 if (result.Succeeded)
                 {
-                    Thread.Sleep(50);
-                    if (MemoryTelemetryService.TryReadBreakdown(out var after) &&
-                        after.AvailableBytes > before.AvailableBytes)
+                    // Standby purge moves pages from Standby -> Free (both count inside AvailableBytes).
+                    // Measure FreeBytes/StandbyBytes delta after a brief settle delay for accurate reporting.
+                    Thread.Sleep(150);
+                    if (MemoryTelemetryService.TryReadBreakdown(out var after))
                     {
-                        freed = after.AvailableBytes - before.AvailableBytes;
+                        afterFreeBytes = after.FreeBytes;
+                        ulong freeDelta = afterFreeBytes > before.FreeBytes
+                            ? afterFreeBytes - before.FreeBytes
+                            : 0UL;
+                        ulong standbyDelta = before.HasPageListBreakdown &&
+                                             after.HasPageListBreakdown &&
+                                             before.StandbyBytes > after.StandbyBytes
+                            ? before.StandbyBytes - after.StandbyBytes
+                            : 0UL;
+                        freed = Math.Max(freeDelta, standbyDelta);
                     }
                 }
 
@@ -454,17 +788,26 @@ namespace CryoTray.Services
                     _lastFreedBytes = freed;
                     _lastSucceeded = result.Succeeded;
                     _lastNtStatus = result.LastNtStatus;
+                    if (result.Succeeded && freed > 0)
+                    {
+                        _totalAutoPurgeCount++;
+                        _totalAutoPurgeFreedBytes += freed;
+                    }
                 }
 
-                if (result.Succeeded)
+                if (result.Succeeded && freed > 0)
                 {
-                    ActivityLogService.Instance.Record(
+                    string detail = before.FreeBytes > 0 && afterFreeBytes > 0
+                        ? $"(Free {MemoryTelemetryService.FormatBytes(before.FreeBytes)} -> {MemoryTelemetryService.FormatBytes(afterFreeBytes)})"
+                        : "";
+                    ActivityLogService.Instance.RecordDetail(
                         ActivitySeverity.Info,
                         "memory",
                         "Activity_AutoPurgeCompleted",
+                        detail,
                         MemoryTelemetryService.FormatBytes(freed));
                 }
-                else
+                else if (!result.Succeeded)
                 {
                     Debug.WriteLine(
                         $"Automatic standby purge failed (NT status {result.LastNtStatus}, elevation: {result.RequiresElevation}).");

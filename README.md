@@ -59,6 +59,15 @@ CryoTray does not control fans or voltages. Cooling Mode changes Windows process
 | Network use | GitHub Releases update checks and downloads only |
 | License | Apache License 2.0 |
 
+## What's New in v0.0.116
+
+- **Smart RAM Engine**: Exact per-process working-set delta and `FreeBytes`/`StandbyBytes` measurement (eliminating misleading `0.0 MB` reports), coordinated `BackgroundTrim` + `StandbyPurge` passes, **Pre-Game Warm Trim** on launch, **Tiered Pressure Modes** (`Normal ≥ 3 GB`, `Elevated 1.5–3 GB` idle-only, `Critical < 1.5 GB`), **Idle-Only App Check**, **Early Emergency Trim** (`≥ 500 MB` drop), **High VRAM Pressure Buffer** (`+512 MB` when VRAM ≥ 90%), adaptive cooldown, and **Post-Game RAM Summary** (`Activity_RamSessionSummary`) with expanded `250`-event activity retention.
+- **Post-Game Scorecard & Instant Share Card (PNG)**: Automatic summary card at the top of **History** showing duration, cleanup count, RAM freed, minimum free RAM, and CPU/GPU avg/peak — with **Copy** and **2× PNG Export** ready for Discord, X, and Reddit.
+- **Cooling Impact Graph**: Built-in bar chart in **History** comparing Cooling Mode days vs normal days with automatic temperature delta calculation and live resize redraw.
+- **Game Session History (Last 3)**: Zero-polling session tracker saving only the last 3 completed game sessions (`game-sessions.json`) once per game exit, with a quick **Clear** button in Settings.
+- **Auto-Eco on Idle (Opt-In)**: Off by default; uses Win32 `GetLastInputInfo` with zero hooks or background timers when disabled. Temporarily switches to `Eco` after 5/10/15/30/60 min or a custom duration (1–480 min) when no game is running, and restores your previous profile immediately on input.
+- **`/ram-clean` CLI**: Fast alias for `/ram-optimize` for game launchers and automation scripts.
+
 ## Feature tour
 
 ### Dashboard

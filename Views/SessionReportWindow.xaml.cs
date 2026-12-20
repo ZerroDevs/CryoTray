@@ -40,6 +40,7 @@ namespace CryoTray.Views
             Loaded -= SessionReportWindow_Loaded;
             Closed -= SessionReportWindow_Closed;
             ThermalPanel.Children.Clear();
+            MemoryPanel.Children.Clear();
             TimelinePanel.Children.Clear();
             UpdatesPanel.Children.Clear();
             PriorSessionsPanel.Children.Clear();
@@ -215,6 +216,42 @@ namespace CryoTray.Views
                     report.ProfileChanges,
                     report.AlertCount,
                     report.FanEventCount));
+
+            MemoryPanel.Children.Clear();
+            var purgeSvc = StandbyPurgeService.Instance;
+            AddDetailRow(
+                MemoryPanel,
+                LocalizationService.Get("Session_BgTrim"),
+                LocalizationService.Format(
+                    "Session_TrimSummary",
+                    purgeSvc.TotalBgTrimCount,
+                    MemoryTelemetryService.FormatBytes(purgeSvc.TotalBgTrimFreedBytes)));
+            AddDetailRow(
+                MemoryPanel,
+                LocalizationService.Get("Session_StandbyPurge"),
+                LocalizationService.Format(
+                    "Session_TrimSummary",
+                    purgeSvc.TotalAutoPurgeCount,
+                    MemoryTelemetryService.FormatBytes(purgeSvc.TotalAutoPurgeFreedBytes)));
+            if (MemoryTelemetryService.TryReadBreakdown(out var memNow))
+            {
+                string standbyText = memNow.HasPageListBreakdown
+                    ? MemoryTelemetryService.FormatBytes(memNow.StandbyBytes)
+                    : "—";
+                AddDetailRow(
+                    MemoryPanel,
+                    LocalizationService.Get("Session_CurrentRam"),
+                    LocalizationService.Format(
+                        "Session_CurrentRamValue",
+                        MemoryTelemetryService.FormatBytes(memNow.FreeBytes),
+                        standbyText));
+            }
+
+            string recentGames = GameSessionHistoryService.Instance.FormatRecentSummary();
+            if (!string.IsNullOrEmpty(recentGames))
+            {
+                AddDetailRow(MemoryPanel, LocalizationService.Get("Session_RecentGames"), recentGames);
+            }
 
             TimelinePanel.Children.Clear();
             TxtTimelineEmpty.Visibility = report.Timeline.Count == 0
@@ -416,6 +453,12 @@ namespace CryoTray.Views
             {
                 TxtStatus.Text = LocalizationService.Get("Session_CopyFailed");
             }
+        }
+
+        private void BtnOpenHistory_Click(object sender, RoutedEventArgs e)
+        {
+            var win = new HistoryWindow { Owner = Owner };
+            win.Show();
         }
 
         private void BtnClose_Click(object sender, RoutedEventArgs e)

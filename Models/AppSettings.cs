@@ -164,6 +164,8 @@ namespace CryoTray.Models
 
         // Opt-in automatic standby-list cleanup (off for fresh installs and upgrades)
         public bool AutoStandbyPurgeEnabled { get; set; } = false;
+        public bool AutoEcoOnIdleEnabled { get; set; } = false;
+        public int AutoEcoOnIdleMinutes { get; set; } = 15;
         public bool AllowAutoPurgeDuringGames { get; set; } = false;
         public int AutoPurgeFreeRamThresholdMb { get; set; } = 1024;
         public int AutoPurgeStandbyThresholdMb { get; set; } = 4096;

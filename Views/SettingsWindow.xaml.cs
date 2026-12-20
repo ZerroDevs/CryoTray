@@ -184,6 +184,7 @@ namespace CryoTray.Views
             DownloadTimerService.Instance.StatusChanged += OnDownloadTimerStatusChanged;
             SyncKeepAwakeComboFromService();
             RefreshKeepAwakeUi();
+            LoadAutoEcoIdleUi();
             RefreshTimerResolutionUi();
             UpdateMemoryOverview();
             RefreshAutoPurgeStatus();
@@ -2410,6 +2411,20 @@ namespace CryoTray.Views
                 return;
             }
 
+            if (RecentGamesPanel != null && TxtRecentGameSessions != null)
+            {
+                string recentSummary = GameSessionHistoryService.Instance.FormatRecentSummary();
+                if (string.IsNullOrEmpty(recentSummary))
+                {
+                    RecentGamesPanel.Visibility = Visibility.Collapsed;
+                }
+                else
+                {
+                    TxtRecentGameSessions.Text = recentSummary;
+                    RecentGamesPanel.Visibility = Visibility.Visible;
+                }
+            }
+
             var status = StandbyPurgeService.Instance.GetStatus();
             if (!status.Enabled)
             {
@@ -2440,7 +2455,7 @@ namespace CryoTray.Views
             }
 
             int minutes = Math.Max(0, (int)(DateTime.UtcNow - status.LastAttemptUtc.Value).TotalMinutes);
-            TxtAutoPurgeStatus.Text = minutes < 1
+            string baseText = minutes < 1
                 ? LocalizationService.Format(
                     "Settings_AutoPurgeStatusJustNow",
                     MemoryTelemetryService.FormatBytes(status.LastFreedBytes))
@@ -2448,6 +2463,22 @@ namespace CryoTray.Views
                     "Settings_AutoPurgeStatusLast",
                     minutes,
                     MemoryTelemetryService.FormatBytes(status.LastFreedBytes));
+            long totalOps = StandbyPurgeService.Instance.TotalBgTrimCount +
+                            StandbyPurgeService.Instance.TotalAutoPurgeCount;
+            ulong totalBytes = StandbyPurgeService.Instance.TotalBgTrimFreedBytes +
+                               StandbyPurgeService.Instance.TotalAutoPurgeFreedBytes;
+            TxtAutoPurgeStatus.Text = totalOps > 0
+                ? baseText + LocalizationService.Format(
+                    "Settings_AutoPurgeSessionSuffix",
+                    totalOps,
+                    MemoryTelemetryService.FormatBytes(totalBytes))
+                : baseText;
+        }
+
+        private void BtnClearRecentGames_Click(object sender, RoutedEventArgs e)
+        {
+            GameSessionHistoryService.Instance.Clear();
+            RefreshAutoPurgeStatus();
         }
 
         private void RefreshTimerResolutionUi()
@@ -6488,6 +6519,119 @@ namespace CryoTray.Views
             if (e.ButtonState == MouseButtonState.Pressed)
             {
                 DragMove();
+            }
+        }
+
+        private bool _updatingAutoEcoUi;
+
+        private void LoadAutoEcoIdleUi()
+        {
+            if (ChkAutoEcoOnIdle == null || CmbAutoEcoMinutes == null)
+            {
+                return;
+            }
+
+            _updatingAutoEcoUi = true;
+            try
+            {
+                var s = SettingsService.Instance.Current;
+                ChkAutoEcoOnIdle.IsChecked = s.AutoEcoOnIdleEnabled;
+                int mins = AutoEcoIdleService.ClampMinutes(s.AutoEcoOnIdleMinutes);
+                string targetTag = mins is 5 or 10 or 15 or 30 or 60 ? mins.ToString() : "Custom";
+                foreach (var obj in CmbAutoEcoMinutes.Items)
+                {
+                    if (obj is ComboBoxItem item && string.Equals(item.Tag as string, targetTag, StringComparison.Ordinal))
+                    {
+                        CmbAutoEcoMinutes.SelectedItem = item;
+                        break;
+                    }
+                }
+
+                if (TxtAutoEcoCustomMinutes != null)
+                {
+                    TxtAutoEcoCustomMinutes.Text = mins.ToString();
+                }
+
+                if (AutoEcoCustomPanel != null)
+                {
+                    AutoEcoCustomPanel.Visibility = targetTag == "Custom" ? Visibility.Visible : Visibility.Collapsed;
+                }
+            }
+            finally
+            {
+                _updatingAutoEcoUi = false;
+            }
+        }
+
+        private void ChkAutoEcoOnIdle_Changed(object sender, RoutedEventArgs e)
+        {
+            if (_updatingAutoEcoUi || ChkAutoEcoOnIdle == null)
+            {
+                return;
+            }
+
+            SettingsService.Instance.Current.AutoEcoOnIdleEnabled = ChkAutoEcoOnIdle.IsChecked == true;
+            SettingsService.Instance.Save();
+        }
+
+        private void CmbAutoEcoMinutes_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (_updatingAutoEcoUi || CmbAutoEcoMinutes?.SelectedItem is not ComboBoxItem item)
+            {
+                return;
+            }
+
+            string tag = item.Tag as string ?? "15";
+            if (tag == "Custom")
+            {
+                if (AutoEcoCustomPanel != null)
+                {
+                    AutoEcoCustomPanel.Visibility = Visibility.Visible;
+                }
+
+                if (TxtAutoEcoCustomMinutes != null)
+                {
+                    TxtAutoEcoCustomMinutes.Focus();
+                    TxtAutoEcoCustomMinutes.SelectAll();
+                    if (int.TryParse(TxtAutoEcoCustomMinutes.Text, out int customMins))
+                    {
+                        SettingsService.Instance.Current.AutoEcoOnIdleMinutes = AutoEcoIdleService.ClampMinutes(customMins);
+                        SettingsService.Instance.Save();
+                    }
+                }
+
+                return;
+            }
+
+            if (AutoEcoCustomPanel != null)
+            {
+                AutoEcoCustomPanel.Visibility = Visibility.Collapsed;
+            }
+
+            if (int.TryParse(tag, out int mins))
+            {
+                SettingsService.Instance.Current.AutoEcoOnIdleMinutes = AutoEcoIdleService.ClampMinutes(mins);
+                SettingsService.Instance.Save();
+                if (TxtAutoEcoCustomMinutes != null)
+                {
+                    _updatingAutoEcoUi = true;
+                    TxtAutoEcoCustomMinutes.Text = mins.ToString();
+                    _updatingAutoEcoUi = false;
+                }
+            }
+        }
+
+        private void TxtAutoEcoCustomMinutes_TextChanged(object sender, TextChangedEventArgs e)
+        {
+            if (_updatingAutoEcoUi || TxtAutoEcoCustomMinutes == null)
+            {
+                return;
+            }
+
+            if (int.TryParse(TxtAutoEcoCustomMinutes.Text, out int mins) && mins >= 1)
+            {
+                SettingsService.Instance.Current.AutoEcoOnIdleMinutes = AutoEcoIdleService.ClampMinutes(mins);
+                SettingsService.Instance.Save();
             }
         }
 

@@ -102,8 +102,8 @@
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
                                 <Border x:Name="CheckBoxBdr"
-                                        Width="13" Height="13"
-                                        CornerRadius="2"
+                                        Width="14" Height="14"
+                                        CornerRadius="3"
                                         Background="{DynamicResource WindowBackgroundBrush}"
                                         BorderBrush="{DynamicResource BorderStrongBrush}"
                                         BorderThickness="1"
@@ -111,9 +111,14 @@
                                         VerticalAlignment="Center"
                                         Visibility="Collapsed">
                                     <Path x:Name="CheckGlyph"
-                                          Data="M2,6.2 L4.8,9 L9.8,3"
-                                          Stroke="{DynamicResource RamAccentBrush}"
-                                          StrokeThickness="1.8"
+                                          Data="M1,4 L3.6,6.8 L8.5,1"
+                                          Width="8.5" Height="6.5"
+                                          Stretch="Uniform"
+                                          Stroke="{DynamicResource TextPrimaryBrush}"
+                                          StrokeThickness="1.7"
+                                          StrokeStartLineCap="Round"
+                                          StrokeEndLineCap="Round"
+                                          StrokeLineJoin="Round"
                                           Visibility="Collapsed"
                                           HorizontalAlignment="Center"
                                           VerticalAlignment="Center"/>
@@ -141,6 +146,7 @@
                             </Trigger>
                             <Trigger Property="IsChecked" Value="True">
                                 <Setter TargetName="CheckGlyph" Property="Visibility" Value="Visible"/>
+                                <Setter TargetName="CheckBoxBdr" Property="Background" Value="{DynamicResource RamAccentBrush}"/>
                                 <Setter TargetName="CheckBoxBdr" Property="BorderBrush" Value="{DynamicResource RamAccentBrush}"/>
                             </Trigger>
                             <Trigger Property="IsHighlighted" Value="True">

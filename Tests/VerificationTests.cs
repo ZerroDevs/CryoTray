@@ -8033,6 +8033,34 @@ namespace CryoTray.Tests
                     throw new Exception("Unexpected process 'notepad' found in protected process set.");
                 }
 
+                if (StandbyPurgeService.IsHighVramPressure(null, 8192) ||
+                    StandbyPurgeService.IsHighVramPressure(7000, 0) ||
+                    StandbyPurgeService.IsHighVramPressure(7200, 8192) ||
+                    !StandbyPurgeService.IsHighVramPressure(7400, 8192))
+                {
+                    throw new Exception("IsHighVramPressure threshold logic mismatch.");
+                }
+
+                if (StandbyPurgeService.ClassifyPressureTier(3200) != StandbyPurgeService.TrimPressureTier.Normal ||
+                    StandbyPurgeService.ClassifyPressureTier(2000) != StandbyPurgeService.TrimPressureTier.Elevated ||
+                    StandbyPurgeService.ClassifyPressureTier(1200) != StandbyPurgeService.TrimPressureTier.Critical ||
+                    StandbyPurgeService.ClassifyPressureTier(3200, highVramPressure: true) != StandbyPurgeService.TrimPressureTier.Elevated ||
+                    StandbyPurgeService.ClassifyPressureTier(1800, highVramPressure: true) != StandbyPurgeService.TrimPressureTier.Critical)
+                {
+                    throw new Exception("ClassifyPressureTier logic mismatch.");
+                }
+
+                const ulong mb = 1024UL * 1024UL;
+                if (StandbyPurgeService.ShouldTriggerEmergencyTrim(1800, 2500 * mb, 1800 * mb, now, null) ||
+                    StandbyPurgeService.ShouldTriggerEmergencyTrim(1400, 1700 * mb, 1400 * mb, now, null) ||
+                    !StandbyPurgeService.ShouldTriggerEmergencyTrim(1400, 2000 * mb, 1400 * mb, now, null) ||
+                    StandbyPurgeService.ShouldTriggerEmergencyTrim(1400, 2000 * mb, 1400 * mb, now, now.AddSeconds(-30)) ||
+                    !StandbyPurgeService.ShouldTriggerEmergencyTrim(1400, 2000 * mb, 1400 * mb, now, now.AddSeconds(-65)) ||
+                    !StandbyPurgeService.ShouldTriggerEmergencyTrim(1800, 2400 * mb, 1800 * mb, now, null, highVramPressure: true))
+                {
+                    throw new Exception("ShouldTriggerEmergencyTrim logic mismatch.");
+                }
+
                 Console.WriteLine("PASSED");
                 return true;
             }

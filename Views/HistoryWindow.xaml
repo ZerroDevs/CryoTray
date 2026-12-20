@@ -35,6 +35,104 @@
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Padding" Value="6"/>
         </Style>
+        <ControlTemplate x:Key="HistoryDarkComboBoxTemplate" TargetType="ComboBox">
+            <Grid>
+                <ToggleButton x:Name="ToggleButton"
+                              Background="{DynamicResource HeaderBackgroundBrush}"
+                              BorderBrush="{DynamicResource BorderStrongBrush}"
+                              BorderThickness="1"
+                              Focusable="False"
+                              IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"
+                              ClickMode="Press">
+                    <ToggleButton.Template>
+                        <ControlTemplate TargetType="ToggleButton">
+                            <Border x:Name="Border"
+                                    Background="{TemplateBinding Background}"
+                                    BorderBrush="{TemplateBinding BorderBrush}"
+                                    BorderThickness="{TemplateBinding BorderThickness}"
+                                    CornerRadius="4"
+                                    Padding="8,2">
+                                <Path Data="M0,0 L4,4 L8,0"
+                                      Stroke="{DynamicResource TextTertiaryBrush}"
+                                      StrokeThickness="1.4"
+                                      StrokeStartLineCap="Round"
+                                      StrokeEndLineCap="Round"
+                                      StrokeLineJoin="Round"
+                                      VerticalAlignment="Center"
+                                      HorizontalAlignment="Right"
+                                      Margin="0,0,2,0"/>
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Border" Property="Background" Value="{DynamicResource HoverBackgroundBrush}"/>
+                                </Trigger>
+                                <Trigger Property="IsChecked" Value="True">
+                                    <Setter TargetName="Border" Property="BorderBrush" Value="{DynamicResource RamAccentBrush}"/>
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </ToggleButton.Template>
+                </ToggleButton>
+                <ContentPresenter x:Name="ContentSite"
+                                  IsHitTestVisible="False"
+                                  Content="{TemplateBinding SelectionBoxItem}"
+                                  ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                                  VerticalAlignment="Center"
+                                  HorizontalAlignment="Left"
+                                  Margin="10,0,24,0"/>
+                <Popup x:Name="Popup"
+                       Placement="Bottom"
+                       IsOpen="{TemplateBinding IsDropDownOpen}"
+                       AllowsTransparency="True"
+                       Focusable="False"
+                       PopupAnimation="Slide">
+                    <Border Background="{DynamicResource PanelAltBackgroundBrush}"
+                            BorderBrush="{DynamicResource BorderStrongBrush}"
+                            BorderThickness="1"
+                            CornerRadius="4"
+                            Margin="0,3,0,0"
+                            Padding="0,3"
+                            MinWidth="{TemplateBinding ActualWidth}">
+                        <ScrollViewer SnapsToDevicePixels="True">
+                            <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Cycle"/>
+                        </ScrollViewer>
+                    </Border>
+                </Popup>
+            </Grid>
+        </ControlTemplate>
+        <Style x:Key="HistoryDarkComboBoxItem" TargetType="ComboBoxItem">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+            <Setter Property="FontSize" Value="11.5"/>
+            <Setter Property="Padding" Value="10,6"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ComboBoxItem">
+                        <Border x:Name="ItemBorder" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsHighlighted" Value="True">
+                                <Setter TargetName="ItemBorder" Property="Background" Value="{DynamicResource HoverBackgroundBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="ItemBorder" Property="Background" Value="{DynamicResource SelectionBrush}"/>
+                                <Setter Property="FontWeight" Value="SemiBold"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="HistoryDarkComboBox" TargetType="ComboBox">
+            <Setter Property="Template" Value="{StaticResource HistoryDarkComboBoxTemplate}"/>
+            <Setter Property="ItemContainerStyle" Value="{StaticResource HistoryDarkComboBoxItem}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+            <Setter Property="FontSize" Value="11.5"/>
+            <Setter Property="Height" Value="28"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
     </Window.Resources>
 
     <Border Background="{DynamicResource WindowBackgroundBrush}"
@@ -96,7 +194,8 @@
                                    Margin="0,0,8,0"/>
                         <ComboBox x:Name="CmbRange"
                                   Grid.Column="1"
-                                  Width="140"
+                                  Width="150"
+                                  Style="{StaticResource HistoryDarkComboBox}"
                                   SelectionChanged="CmbRange_SelectionChanged"
                                   AutomationProperties.Name="{DynamicResource History_Range}">
                             <ComboBoxItem Content="{DynamicResource History_Range24h}" Tag="1" IsSelected="True"/>
@@ -104,6 +203,111 @@
                             <ComboBoxItem Content="{DynamicResource History_Range30d}" Tag="30"/>
                         </ComboBox>
                     </Grid>
+
+                    <Border x:Name="ScorecardBorder"
+                            Background="{DynamicResource HeaderBackgroundBrush}"
+                            BorderBrush="{DynamicResource BorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="6"
+                            Padding="14,12"
+                            Margin="0,0,0,14"
+                            Visibility="Collapsed">
+                        <StackPanel>
+                            <Grid>
+                                <StackPanel>
+                                    <TextBlock Text="{DynamicResource History_ScorecardTitle}"
+                                               Foreground="{DynamicResource TextTertiaryBrush}"
+                                               FontSize="10"
+                                               FontWeight="SemiBold"/>
+                                    <TextBlock x:Name="TxtScorecardTitle"
+                                               Foreground="{DynamicResource TextPrimaryBrush}"
+                                               FontSize="15"
+                                               FontWeight="Bold"
+                                               FlowDirection="LeftToRight"
+                                               Margin="0,2,0,0"/>
+                                    <TextBlock x:Name="TxtScorecardSub"
+                                               Foreground="{DynamicResource TextSecondaryBrush}"
+                                               FontSize="11"
+                                               Margin="0,1,0,0"/>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top">
+                                    <Button x:Name="BtnCopyScorecard"
+                                            Content="{DynamicResource History_ScorecardCopy}"
+                                            Style="{StaticResource HistoryButton}"
+                                            Padding="9,4"
+                                            FontSize="11"
+                                            Click="BtnCopyScorecard_Click"
+                                            Margin="0,0,6,0"/>
+                                    <Button x:Name="BtnExportShareCard"
+                                            Content="{DynamicResource History_ScorecardExportPng}"
+                                            Style="{StaticResource HistoryButton}"
+                                            Padding="9,4"
+                                            FontSize="11"
+                                            Click="BtnExportShareCard_Click"/>
+                                </StackPanel>
+                            </Grid>
+                            <UniformGrid Columns="4" Margin="0,10,0,0">
+                                <Border BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1" CornerRadius="4" Padding="8,6" Margin="0,0,6,0">
+                                    <StackPanel>
+                                        <TextBlock Text="{DynamicResource History_ScorecardRamFreed}" Foreground="{DynamicResource TextTertiaryBrush}" FontSize="10"/>
+                                        <TextBlock x:Name="TxtScoreRamFreed" Foreground="#4ADE80" FontSize="14" FontWeight="Bold" FlowDirection="LeftToRight" Margin="0,2,0,0"/>
+                                    </StackPanel>
+                                </Border>
+                                <Border BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1" CornerRadius="4" Padding="8,6" Margin="0,0,6,0">
+                                    <StackPanel>
+                                        <TextBlock Text="{DynamicResource History_ScorecardMinFree}" Foreground="{DynamicResource TextTertiaryBrush}" FontSize="10"/>
+                                        <TextBlock x:Name="TxtScoreMinFree" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="14" FontWeight="Bold" FlowDirection="LeftToRight" Margin="0,2,0,0"/>
+                                    </StackPanel>
+                                </Border>
+                                <Border BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1" CornerRadius="4" Padding="8,6" Margin="0,0,6,0">
+                                    <StackPanel>
+                                        <TextBlock Text="{DynamicResource History_ScorecardCpu}" Foreground="{DynamicResource TextTertiaryBrush}" FontSize="10"/>
+                                        <TextBlock x:Name="TxtScoreCpu" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="13" FontWeight="Bold" FlowDirection="LeftToRight" Margin="0,2,0,0"/>
+                                    </StackPanel>
+                                </Border>
+                                <Border BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1" CornerRadius="4" Padding="8,6">
+                                    <StackPanel>
+                                        <TextBlock Text="{DynamicResource History_ScorecardGpu}" Foreground="{DynamicResource TextTertiaryBrush}" FontSize="10"/>
+                                        <TextBlock x:Name="TxtScoreGpu" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="13" FontWeight="Bold" FlowDirection="LeftToRight" Margin="0,2,0,0"/>
+                                    </StackPanel>
+                                </Border>
+                            </UniformGrid>
+                            <TextBlock Text="CryoTray · github.com/ZerroDevs/CryoTray"
+                                       Foreground="{DynamicResource TextMutedBrush}"
+                                       FontSize="10"
+                                       FlowDirection="LeftToRight"
+                                       HorizontalAlignment="Right"
+                                       Margin="0,8,0,0"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border x:Name="CoolingImpactBorder"
+                            Background="{DynamicResource HeaderBackgroundBrush}"
+                            BorderBrush="{DynamicResource BorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="6"
+                            Padding="14,10"
+                            Margin="0,0,0,14"
+                            Visibility="Collapsed">
+                        <StackPanel>
+                            <Grid Margin="0,0,0,6">
+                                <TextBlock Text="{DynamicResource History_CoolingImpactTitle}"
+                                           Foreground="{DynamicResource TextPrimaryBrush}"
+                                           FontSize="12"
+                                           FontWeight="SemiBold"/>
+                                <TextBlock x:Name="TxtCoolingImpactBadge"
+                                           HorizontalAlignment="Right"
+                                           Foreground="#4ADE80"
+                                           FontSize="11"
+                                           FontWeight="SemiBold"/>
+                            </Grid>
+                            <Canvas x:Name="CoolingImpactCanvas" Height="96" ClipToBounds="True" FlowDirection="LeftToRight" SizeChanged="CoolingImpactCanvas_SizeChanged"/>
+                            <TextBlock Text="{DynamicResource History_CoolingImpactLegend}"
+                                       Foreground="{DynamicResource TextMutedBrush}"
+                                       FontSize="10"
+                                       Margin="0,4,0,0"/>
+                        </StackPanel>
+                    </Border>
 
                     <TextBlock Text="{DynamicResource History_SummarySection}"
                                Foreground="{DynamicResource TextPrimaryBrush}"

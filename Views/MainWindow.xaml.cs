@@ -85,6 +85,7 @@ namespace CryoTray.Views
         private bool _isCopyFeedbackActive;
         private bool _ramTooltipPinned;
         private bool _isMiniMode;
+        private DashboardLayoutSnapshot? _previousLayoutSnapshot;
         private bool _topRamProcessesExpanded = true;
         private int _topRamScanGeneration;
         private readonly Dictionary<Color, SolidColorBrush> _frozenBrushCache = new();
@@ -371,6 +372,7 @@ namespace CryoTray.Views
         {
             InitializeComponent();
             _isMiniMode = SettingsService.Instance.Current.CompactDockMode;
+            UpdateTitleIconStates();
             _topRamProcessesExpanded = SettingsService.Instance.Current.TopRamProcessesExpanded;
             TextScaleService.Attach(this, scaleHeight: false);
             LocalizationService.Instance.ApplyWindow(this);
@@ -4515,6 +4517,7 @@ namespace CryoTray.Views
             SettingsService.Instance.Save();
             ApplyTelemetryVisibility(settings);
             UpdateWindowHeight();
+            UpdateTitleIconStates();
             if (_isMiniMode)
             {
                 Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(DrawMiniCharts));
@@ -4599,6 +4602,25 @@ namespace CryoTray.Views
             }
 
             var settings = SettingsService.Instance.Current;
+            string current = DashboardLayoutPresets.Detect(settings);
+            if (string.Equals(current, preset, StringComparison.Ordinal))
+            {
+                if (_previousLayoutSnapshot != null)
+                {
+                    DashboardLayoutPresets.Restore(settings, _previousLayoutSnapshot);
+                    _previousLayoutSnapshot = null;
+                    SettingsService.Instance.Save();
+                }
+
+                RefreshLayoutMenuChecks();
+                return;
+            }
+
+            if (_previousLayoutSnapshot == null)
+            {
+                _previousLayoutSnapshot = DashboardLayoutPresets.Capture(settings);
+            }
+
             DashboardLayoutPresets.Apply(settings, preset);
             SettingsService.Instance.Save();
             RefreshLayoutMenuChecks();
@@ -5395,6 +5417,7 @@ namespace CryoTray.Views
             bool systemInfoOpen = _systemInfoWindow != null;
             bool stressTestOpen = _stressTestWindow != null;
 
+            SetTitleIconActive(MiniModeIconPath, Shape.StrokeProperty, _isMiniMode);
             SetTitleIconActive(StressIconRing, Shape.StrokeProperty, stressTestOpen);
             SetTitleIconActive(StressIconBlades, Shape.FillProperty, stressTestOpen);
             SetTitleIconActive(StressIconHub, Shape.FillProperty, stressTestOpen);
@@ -6103,6 +6126,13 @@ namespace CryoTray.Views
 
         private void Window_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
         {
+            if (e.ClickCount == 2 && e.GetPosition(this).Y <= 44)
+            {
+                e.Handled = true;
+                SetCompactDockMode(!_isMiniMode);
+                return;
+            }
+
             if (e.ButtonState == MouseButtonState.Pressed)
             {
                 DragMove();
@@ -6272,6 +6302,22 @@ namespace CryoTray.Views
                     TxtRamStandbySub.Text = LocalizationService.Format("Main_RamBgTrimState", stateWord);
                 }
                 TxtRamStandbySub.Visibility = Visibility.Visible;
+                var purgeSvc = StandbyPurgeService.Instance;
+                double freeMb = mem != null ? mem.FreeBytes / (1024.0 * 1024.0) : 0;
+                bool highVram = StandbyPurgeService.IsHighVramPressure(
+                    HardwareMonitorService.Instance.CurrentSnapshot.GpuVramUsedMb,
+                    HardwareMonitorService.Instance.CurrentSnapshot.GpuVramTotalMb);
+                string tierText = mem != null
+                    ? StandbyPurgeService.ClassifyPressureTier(freeMb, highVram).ToString()
+                    : "—";
+                long totalOps = purgeSvc.TotalBgTrimCount + purgeSvc.TotalAutoPurgeCount;
+                ulong totalFreed = purgeSvc.TotalBgTrimFreedBytes + purgeSvc.TotalAutoPurgeFreedBytes;
+                TxtRamStandbySub.ToolTip = LocalizationService.Format(
+                    "Main_RamBgTrimTooltip",
+                    tierText,
+                    MemoryTelemetryService.FormatBytes(bgStatus.LastFreedBytes),
+                    MemoryTelemetryService.FormatBytes(totalFreed),
+                    totalOps);
             }
 
             if (BtnOptimizeRam != null)

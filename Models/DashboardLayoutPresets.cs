@@ -1,7 +1,90 @@
 namespace CryoTray.Models
 {
+    public sealed record DashboardLayoutSnapshot(
+        bool ShowCpuPower,
+        bool ShowCpuClock,
+        bool ShowCpuBaseSpeed,
+        bool ShowCpuLoad,
+        bool ShowCpuGraph,
+        bool CpuGraphSmall,
+        bool ShowRamRow,
+        bool ShowOverlayRow,
+        bool ShowAutopilotRow,
+        bool ShowGpuPower,
+        bool ShowGpuLoad,
+        bool ShowGpuTemp,
+        bool ShowGpuName,
+        bool ShowGpuHotspot,
+        bool ShowGpuVram,
+        bool ShowGpuFan,
+        bool ShowGpuDetails,
+        bool ShowDiskTemp,
+        bool ShowFanSpeeds,
+        bool ShowHeroCard,
+        bool ShowCoolingModeRow,
+        bool ShowQuickActionsRow,
+        bool ShowGpuRow,
+        bool ShowActiveUtilityBar,
+        string DashboardLayoutPreset);
+
     public static class DashboardLayoutPresets
     {
+        public static DashboardLayoutSnapshot Capture(AppSettings settings) => new(
+            settings.ShowCpuPower,
+            settings.ShowCpuClock,
+            settings.ShowCpuBaseSpeed,
+            settings.ShowCpuLoad,
+            settings.ShowCpuGraph,
+            settings.CpuGraphSmall,
+            settings.ShowRamRow,
+            settings.ShowOverlayRow,
+            settings.ShowAutopilotRow,
+            settings.ShowGpuPower,
+            settings.ShowGpuLoad,
+            settings.ShowGpuTemp,
+            settings.ShowGpuName,
+            settings.ShowGpuHotspot,
+            settings.ShowGpuVram,
+            settings.ShowGpuFan,
+            settings.ShowGpuDetails,
+            settings.ShowDiskTemp,
+            settings.ShowFanSpeeds,
+            settings.ShowHeroCard,
+            settings.ShowCoolingModeRow,
+            settings.ShowQuickActionsRow,
+            settings.ShowGpuRow,
+            settings.ShowActiveUtilityBar,
+            settings.DashboardLayoutPreset);
+
+        public static void Restore(AppSettings settings, DashboardLayoutSnapshot snapshot)
+        {
+            settings.ShowCpuPower = snapshot.ShowCpuPower;
+            settings.ShowCpuClock = snapshot.ShowCpuClock;
+            settings.ShowCpuBaseSpeed = snapshot.ShowCpuBaseSpeed;
+            settings.ShowCpuLoad = snapshot.ShowCpuLoad;
+            settings.ShowCpuGraph = snapshot.ShowCpuGraph;
+            settings.CpuGraphSmall = snapshot.CpuGraphSmall;
+            settings.ShowRamRow = snapshot.ShowRamRow;
+            settings.ShowOverlayRow = snapshot.ShowOverlayRow;
+            settings.ShowAutopilotRow = snapshot.ShowAutopilotRow;
+            settings.ShowGpuPower = snapshot.ShowGpuPower;
+            settings.ShowGpuLoad = snapshot.ShowGpuLoad;
+            settings.ShowGpuTemp = snapshot.ShowGpuTemp;
+            settings.ShowGpuName = snapshot.ShowGpuName;
+            settings.ShowGpuHotspot = snapshot.ShowGpuHotspot;
+            settings.ShowGpuVram = snapshot.ShowGpuVram;
+            settings.ShowGpuFan = snapshot.ShowGpuFan;
+            settings.ShowGpuDetails = snapshot.ShowGpuDetails;
+            settings.ShowDiskTemp = snapshot.ShowDiskTemp;
+            settings.ShowFanSpeeds = snapshot.ShowFanSpeeds;
+            settings.ShowHeroCard = snapshot.ShowHeroCard;
+            settings.ShowCoolingModeRow = snapshot.ShowCoolingModeRow;
+            settings.ShowQuickActionsRow = snapshot.ShowQuickActionsRow;
+            settings.ShowGpuRow = snapshot.ShowGpuRow;
+            settings.ShowActiveUtilityBar = snapshot.ShowActiveUtilityBar;
+            settings.DashboardLayoutPreset = snapshot.DashboardLayoutPreset;
+        }
+
         public const string Custom = "Custom";
         public const string Minimal = "Minimal";
         public const string Gaming = "Gaming";

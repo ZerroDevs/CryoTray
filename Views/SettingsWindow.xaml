@@ -400,6 +400,48 @@
             <Setter Property="Height" Value="34"/>
         </Style>
 
+        <Style TargetType="TextBox">
+            <Setter Property="Background" Value="{DynamicResource InputBackgroundBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource InputBorderBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+            <Setter Property="CaretBrush" Value="{DynamicResource TextPrimaryBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="8,2"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="MinHeight" Value="28"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="SnapsToDevicePixels" Value="True"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="4">
+                            <ScrollViewer x:Name="PART_ContentHost"
+                                          Margin="{TemplateBinding Padding}"
+                                          VerticalAlignment="Center"
+                                          Focusable="False"
+                                          HorizontalScrollBarVisibility="Hidden"
+                                          VerticalScrollBarVisibility="Hidden"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource BorderStrongBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource RamAccentBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.45"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <Style x:Key="SettingsMiniComboStyle" TargetType="ComboBox">
             <Setter Property="Template" Value="{StaticResource SettingsDarkComboBoxTemplate}"/>
             <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
@@ -932,9 +974,9 @@
                     <TextBlock Text="{DynamicResource Settings_QuietHoursDesc}" Foreground="{DynamicResource TextMutedBrush}" FontSize="11" TextWrapping="Wrap" Margin="28,2,0,6"/>
                     <StackPanel x:Name="PnlQuietHours" Orientation="Horizontal" Margin="28,0,0,10">
                         <TextBlock Text="{DynamicResource Settings_QuietHoursStart}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                        <TextBox x:Name="TxtQuietStart" Width="58" Height="26" Text="22:00" LostFocus="QuietHoursText_LostFocus" FlowDirection="LeftToRight" Margin="0,0,12,0"/>
+                        <TextBox x:Name="TxtQuietStart" Width="70" Height="30" Text="22:00" HorizontalContentAlignment="Center" LostFocus="QuietHoursText_LostFocus" FlowDirection="LeftToRight" Margin="0,0,12,0"/>
                         <TextBlock Text="{DynamicResource Settings_QuietHoursEnd}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                        <TextBox x:Name="TxtQuietEnd" Width="58" Height="26" Text="07:00" LostFocus="QuietHoursText_LostFocus" FlowDirection="LeftToRight"/>
+                        <TextBox x:Name="TxtQuietEnd" Width="70" Height="30" Text="07:00" HorizontalContentAlignment="Center" LostFocus="QuietHoursText_LostFocus" FlowDirection="LeftToRight"/>
                     </StackPanel>
 
                     <!-- Temperature alerts are grouped here so the mute and test controls sit together. -->
@@ -1076,6 +1118,61 @@
                                             AutomationProperties.Name="{DynamicResource Common_Stop}"/>
                                 </Grid>
                             </Border>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Background="{DynamicResource PanelBackgroundBrush}"
+                            BorderBrush="{DynamicResource BorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="6"
+                            Padding="14,12"
+                            Margin="0,12,0,0">
+                        <StackPanel>
+                            <TextBlock Text="{DynamicResource Settings_AutoEcoTitle}"
+                                       Foreground="{DynamicResource TextPrimaryBrush}"
+                                       FontWeight="SemiBold"
+                                       FontSize="13"
+                                       TextWrapping="Wrap"/>
+                            <TextBlock Text="{DynamicResource Settings_AutoEcoDesc}"
+                                       Foreground="{DynamicResource TextMutedBrush}"
+                                       FontSize="11"
+                                       TextWrapping="Wrap"
+                                       Margin="0,5,0,10"/>
+                            <CheckBox x:Name="ChkAutoEcoOnIdle"
+                                      Content="{DynamicResource Settings_AutoEcoEnable}"
+                                      Checked="ChkAutoEcoOnIdle_Changed"
+                                      Unchecked="ChkAutoEcoOnIdle_Changed"
+                                      Margin="0,0,0,8"/>
+                            <TextBlock Text="{DynamicResource Settings_AutoEcoDelay}"
+                                       Foreground="{DynamicResource TextSecondaryBrush}"
+                                       FontSize="11.5"
+                                       Margin="0,0,0,5"/>
+                            <ComboBox x:Name="CmbAutoEcoMinutes"
+                                      SelectionChanged="CmbAutoEcoMinutes_SelectionChanged"
+                                      AutomationProperties.Name="{DynamicResource Settings_AutoEcoDelay}">
+                                <ComboBoxItem Content="{DynamicResource Settings_AutoEco5}" Tag="5"/>
+                                <ComboBoxItem Content="{DynamicResource Settings_AutoEco10}" Tag="10"/>
+                                <ComboBoxItem Content="{DynamicResource Settings_AutoEco15}" Tag="15" IsSelected="True"/>
+                                <ComboBoxItem Content="{DynamicResource Settings_AutoEco30}" Tag="30"/>
+                                <ComboBoxItem Content="{DynamicResource Settings_AutoEco60}" Tag="60"/>
+                                <ComboBoxItem Content="{DynamicResource Settings_AutoEcoCustom}" Tag="Custom"/>
+                            </ComboBox>
+                            <StackPanel x:Name="AutoEcoCustomPanel"
+                                        Orientation="Horizontal"
+                                        Margin="0,8,0,0"
+                                        Visibility="Collapsed">
+                                <TextBlock Text="{DynamicResource Settings_AutoEcoCustomLabel}"
+                                           Foreground="{DynamicResource TextSecondaryBrush}"
+                                           FontSize="11.5"
+                                           VerticalAlignment="Center"
+                                           Margin="0,0,8,0"/>
+                                <TextBox x:Name="TxtAutoEcoCustomMinutes"
+                                         Width="76"
+                                         Height="30"
+                                         HorizontalContentAlignment="Center"
+                                         FlowDirection="LeftToRight"
+                                         TextChanged="TxtAutoEcoCustomMinutes_TextChanged"/>
+                            </StackPanel>
                         </StackPanel>
                     </Border>
 
@@ -2152,11 +2249,39 @@
                                     CornerRadius="3"
                                     Padding="9,7"
                                     Margin="0,8,0,0">
-                                <TextBlock x:Name="TxtAutoPurgeStatus"
-                                           Text="{DynamicResource Settings_AutoPurgeStatusDisabled}"
-                                           Foreground="{DynamicResource TextSecondaryBrush}"
-                                           FontSize="11.5"
-                                           TextWrapping="Wrap"/>
+                                <StackPanel>
+                                    <TextBlock x:Name="TxtAutoPurgeStatus"
+                                               Text="{DynamicResource Settings_AutoPurgeStatusDisabled}"
+                                               Foreground="{DynamicResource TextSecondaryBrush}"
+                                               FontSize="11.5"
+                                               TextWrapping="Wrap"/>
+                                    <StackPanel x:Name="RecentGamesPanel" Margin="0,6,0,0" Visibility="Collapsed">
+                                        <Grid>
+                                            <TextBlock Text="{DynamicResource Settings_RecentGamesTitle}"
+                                                       Foreground="{DynamicResource TextSecondaryBrush}"
+                                                       FontSize="11"
+                                                       FontWeight="SemiBold"
+                                                       VerticalAlignment="Center"/>
+                                            <Button x:Name="BtnClearRecentGames"
+                                                    Content="{DynamicResource Settings_RecentGamesClear}"
+                                                    HorizontalAlignment="Right"
+                                                    Background="Transparent"
+                                                    Foreground="{DynamicResource TextTertiaryBrush}"
+                                                    BorderBrush="{DynamicResource BorderBrush}"
+                                                    BorderThickness="1"
+                                                    FontSize="10.5"
+                                                    Padding="7,2"
+                                                    Cursor="Hand"
+                                                    Click="BtnClearRecentGames_Click"/>
+                                        </Grid>
+                                        <TextBlock x:Name="TxtRecentGameSessions"
+                                                   Foreground="{DynamicResource TextMutedBrush}"
+                                                   FontSize="11"
+                                                   Margin="0,3,0,0"
+                                                   FlowDirection="LeftToRight"
+                                                   TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                </StackPanel>
                             </Border>
                         </StackPanel>
                     </Border>
