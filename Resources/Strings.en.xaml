@@ -242,8 +242,8 @@
     <sys:String x:Key="Settings_OverlayPresetMinimal">Minimal</sys:String>
     <sys:String x:Key="Settings_OverlayPresetGaming">Gaming</sys:String>
     <sys:String x:Key="Settings_OverlayPresetFull">Full</sys:String>
-    <sys:String x:Key="Main_WhatsNewBanner" xml:space="preserve">What's new in {0}&#x0a;• Compact Dock live charts &amp; CLI (/compact, /expand)&#x0a;• Top RAM processes &amp; background trim exclusions&#x0a;• Overlay presets &amp; smart fullscreen alert mute</sys:String>
-    <sys:String x:Key="Main_WhatsNewBullets" xml:space="preserve">• Compact Dock live charts &amp; CLI (/compact, /expand)&#x0a;• Top RAM processes &amp; background trim exclusions&#x0a;• Overlay presets &amp; smart fullscreen alert mute</sys:String>
+    <sys:String x:Key="Main_WhatsNewBanner" xml:space="preserve">What's new in {0}&#x0a;• Performance, telemetry, and stability improvements</sys:String>
+    <sys:String x:Key="Main_WhatsNewBullets" xml:space="preserve">• Performance, telemetry, and stability improvements</sys:String>
     <sys:String x:Key="Ram_FooterOptimizing">Optimizing system memory...</sys:String>
     <sys:String x:Key="Ram_FooterNoScope">Enable at least one cleaning option in the menu</sys:String>
     <sys:String x:Key="Ram_FooterAdminRequired">Run CryoTray as administrator to optimize memory</sys:String>

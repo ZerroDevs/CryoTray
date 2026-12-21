@@ -5105,6 +5105,52 @@ namespace CryoTray.Views
             RefreshUpdateBanner();
         }
 
+        internal static string LoadCurrentVersionWhatsNewBullets(int maxItems = 3)
+        {
+            try
+            {
+                using var stream = typeof(MainWindow).Assembly.GetManifestResourceStream("CryoTray.ReleaseNotes.md");
+                if (stream == null)
+                {
+                    return "";
+                }
+
+                using var reader = new System.IO.StreamReader(stream);
+                var items = new List<string>(maxItems);
+                string? line;
+                while ((line = reader.ReadLine()) != null && items.Count < maxItems)
+                {
+                    if (!line.StartsWith("- ", StringComparison.Ordinal))
+                    {
+                        continue;
+                    }
+
+                    string text = line[2..].Trim();
+                    int boldStart = text.IndexOf("**", StringComparison.Ordinal);
+                    if (boldStart == 0)
+                    {
+                        int boldEnd = text.IndexOf("**", 2, StringComparison.Ordinal);
+                        if (boldEnd > 2)
+                        {
+                            text = text[2..boldEnd].Trim();
+                        }
+                    }
+
+                    text = text.Replace("**", "").Replace("`", "").TrimEnd(':').Trim();
+                    if (!string.IsNullOrWhiteSpace(text))
+                    {
+                        items.Add($"• {text}");
+                    }
+                }
+
+                return string.Join("\n", items);
+            }
+            catch
+            {
+                return "";
+            }
+        }
+
         private void RefreshSuccessBanner()
         {
             if (UpdateSuccessBanner == null || TxtUpdateSuccess == null)
@@ -5120,7 +5166,11 @@ namespace CryoTray.Views
             var completion = (System.Windows.Application.Current as App)?.PendingUpdateSuccess;
             string currentVersion = UpdateService.CurrentVersion;
             var settings = SettingsService.Instance.Current;
-            string bullets = LocalizationService.Get("Main_WhatsNewBullets");
+            string bullets = LoadCurrentVersionWhatsNewBullets();
+            if (string.IsNullOrWhiteSpace(bullets))
+            {
+                bullets = LocalizationService.Get("Main_WhatsNewBullets");
+            }
 
             if (completion != null)
             {

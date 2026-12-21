@@ -34,6 +34,9 @@
   <ItemGroup>
     <Resource Include="Images\CryoTray.ico" />
     <Resource Include="Images\CryoTray_Logo.png" />
+    <EmbeddedResource Include="release-notes\$(Version).md"
+                      LogicalName="CryoTray.ReleaseNotes.md"
+                      Condition="Exists('release-notes\$(Version).md')" />
   </ItemGroup>
 
   <ItemGroup>

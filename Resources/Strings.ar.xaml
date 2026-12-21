@@ -242,8 +242,8 @@
     <sys:String x:Key="Settings_OverlayPresetMinimal">مبسّط</sys:String>
     <sys:String x:Key="Settings_OverlayPresetGaming">ألعاب</sys:String>
     <sys:String x:Key="Settings_OverlayPresetFull">كامل</sys:String>
-    <sys:String x:Key="Main_WhatsNewBanner" xml:space="preserve">الجديد في {0}&#x0a;• الوضع المصغّر برسوم بيانية وأوامر CLI&#x0a;• أعلى عمليات الرام واستثناءات تنظيف الخلفية&#x0a;• أوضاع التراكب وكتم التنبيهات الذكي</sys:String>
-    <sys:String x:Key="Main_WhatsNewBullets" xml:space="preserve">• الوضع المصغّر برسوم بيانية وأوامر CLI&#x0a;• أعلى عمليات الرام واستثناءات تنظيف الخلفية&#x0a;• أوضاع التراكب وكتم التنبيهات الذكي</sys:String>
+    <sys:String x:Key="Main_WhatsNewBanner" xml:space="preserve">الجديد في {0}&#x0a;• تحسينات في الأداء والقراءات والاستقرار</sys:String>
+    <sys:String x:Key="Main_WhatsNewBullets" xml:space="preserve">• تحسينات في الأداء والقراءات والاستقرار</sys:String>
     <sys:String x:Key="Ram_FooterOptimizing">جارٍ تحسين ذاكرة النظام...</sys:String>
     <sys:String x:Key="Ram_FooterNoScope">فعّل خيار تنظيف واحداً على الأقل من القائمة</sys:String>
     <sys:String x:Key="Ram_FooterAdminRequired">شغّل CryoTray كمسؤول لتحسين الذاكرة</sys:String>

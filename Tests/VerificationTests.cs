@@ -8094,6 +8094,13 @@ namespace CryoTray.Tests
                     throw new Exception("PresetShareService round-trip failed.");
                 }
 
+                string whatsNewBullets = Views.MainWindow.LoadCurrentVersionWhatsNewBullets();
+                if (string.IsNullOrWhiteSpace(whatsNewBullets) ||
+                    whatsNewBullets.Contains("Compact Dock live charts", StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new Exception($"Dynamic What's New bullets invalid: {whatsNewBullets}");
+                }
+
                 Console.WriteLine("PASSED");
                 return true;
             }
