@@ -323,6 +323,12 @@ https://github.com/ZerroDevs/CryoTray</sys:String>
     <sys:String x:Key="Settings_PinToTaskbar">Pin window to taskbar</sys:String>
     <sys:String x:Key="Settings_AlwaysOnTop">Always on top</sys:String>
     <sys:String x:Key="Settings_HideOnFocusLoss">Hide on focus loss</sys:String>
+    <sys:String x:Key="Settings_EnableLiveTelemetryStream">Share live CPU/GPU temp with overlays</sys:String>
+    <sys:String x:Key="Settings_EnableLiveTelemetryStreamTip">Off by default. Lets external overlays (like ZeroNux Monitor) read real-time CPU/GPU temp from CryoTray with zero extra sensor polling.</sys:String>
+    <sys:String x:Key="Settings_LiveTelemetryModeLabel">Method:</sys:String>
+    <sys:String x:Key="Settings_LiveTelemetryModeShared">Shared Memory — 0 SSD writes (Recommended)</sys:String>
+    <sys:String x:Key="Settings_LiveTelemetryModeJson">JSON File — compact ~15B (±2°C, 60s)</sys:String>
+    <sys:String x:Key="Settings_LiveTelemetryModeTip">Shared Memory (Recommended): stores 16 bytes in RAM only — 0 bytes written to SSD and disappears on exit. JSON File: writes {"c":42,"g":46} to %APPDATA%\CryoTray\telemetry-live.json only on ±2°C change (60s heartbeat).</sys:String>
     <sys:String x:Key="Settings_UseHotkey">Use a key combo to enable/disable Cooling Mode</sys:String>
     <sys:String x:Key="Settings_HotkeyHint">Click the box and press a shortcut (Ctrl, Alt, Shift, Win + A-Z, 0-9, or F1-F12). Press Esc to cancel.</sys:String>
     <sys:String x:Key="Settings_HotkeyListening">Press shortcut keys...</sys:String>
@@ -809,6 +815,7 @@ Cooling Mode on</sys:String>
     <sys:String x:Key="Update_BannerClose">Close update notice</sys:String>
     <sys:String x:Key="Update_SuccessBanner">CryoTray was successfully updated from v{0} to v{1}</sys:String>
     <sys:String x:Key="Update_SuccessClose">Close update message</sys:String>
+    <sys:String x:Key="Update_FullNotes">Full notes</sys:String>
     <sys:String x:Key="Update_ChecksumMissing">This release does not include a SHA-256 checksum.</sys:String>
     <sys:String x:Key="Update_ChecksumMismatch">The update checksum does not match the downloaded file.</sys:String>
     <sys:String x:Key="Update_ChecksumMalformed">The release checksum file is malformed.</sys:String>

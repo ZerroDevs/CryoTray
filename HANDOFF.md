@@ -1,5 +1,9 @@
 # HANDOFF
 
+## Clean.md protocol read (2026-12-21)
+
+- Read attached `Clean.md` PC Deep Scan & Cleanup Protocol. No scan or deletion was run; Phase 1 waits for user confirmation. Protocol rules: audit first and delete nothing in Phase 1; never scan or touch `E:\Game` or `E:\Game\GTA_VI`; scan `C:\` and `E:\`; report findings sorted by tier (SAFE, CAUTION, ASK) then largest to smallest with `#`, size, safety, category, full path, and notes; wait for explicit approval before Phase 2.
+
 ## v0.0.114 major update implemented (2026-12-18, uncommitted)
 
 - **Persistent history & trends**: [`Services/HistoryService.cs`](file:///c:/Users/Gaming/Desktop/Folders-Z/userscript/WebAPPS/APPS/Comile/Services/HistoryService.cs) stores compact 1-minute aggregates in `%AppData%\CryoTray\history.jsonl` (max `43,200` buckets / 30 days), flushed on minute rollover and exit. [`Views/HistoryWindow.xaml`](file:///c:/Users/Gaming/Desktop/Folders-Z/userscript/WebAPPS/APPS/Comile/Views/HistoryWindow.xaml) (Tools > History and trends) shows 24h/7d/30d summaries and daily rows: CPU/GPU peak and average temperatures, cooling time, CPU+GPU energy estimate, alert counts, and Limit Watch throttling periods, with CSV export. `SessionReportService` now includes up to 8 prior sessions from the same store.

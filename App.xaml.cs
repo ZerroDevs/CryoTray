@@ -1397,6 +1397,7 @@ namespace CryoTray
             _fanHealthService?.Observe(snapshot);
             _storageHealthAlertService?.Observe(snapshot);
             HistoryService.Instance.Observe(snapshot, SettingsService.Instance.Current);
+            LiveTelemetryStreamService.Instance.Observe(snapshot, SettingsService.Instance.Current);
             _proactiveHealthWatchService?.Observe(snapshot, DateTime.UtcNow);
 
             if (SettingsService.Instance.Current.SensorDropoutLogEnabled)

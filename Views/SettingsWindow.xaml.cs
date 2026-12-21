@@ -431,6 +431,19 @@ namespace CryoTray.Views
             ChkPinToTaskbar.IsChecked = s.PinToTaskbar;
             ChkAlwaysOnTop.IsChecked = s.AlwaysOnTop;
             ChkHideOnFocusLoss.IsChecked = s.HideOnFocusLoss;
+            ChkEnableLiveTelemetryStream.IsChecked = s.EnableLiveTelemetryStream;
+            string liveMode = string.Equals(s.LiveTelemetryStreamMode, "JsonFile", StringComparison.OrdinalIgnoreCase)
+                ? "JsonFile"
+                : "SharedMemory";
+            foreach (ComboBoxItem item in CmbLiveTelemetryMode.Items)
+            {
+                if (item.Tag as string == liveMode)
+                {
+                    CmbLiveTelemetryMode.SelectedItem = item;
+                    break;
+                }
+            }
+            CmbLiveTelemetryMode.IsEnabled = s.EnableLiveTelemetryStream;
             ChkKeepAwakeAllowDisplayOff.IsChecked = s.KeepAwakeAllowDisplayOff;
 
             ChkUseHotkey.IsChecked = s.UseHotkey;
@@ -2976,6 +2989,10 @@ namespace CryoTray.Views
             s.PinToTaskbar = ChkPinToTaskbar.IsChecked == true;
             s.AlwaysOnTop = ChkAlwaysOnTop.IsChecked == true;
             s.HideOnFocusLoss = ChkHideOnFocusLoss.IsChecked == true;
+            s.EnableLiveTelemetryStream = ChkEnableLiveTelemetryStream.IsChecked == true;
+            CmbLiveTelemetryMode.IsEnabled = s.EnableLiveTelemetryStream;
+            if (CmbLiveTelemetryMode.SelectedItem is ComboBoxItem liveModeItem && liveModeItem.Tag is string liveModeTag)
+                s.LiveTelemetryStreamMode = liveModeTag;
             s.KeepAwakeAllowDisplayOff = ChkKeepAwakeAllowDisplayOff.IsChecked == true;
 
             s.UseHotkey = ChkUseHotkey.IsChecked == true;

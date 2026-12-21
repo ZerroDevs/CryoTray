@@ -1048,6 +1048,14 @@
                     <CheckBox x:Name="ChkPinToTaskbar" Content="{DynamicResource Settings_PinToTaskbar}" Checked="SettingChanged" Unchecked="SettingChanged"/>
                     <CheckBox x:Name="ChkAlwaysOnTop" Content="{DynamicResource Settings_AlwaysOnTop}" Checked="SettingChanged" Unchecked="SettingChanged"/>
                     <CheckBox x:Name="ChkHideOnFocusLoss" Content="{DynamicResource Settings_HideOnFocusLoss}" Checked="SettingChanged" Unchecked="SettingChanged"/>
+                    <CheckBox x:Name="ChkEnableLiveTelemetryStream" Content="{DynamicResource Settings_EnableLiveTelemetryStream}" ToolTip="{DynamicResource Settings_EnableLiveTelemetryStreamTip}" Checked="SettingChanged" Unchecked="SettingChanged"/>
+                    <StackPanel Orientation="Horizontal" Margin="28,-2,0,8">
+                        <TextBlock Text="{DynamicResource Settings_LiveTelemetryModeLabel}" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12"/>
+                        <ComboBox x:Name="CmbLiveTelemetryMode" Width="290" ToolTip="{DynamicResource Settings_LiveTelemetryModeTip}" SelectionChanged="SettingChanged">
+                            <ComboBoxItem Tag="SharedMemory" Content="{DynamicResource Settings_LiveTelemetryModeShared}"/>
+                            <ComboBoxItem Tag="JsonFile" Content="{DynamicResource Settings_LiveTelemetryModeJson}"/>
+                        </ComboBox>
+                    </StackPanel>
 
                     <Rectangle Height="1" Fill="{DynamicResource DividerBrush}" Margin="0,14,0,16"/>
 

@@ -8096,7 +8096,9 @@ namespace CryoTray.Tests
 
                 string whatsNewBullets = Views.MainWindow.LoadCurrentVersionWhatsNewBullets();
                 if (string.IsNullOrWhiteSpace(whatsNewBullets) ||
-                    whatsNewBullets.Contains("Compact Dock live charts", StringComparison.OrdinalIgnoreCase))
+                    whatsNewBullets.Contains("Compact Dock live charts", StringComparison.OrdinalIgnoreCase) ||
+                    whatsNewBullets.Contains("dotnet build", StringComparison.OrdinalIgnoreCase) ||
+                    whatsNewBullets.Contains("verification suite", StringComparison.OrdinalIgnoreCase))
                 {
                     throw new Exception($"Dynamic What's New bullets invalid: {whatsNewBullets}");
                 }

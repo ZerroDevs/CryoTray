@@ -5105,6 +5105,18 @@ namespace CryoTray.Views
             RefreshUpdateBanner();
         }
 
+        private void BtnUpdateFullNotes_Click(object sender, RoutedEventArgs e)
+        {
+            string url = $"https://github.com/ZerroDevs/CryoTray/releases/tag/v{UpdateService.CurrentVersion}";
+            try
+            {
+                Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+            }
+            catch
+            {
+            }
+        }
+
         internal static string LoadCurrentVersionWhatsNewBullets(int maxItems = 3)
         {
             try
@@ -5116,31 +5128,94 @@ namespace CryoTray.Views
                 }
 
                 using var reader = new System.IO.StreamReader(stream);
-                var items = new List<string>(maxItems);
-                string? line;
-                while ((line = reader.ReadLine()) != null && items.Count < maxItems)
-                {
-                    if (!line.StartsWith("- ", StringComparison.Ordinal))
-                    {
-                        continue;
-                    }
+                string markdown = reader.ReadToEnd();
+                bool preferArabic = LocalizationService.Instance.IsArabic;
 
-                    string text = line[2..].Trim();
-                    int boldStart = text.IndexOf("**", StringComparison.Ordinal);
-                    if (boldStart == 0)
+                static List<string> ParseBullets(string md, bool arabicOnly, bool includeSubBullets, int limit)
+                {
+                    var list = new List<string>(limit);
+                    bool inArabicSection = false;
+                    bool skipSection = false;
+                    foreach (string rawLine in md.Split(new[] { "\r\n", "\n" }, StringSplitOptions.None))
                     {
-                        int boldEnd = text.IndexOf("**", 2, StringComparison.Ordinal);
-                        if (boldEnd > 2)
+                        if (list.Count >= limit)
                         {
-                            text = text[2..boldEnd].Trim();
+                            break;
+                        }
+
+                        if (rawLine.StartsWith("## ", StringComparison.Ordinal))
+                        {
+                            string heading = rawLine[3..].Trim();
+                            inArabicSection = heading.Equals("AR", StringComparison.OrdinalIgnoreCase) ||
+                                              heading.Equals("العربية", StringComparison.OrdinalIgnoreCase);
+                            skipSection =
+                                heading.Contains("Verification", StringComparison.OrdinalIgnoreCase) ||
+                                heading.Contains("Test", StringComparison.OrdinalIgnoreCase) ||
+                                heading.Contains("Checksum", StringComparison.OrdinalIgnoreCase) ||
+                                heading.Contains("Asset", StringComparison.OrdinalIgnoreCase) ||
+                                heading.Contains("Download", StringComparison.OrdinalIgnoreCase) ||
+                                heading.Contains("Build", StringComparison.OrdinalIgnoreCase);
+                            continue;
+                        }
+
+                        if (arabicOnly && !inArabicSection)
+                        {
+                            continue;
+                        }
+
+                        if (!arabicOnly && (inArabicSection || skipSection))
+                        {
+                            continue;
+                        }
+
+                        string trimmed = rawLine.TrimStart();
+                        bool isTopBullet = rawLine.StartsWith("- ", StringComparison.Ordinal);
+                        bool isSubBullet = !isTopBullet && trimmed.StartsWith("- ", StringComparison.Ordinal);
+                        if (!isTopBullet && !(includeSubBullets && isSubBullet))
+                        {
+                            continue;
+                        }
+
+                        string text = trimmed[2..].Trim();
+                        if (text.StartsWith("`dotnet ", StringComparison.OrdinalIgnoreCase) ||
+                            text.StartsWith("dotnet ", StringComparison.OrdinalIgnoreCase))
+                        {
+                            continue;
+                        }
+
+                        if (isTopBullet)
+                        {
+                            int boldStart = text.IndexOf("**", StringComparison.Ordinal);
+                            if (boldStart == 0)
+                            {
+                                int boldEnd = text.IndexOf("**", 2, StringComparison.Ordinal);
+                                if (boldEnd > 2)
+                                {
+                                    text = text[2..boldEnd].Trim();
+                                }
+                            }
+                        }
+
+                        text = text.Replace("**", "").Replace("`", "").TrimEnd(':').Trim();
+                        if (!string.IsNullOrWhiteSpace(text))
+                        {
+                            list.Add($"• {text}");
                         }
                     }
 
-                    text = text.Replace("**", "").Replace("`", "").TrimEnd(':').Trim();
-                    if (!string.IsNullOrWhiteSpace(text))
-                    {
-                        items.Add($"• {text}");
-                    }
+                    return list;
+                }
+
+                List<string> items = preferArabic
+                    ? ParseBullets(markdown, arabicOnly: true, includeSubBullets: false, maxItems)
+                    : new List<string>();
+                if (items.Count == 0)
+                {
+                    items = ParseBullets(markdown, arabicOnly: false, includeSubBullets: false, maxItems);
+                }
+                if (items.Count < 2)
+                {
+                    items = ParseBullets(markdown, arabicOnly: false, includeSubBullets: true, maxItems);
                 }
 
                 return string.Join("\n", items);

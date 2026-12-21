@@ -56,6 +56,8 @@ namespace CryoTray.Models
         public bool PinToTaskbar { get; set; } = true;
         public bool AlwaysOnTop { get; set; } = false;
         public bool HideOnFocusLoss { get; set; } = true;
+        public bool EnableLiveTelemetryStream { get; set; } = false;
+        public string LiveTelemetryStreamMode { get; set; } = "SharedMemory"; // "SharedMemory" or "JsonFile"
         public bool UseHotkey { get; set; } = false;
         public string HotkeyModifiers { get; set; } = "Ctrl+Shift";
         public string HotkeyKey { get; set; } = "C";

@@ -1,5 +1,9 @@
 # CONTEXT
 
+## Clean.md protocol read (2026-12-21)
+
+- Attached `Clean.md` defines a two-phase PC scan and cleanup protocol. Phase 1 is read-only: drive space summary for `C:\` and `E:\`, then a findings table sorted SAFE, CAUTION, ASK and largest to smallest per tier, with totals and a wait for user approval. Protected paths `E:\Game` and `E:\Game\GTA_VI` must never be scanned or changed. Phase 2 deletes only approved items, reports locked files, and prints new free space. Nothing was scanned or deleted.
+
 ## v0.0.114 major update (2026-12-18, uncommitted)
 
 - Implemented persistent history and trends: `HistoryService` writes compact 1-minute aggregates to `%AppData%\CryoTray\history.jsonl` (`43,200` buckets max, 30 days), flushes on minute rollover and exit, and builds 24h/7d/30d and daily summaries (CPU/GPU average and peak temperatures, cooling seconds, CPU+GPU energy estimate, alert count, Limit Watch throttling periods). `HistoryWindow` shows trends, summaries, and CSV export from Tools > History and trends. `SessionReportService.PriorSessions` adds previous sessions from the same store.

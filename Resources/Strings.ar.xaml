@@ -323,6 +323,12 @@ https://github.com/ZerroDevs/CryoTray</sys:String>
     <sys:String x:Key="Settings_PinToTaskbar">تثبيت النافذة في شريط المهام</sys:String>
     <sys:String x:Key="Settings_AlwaysOnTop">دائماً في المقدمة</sys:String>
     <sys:String x:Key="Settings_HideOnFocusLoss">إخفاء عند فقدان التركيز</sys:String>
+    <sys:String x:Key="Settings_EnableLiveTelemetryStream">مشاركة حرارة CPU/GPU لحظياً مع الأوفرلاي</sys:String>
+    <sys:String x:Key="Settings_EnableLiveTelemetryStreamTip">مطفأ افتراضياً. يتيح للأوفرلاي الخارجي (مثل ZeroNux Monitor) قراءة حرارة CPU/GPU من CryoTray بدون أي قراءة إضافية للحساسات.</sys:String>
+    <sys:String x:Key="Settings_LiveTelemetryModeLabel">الطريقة:</sys:String>
+    <sys:String x:Key="Settings_LiveTelemetryModeShared">Shared Memory — صفر كتابة على القرص (الأفضل)</sys:String>
+    <sys:String x:Key="Settings_LiveTelemetryModeJson">ملف JSON — مضغوط ~15 بايت (±2°C، 60ث)</sys:String>
+    <sys:String x:Key="Settings_LiveTelemetryModeTip">Shared Memory (الأفضل): يخزّن 16 بايت في الرام فقط — صفر كتابة على الـ SSD ويختفي تلقائياً عند الإغلاق. ملف JSON: يكتب {"c":42,"g":46} فقط عند تغيّر ±2°C (نبضة كل 60 ثانية).</sys:String>
     <sys:String x:Key="Settings_UseHotkey">استخدم اختصاراً لتفعيل أو إيقاف وضع التبريد</sys:String>
     <sys:String x:Key="Settings_HotkeyHint">انقر المربع واضغط اختصاراً (Ctrl, Alt, Shift, Win + A-Z, 0-9 أو F1-F12). اضغط Esc للإلغاء.</sys:String>
     <sys:String x:Key="Settings_HotkeyListening">اضغط مفاتيح الاختصار...</sys:String>
@@ -809,6 +815,7 @@ https://github.com/ZerroDevs/CryoTray</sys:String>
     <sys:String x:Key="Update_BannerClose">إغلاق إشعار التحديث</sys:String>
     <sys:String x:Key="Update_SuccessBanner">تم تحديث CryoTray بنجاح من v{0} إلى v{1}</sys:String>
     <sys:String x:Key="Update_SuccessClose">إغلاق رسالة التحديث</sys:String>
+    <sys:String x:Key="Update_FullNotes">التفاصيل</sys:String>
     <sys:String x:Key="Update_ChecksumMissing">هذا الإصدار لا يتضمن بصمة SHA-256.</sys:String>
     <sys:String x:Key="Update_ChecksumMismatch">بصمة التحديث لا تطابق الملف الذي تم تنزيله.</sys:String>
     <sys:String x:Key="Update_ChecksumMalformed">ملف بصمة الإصدار غير صالح.</sys:String>

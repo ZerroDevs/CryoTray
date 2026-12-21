@@ -970,23 +970,35 @@
                                    TextWrapping="Wrap"
                                    Visibility="Collapsed"/>
                     </StackPanel>
-                    <Button x:Name="BtnUpdateSuccessClose"
-                            Grid.Column="2"
-                            Click="BtnUpdateSuccessClose_Click"
-                            Style="{StaticResource UpdateBannerCloseStyle}"
-                            Width="24"
-                            Height="24"
-                            VerticalAlignment="Top"
-                            Margin="6,-1,0,0"
-                            ToolTip="{DynamicResource Update_SuccessClose}"
-                            AutomationProperties.Name="{DynamicResource Update_SuccessClose}">
-                        <Path Data="M2,2 L10,10 M10,2 L2,10"
-                              Stroke="#E6FFFFFF"
-                              StrokeThickness="1.4"
-                              Width="11"
-                              Height="11"
-                              Stretch="Uniform"/>
-                    </Button>
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Top" Margin="6,-1,0,0">
+                        <Button x:Name="BtnUpdateFullNotes"
+                                Content="{DynamicResource Update_FullNotes}"
+                                Click="BtnUpdateFullNotes_Click"
+                                Background="Transparent"
+                                Foreground="#C8F7CF"
+                                BorderBrush="#667EDB8A"
+                                BorderThickness="1"
+                                FontSize="10"
+                                Padding="6,2"
+                                Height="22"
+                                Margin="0,1,4,0"
+                                Cursor="Hand"
+                                VerticalAlignment="Center"/>
+                        <Button x:Name="BtnUpdateSuccessClose"
+                                Click="BtnUpdateSuccessClose_Click"
+                                Style="{StaticResource UpdateBannerCloseStyle}"
+                                Width="24"
+                                Height="24"
+                                ToolTip="{DynamicResource Update_SuccessClose}"
+                                AutomationProperties.Name="{DynamicResource Update_SuccessClose}">
+                            <Path Data="M2,2 L10,10 M10,2 L2,10"
+                                  Stroke="#E6FFFFFF"
+                                  StrokeThickness="1.4"
+                                  Width="11"
+                                  Height="11"
+                                  Stretch="Uniform"/>
+                        </Button>
+                    </StackPanel>
                 </Grid>
             </Border>
 
