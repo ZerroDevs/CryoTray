@@ -1758,16 +1758,19 @@
                                 VerticalAlignment="Center"
                                 Cursor="Help"
                                 ToolTip="{DynamicResource Main_CoolingHelp}">
-                            <Grid Width="14" Height="14">
-                                <Ellipse Stroke="{DynamicResource TextTertiaryBrush}" StrokeThickness="1"/>
-                                <TextBlock Text="i"
-                                           Foreground="{DynamicResource TextTertiaryBrush}"
-                                           FontFamily="Georgia"
-                                           FontSize="9"
-                                           FontWeight="Bold"
+                            <Grid Width="15" Height="15" UseLayoutRounding="True" SnapsToDevicePixels="True">
+                                <Ellipse Stroke="{DynamicResource TextTertiaryBrush}" StrokeThickness="1.15"/>
+                                <Ellipse Width="1.8" Height="1.8"
+                                         Fill="{DynamicResource TextTertiaryBrush}"
+                                         HorizontalAlignment="Center"
+                                         VerticalAlignment="Top"
+                                         Margin="0,3.2,0,0"/>
+                                <Rectangle Width="1.5" Height="5.2"
+                                           RadiusX="0.6" RadiusY="0.6"
+                                           Fill="{DynamicResource TextTertiaryBrush}"
                                            HorizontalAlignment="Center"
-                                           VerticalAlignment="Center"
-                                           Margin="0,-1,0,0"/>
+                                           VerticalAlignment="Bottom"
+                                           Margin="0,0,0,3.0"/>
                             </Grid>
                         </Border>
 
@@ -1920,13 +1923,24 @@
                     <!-- ROW 1: CPU SPEED -->
                     <Grid x:Name="CpuSpeedRow" Height="44">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <Grid Width="26" Height="26" Margin="0,0,10,0">
-                                <!-- Chip outline with clock waves, no surrounding badge. -->
-                                <Path Data="M4,4 L16,4 L16,16 L4,16 Z
-                                            M6,7 C7,6 8,8 9,7 C10,6 11,8 12,7 C13,6 14,8 15,7
-                                            M6,10 C7,9 8,11 9,10 C10,9 11,11 12,10 C13,9 14,11 15,10
-                                            M6,13 C7,12 8,14 9,13 C10,12 11,14 12,13 C13,12 14,14 15,13"
-                                      Stroke="{DynamicResource TextTitleBrush}" StrokeThickness="1.2" StrokeLineJoin="Round" Stretch="Uniform" Width="18" Height="18" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            <Grid Width="26" Height="26" Margin="0,0,10,0" UseLayoutRounding="True" SnapsToDevicePixels="True">
+                                <!-- Crisp symmetric CPU chip icon with pins and inner die. -->
+                                <Path Data="M6,5 L14,5 Q15,5 15,6 L15,14 Q15,15 14,15 L6,15 Q5,15 5,14 L5,6 Q5,5 6,5 Z
+                                            M8,8 L12,8 L12,12 L8,12 Z
+                                            M7.5,2.5 L7.5,5 M10,2.5 L10,5 M12.5,2.5 L12.5,5
+                                            M7.5,15 L7.5,17.5 M10,15 L10,17.5 M12.5,15 L12.5,17.5
+                                            M2.5,7.5 L5,7.5 M2.5,10 L5,10 M2.5,12.5 L5,12.5
+                                            M15,7.5 L17.5,7.5 M15,10 L17.5,10 M15,12.5 L17.5,12.5"
+                                      Stroke="{DynamicResource TextTitleBrush}"
+                                      StrokeThickness="1.25"
+                                      StrokeStartLineCap="Round"
+                                      StrokeEndLineCap="Round"
+                                      StrokeLineJoin="Round"
+                                      Stretch="Uniform"
+                                      Width="18"
+                                      Height="18"
+                                      HorizontalAlignment="Center"
+                                      VerticalAlignment="Center"/>
                             </Grid>
                             <TextBlock Text="{DynamicResource Main_LabelCpuSpeed}" Foreground="{DynamicResource TextTitleBrush}" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
                         </StackPanel>
@@ -1998,9 +2012,9 @@
 
                         <Grid x:Name="RamTelemetryZone" Grid.Column="0">
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center">
-                                <Grid Width="26" Height="26" Margin="0,0,10,0">
+                                <Grid Width="26" Height="26" Margin="0,0,10,0" UseLayoutRounding="True" SnapsToDevicePixels="True">
                                     <Path Data="M3,6 L17,6 L17,13 L3,13 Z M5,13 L5,16 M8,13 L8,16 M12,13 L12,16 M15,13 L15,16 M6,8 L8,8 L8,11 L6,11 Z M11,8 L14,8 L14,11 L11,11 Z"
-                                          Stroke="{DynamicResource TextTitleBrush}" StrokeThickness="1.2" StrokeLineJoin="Round" Stretch="Uniform" Width="18" Height="18" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                          Stroke="{DynamicResource TextTitleBrush}" StrokeThickness="1.25" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Stretch="Uniform" Width="18" Height="18" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                 </Grid>
                                 <StackPanel VerticalAlignment="Center">
                                     <TextBlock Text="{DynamicResource Main_LabelRam}" Foreground="{DynamicResource TextTitleBrush}" FontSize="12.5" FontWeight="SemiBold"/>
@@ -2087,6 +2101,7 @@
                                                         <RowDefinition Height="Auto"/>
                                                         <RowDefinition Height="Auto"/>
                                                         <RowDefinition Height="Auto"/>
+                                                        <RowDefinition Height="Auto"/>
                                                     </Grid.RowDefinitions>
 
                                                     <!-- In Use -->
@@ -2137,6 +2152,13 @@
                                                         <TextBlock Text="{DynamicResource Ram_HardwareReserved}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11.5"/>
                                                     </StackPanel>
                                                     <TextBlock x:Name="TxtTipReserved" Grid.Row="6" Grid.Column="1" Text="--" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11.5" FlowDirection="LeftToRight" HorizontalAlignment="Right" Margin="16,1.5,0,1.5"/>
+
+                                                    <!-- Committed / Pagefile -->
+                                                    <StackPanel Grid.Row="7" Grid.Column="0" Orientation="Horizontal" Margin="0,1.5">
+                                                        <Ellipse x:Name="DotTipCommitted" Width="6" Height="6" Fill="#90A4AE" VerticalAlignment="Center" Margin="0,0,7,0"/>
+                                                        <TextBlock Text="{DynamicResource Ram_Committed}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11.5"/>
+                                                    </StackPanel>
+                                                    <TextBlock x:Name="TxtTipCommitted" Grid.Row="7" Grid.Column="1" Text="--" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11.5" FlowDirection="LeftToRight" HorizontalAlignment="Right" Margin="16,1.5,0,1.5"/>
                                                 </Grid>
 
                                                 <Rectangle Height="1" Fill="{DynamicResource DividerBrush}" Margin="0,0,0,6"/>
@@ -2599,13 +2621,13 @@
                                     </StackPanel>
                                 </ToolTip>
                             </StackPanel.ToolTip>
-                            <Grid Width="26" Height="26" Margin="0,0,10,0">
+                            <Grid Width="26" Height="26" Margin="0,0,10,0" UseLayoutRounding="True" SnapsToDevicePixels="True">
                                 <!-- Display with a fan and output lines, no surrounding badge. -->
                                 <Path Data="M2,4 L18,4 L18,16 L2,16 Z
                                             M5,10 A3,3 0 1,0 11,10 A3,3 0 1,0 5,10 Z
                                             M8,10 L8,7 M8,10 L11,10
                                             M13,8 L16,8 M13,11 L16,11 M13,14 L16,14"
-                                      Stroke="{DynamicResource TextTitleBrush}" StrokeThickness="1.2" StrokeLineJoin="Round" Stretch="Uniform" Width="18" Height="18" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                      Stroke="{DynamicResource TextTitleBrush}" StrokeThickness="1.25" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Stretch="Uniform" Width="18" Height="18" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Grid>
                             <StackPanel VerticalAlignment="Center">
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
@@ -2634,6 +2656,18 @@
                                                    FontSize="10.5"
                                                    VerticalAlignment="Center"/>
                                     </Button>
+                                    <Border x:Name="BdrBottleneckPill"
+                                            CornerRadius="4"
+                                            Padding="5,1"
+                                            Margin="6,0,0,0"
+                                            BorderThickness="1"
+                                            VerticalAlignment="Center"
+                                            Visibility="Collapsed">
+                                        <TextBlock x:Name="TxtBottleneckPill"
+                                                   FontSize="9.5"
+                                                   FontWeight="SemiBold"
+                                                   VerticalAlignment="Center"/>
+                                    </Border>
                                 </StackPanel>
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,1,0,0">
                                     <TextBlock x:Name="TxtGpuTemp"

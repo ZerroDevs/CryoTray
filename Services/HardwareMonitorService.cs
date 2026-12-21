@@ -938,6 +938,7 @@ namespace CryoTray.Services
                 GpuFanRpm = source.GpuFanRpm,
                 GpuVramUsedMb = source.GpuVramUsedMb,
                 GpuVramTotalMb = source.GpuVramTotalMb,
+                GpuVramSharedUsedMb = source.GpuVramSharedUsedMb,
                 GpuCoreClockMhz = source.GpuCoreClockMhz,
                 GpuMemoryClockMhz = source.GpuMemoryClockMhz,
                 GpuThrottleReason = source.GpuThrottleReason,
@@ -1452,6 +1453,7 @@ namespace CryoTray.Services
                 snapshot.GpuFanRpm = null;
                 snapshot.GpuVramUsedMb = null;
                 snapshot.GpuVramTotalMb = null;
+                snapshot.GpuVramSharedUsedMb = null;
                 snapshot.GpuCoreClockMhz = null;
                 snapshot.GpuMemoryClockMhz = null;
                 snapshot.GpuThrottleReason = null;
@@ -1469,6 +1471,7 @@ namespace CryoTray.Services
             snapshot.GpuFanRpm = primary.FanRpm;
             snapshot.GpuVramUsedMb = primary.VramUsedMb;
             snapshot.GpuVramTotalMb = primary.VramTotalMb;
+            snapshot.GpuVramSharedUsedMb = primary.VramSharedUsedMb;
             snapshot.GpuCoreClockMhz = primary.CoreClockMhz;
             snapshot.GpuMemoryClockMhz = primary.MemoryClockMhz;
             snapshot.GpuThrottleReason = primary.ThrottleReason;
@@ -1574,6 +1577,7 @@ namespace CryoTray.Services
             double? gpuPowerFallback = null;
             double? gpuVramUsedMb = null;
             double? gpuVramTotalMb = null;
+            double? gpuVramSharedUsedMb = null;
             double? gpuCoreClockMhz = null;
             double? gpuMemoryClockMhz = null;
             string? gpuThrottleReason = null;
@@ -1696,7 +1700,11 @@ namespace CryoTray.Services
                         }
 
                         double megabytes = sensor.SensorType == SensorType.Data ? raw * 1024.0 : raw;
-                        if (sensorName.Contains("memory used") || sensorName.Contains("dedicated memory used"))
+                        if (sensorName.Contains("shared memory used"))
+                        {
+                            gpuVramSharedUsedMb ??= Math.Round(megabytes, 0);
+                        }
+                        else if (sensorName.Contains("memory used") || sensorName.Contains("dedicated memory used"))
                         {
                             gpuVramUsedMb ??= Math.Round(megabytes, 0);
                         }
@@ -1747,6 +1755,7 @@ namespace CryoTray.Services
                 FanRpm = gpuFanRpm,
                 VramUsedMb = gpuVramUsedMb,
                 VramTotalMb = gpuVramTotalMb,
+                VramSharedUsedMb = gpuVramSharedUsedMb,
                 CoreClockMhz = gpuCoreClockMhz,
                 MemoryClockMhz = gpuMemoryClockMhz,
                 ThrottleReason = gpuThrottleReason

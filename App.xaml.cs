@@ -332,6 +332,7 @@ namespace CryoTray
             MemoryOptimizerService.Instance.Start();
             TimerResolutionService.Instance.Start();
             StandbyPurgeService.Instance.Start();
+            ThermalShieldService.Instance.Start();
             KeepAwakeService.Instance.Start();
             AutoEcoIdleService.Instance.Start();
             StartupDelayService.Instance.QueueCompleted += OnCryoBootQueueCompleted;
@@ -628,6 +629,40 @@ namespace CryoTray
                                 0,
                                 $"OK: Quiet hours {(appSettings.QuietHoursEnabled ? "ON" : "OFF")} ({window}, {(activeNow ? "active now" : "inactive now")})");
                         });
+                    }
+
+                case CliCommandKind.Snapshot:
+                    {
+                        try
+                        {
+                            var sessions = GameSessionHistoryService.Instance.GetRecentSessions();
+                            if (sessions.Count == 0)
+                            {
+                                return new CliCommandResponse(1, "ERROR: No recorded game session found for scorecard snapshot.");
+                            }
+
+                            string targetPath = request.Argument;
+                            if (string.IsNullOrWhiteSpace(targetPath))
+                            {
+                                string dir = Path.Combine(
+                                    Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                                    "CryoTray",
+                                    "Exports");
+                                Directory.CreateDirectory(dir);
+                                targetPath = Path.Combine(dir, $"cryotray-scorecard-{DateTime.Now:yyyyMMdd-HHmmss}.png");
+                            }
+
+                            var hw = new Views.HistoryWindow();
+                            bool ok = hw.ExportLatestScorecardPng(targetPath);
+                            hw.Close();
+                            return ok
+                                ? new CliCommandResponse(0, $"OK: Scorecard PNG exported to {targetPath}")
+                                : new CliCommandResponse(1, "ERROR: Failed to export scorecard PNG.");
+                        }
+                        catch (Exception ex)
+                        {
+                            return new CliCommandResponse(1, $"ERROR: {ex.Message}");
+                        }
                     }
 
                 case CliCommandKind.HistoryExport:

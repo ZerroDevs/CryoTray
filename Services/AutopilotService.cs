@@ -724,6 +724,67 @@ namespace CryoTray.Services
             return result;
         }
 
+        /// <summary>Finds the parent process name (e.g., launcher) for the given running child process name.</summary>
+        internal static string? TryGetParentProcessName(string? childProcessName)
+        {
+            string target = NormalizeProcessName(childProcessName);
+            if (string.IsNullOrEmpty(target))
+            {
+                return null;
+            }
+
+            IntPtr snapshot = NativeMethods.CreateToolhelp32Snapshot(NativeMethods.TH32CS_SNAPPROCESS, 0);
+            if (snapshot == IntPtr.Zero || snapshot == NativeMethods.INVALID_HANDLE_VALUE)
+            {
+                return null;
+            }
+
+            try
+            {
+                var entry = new NativeMethods.PROCESSENTRY32W
+                {
+                    dwSize = (uint)Marshal.SizeOf<NativeMethods.PROCESSENTRY32W>()
+                };
+
+                if (!NativeMethods.Process32FirstW(snapshot, ref entry))
+                {
+                    return null;
+                }
+
+                uint parentPid = 0;
+                var namesByPid = new Dictionary<uint, string>();
+                do
+                {
+                    if (entry.th32ProcessID == 0)
+                    {
+                        continue;
+                    }
+
+                    string normalized = NormalizeProcessName(entry.szExeFile);
+                    if (!string.IsNullOrEmpty(normalized))
+                    {
+                        namesByPid[entry.th32ProcessID] = normalized;
+                        if (parentPid == 0 && string.Equals(normalized, target, StringComparison.OrdinalIgnoreCase))
+                        {
+                            parentPid = entry.th32ParentProcessID;
+                        }
+                    }
+                }
+                while (NativeMethods.Process32NextW(snapshot, ref entry));
+
+                if (parentPid > 4 && namesByPid.TryGetValue(parentPid, out string? parentName))
+                {
+                    return parentName;
+                }
+            }
+            finally
+            {
+                NativeMethods.CloseHandle(snapshot);
+            }
+
+            return null;
+        }
+
         /// <summary>Detects exclusive Direct3D fullscreen or borderless fullscreen non-shell windows.</summary>
         internal static bool IsFullscreen3DOrBorderlessActive(IReadOnlyDictionary<uint, string>? processesByPid = null)
         {

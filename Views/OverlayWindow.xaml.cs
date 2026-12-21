@@ -210,6 +210,20 @@ namespace CryoTray.Views
                 TxtBatteryPercent.Text = "--%";
                 TxtBatteryState.Text = "";
             }
+
+            if (BdrOverlayAlert != null && TxtOverlayAlert != null)
+            {
+                var bn = BottleneckDetector.Classify(snapshot);
+                if (s.OverlayShowBottleneckAlert && bn.IsWarning)
+                {
+                    TxtOverlayAlert.Text = LocalizationService.Get(bn.LocalizationKey);
+                    BdrOverlayAlert.Visibility = Visibility.Visible;
+                }
+                else
+                {
+                    BdrOverlayAlert.Visibility = Visibility.Collapsed;
+                }
+            }
         }
 
         private void ApplyMetricVisibility(AppSettings settings)

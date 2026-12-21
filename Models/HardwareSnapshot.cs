@@ -34,6 +34,7 @@ namespace CryoTray.Models
         public int? FanRpm { get; set; }
         public double? VramUsedMb { get; set; }
         public double? VramTotalMb { get; set; }
+        public double? VramSharedUsedMb { get; set; }
         public double? CoreClockMhz { get; set; }
         public double? MemoryClockMhz { get; set; }
         public string? ThrottleReason { get; set; }
@@ -75,8 +76,24 @@ namespace CryoTray.Models
         public ulong FreeBytes { get; set; }
         public ulong StandbyBytes { get; set; }
         public ulong ModifiedBytes { get; set; }
+        public ulong CommittedBytes { get; set; }
+        public ulong CommitLimitBytes { get; set; }
 
         public ulong CachedBytes => StandbyBytes + ModifiedBytes;
+
+        public ulong PagefileUsedBytes => CommittedBytes > TotalUsableBytes
+            ? CommittedBytes - TotalUsableBytes
+            : 0UL;
+
+        public double CommitPercent => CommitLimitBytes > 0
+            ? (CommittedBytes / (double)CommitLimitBytes) * 100.0
+            : double.NaN;
+
+        public bool IsMemoryThrashing =>
+            (double.IsFinite(CommitPercent) && CommitPercent >= 95.0) ||
+            (PagefileUsedBytes >= 2UL * 1024UL * 1024UL * 1024UL &&
+             HasPageListBreakdown &&
+             FreeBytes < 512UL * 1024UL * 1024UL);
 
         public double InUsePercent => TotalUsableBytes > 0
             ? (InUseBytes / (double)TotalUsableBytes) * 100.0
@@ -120,6 +137,7 @@ namespace CryoTray.Models
         public int? GpuFanRpm { get; set; }
         public double? GpuVramUsedMb { get; set; }
         public double? GpuVramTotalMb { get; set; }
+        public double? GpuVramSharedUsedMb { get; set; }
         public double? GpuCoreClockMhz { get; set; }
         public double? GpuMemoryClockMhz { get; set; }
         public string? GpuThrottleReason { get; set; }

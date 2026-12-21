@@ -1477,6 +1477,7 @@
                     <CheckBox x:Name="ChkOverlayGpuLoad" Content="{DynamicResource Settings_OverlayGpuLoad}" Checked="SettingChanged" Unchecked="SettingChanged"/>
                     <CheckBox x:Name="ChkOverlayGpuPower" Content="{DynamicResource Settings_OverlayGpuPower}" Checked="SettingChanged" Unchecked="SettingChanged"/>
                     <CheckBox x:Name="ChkOverlayShowRam" Content="{DynamicResource Settings_OverlayShowRam}" Checked="SettingChanged" Unchecked="SettingChanged"/>
+                    <CheckBox x:Name="ChkOverlayShowBottleneckAlert" Content="{DynamicResource Settings_OverlayShowBottleneckAlert}" Checked="SettingChanged" Unchecked="SettingChanged" Margin="0,6,0,0"/>
                     <StackPanel x:Name="PnlBatterySetting" Margin="0,10,0,0">
                         <CheckBox x:Name="ChkShowBatteryStatus" Content="{DynamicResource Settings_ShowBatteryStatus}" Checked="SettingChanged" Unchecked="SettingChanged"/>
                         <TextBlock Text="{DynamicResource Settings_ShowBatteryStatusDesc}" Foreground="{DynamicResource TextMutedBrush}" FontSize="11" TextWrapping="Wrap" Margin="28,2,0,6"/>
@@ -2156,6 +2157,21 @@
                                     Style="{StaticResource SettingsFooterButton}"
                                     HorizontalAlignment="Left"
                                     Margin="0,0,0,6"/>
+                            <CheckBox x:Name="ChkAutoProtectLauncherVoice"
+                                      Content="{DynamicResource Settings_AutoProtectLauncherVoice}"
+                                      Checked="SettingChanged"
+                                      Unchecked="SettingChanged"
+                                      Margin="0,2,0,6"/>
+                            <WrapPanel Margin="0,0,0,6" VerticalAlignment="Center">
+                                <TextBlock Text="{DynamicResource Settings_BgTrimQuickAdd}"
+                                           Foreground="{DynamicResource TextSecondaryBrush}"
+                                           FontSize="10.5"
+                                           VerticalAlignment="Center"
+                                           Margin="0,0,6,2"/>
+                                <Button Content="+ Discord" Tag="Discord" Click="BtnQuickExclude_Click" Style="{StaticResource SettingsFooterButton}" Padding="7,2" FontSize="10.5" Margin="0,0,4,2"/>
+                                <Button Content="+ Steam" Tag="Steam" Click="BtnQuickExclude_Click" Style="{StaticResource SettingsFooterButton}" Padding="7,2" FontSize="10.5" Margin="0,0,4,2"/>
+                                <Button Content="+ OBS" Tag="obs64" Click="BtnQuickExclude_Click" Style="{StaticResource SettingsFooterButton}" Padding="7,2" FontSize="10.5" Margin="0,0,0,2"/>
+                            </WrapPanel>
                             <Border Background="{DynamicResource CardBackgroundBrush}"
                                     BorderBrush="{DynamicResource BorderBrush}"
                                     BorderThickness="1"
@@ -2281,6 +2297,61 @@
                                                    FlowDirection="LeftToRight"
                                                    TextWrapping="Wrap"/>
                                     </StackPanel>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Auto-Thermal Shield (opt-in, off by default) -->
+                            <Border Background="{DynamicResource CardBackgroundBrush}"
+                                    BorderBrush="{DynamicResource BorderBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="5"
+                                    Padding="12,10"
+                                    Margin="0,12,0,0">
+                                <StackPanel>
+                                    <TextBlock Text="{DynamicResource Settings_ThermalShieldHeader}"
+                                               Foreground="{DynamicResource TextPrimaryBrush}"
+                                               FontWeight="SemiBold"
+                                               FontSize="12.5"
+                                               Margin="0,0,0,6"/>
+                                    <CheckBox x:Name="ChkThermalShieldEnabled"
+                                              Content="{DynamicResource Settings_ThermalShieldEnable}"
+                                              Checked="SettingChanged"
+                                              Unchecked="SettingChanged"
+                                              Margin="0,0,0,8"/>
+                                    <Grid Margin="0,0,0,6">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="150"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="48"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="{DynamicResource Settings_ThermalShieldCpu}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11.5" VerticalAlignment="Center"/>
+                                        <Slider x:Name="SldThermalShieldCpu" Grid.Column="1" Minimum="70" Maximum="100" Value="88" TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="SldThermalShield_ValueChanged"/>
+                                        <TextBlock x:Name="TxtThermalShieldCpu" Grid.Column="2" Text="88°C" Foreground="{DynamicResource AccentTextBrush}" FontWeight="Bold" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="11.5" FlowDirection="LeftToRight"/>
+                                    </Grid>
+                                    <Grid Margin="0,0,0,6">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="150"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="48"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="{DynamicResource Settings_ThermalShieldGpu}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11.5" VerticalAlignment="Center"/>
+                                        <Slider x:Name="SldThermalShieldGpu" Grid.Column="1" Minimum="65" Maximum="95" Value="86" TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="SldThermalShield_ValueChanged"/>
+                                        <TextBlock x:Name="TxtThermalShieldGpu" Grid.Column="2" Text="86°C" Foreground="{DynamicResource AccentTextBrush}" FontWeight="Bold" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="11.5" FlowDirection="LeftToRight"/>
+                                    </Grid>
+                                    <Grid Margin="0,0,0,8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="150"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="48"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="{DynamicResource Settings_ThermalShieldSustain}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11.5" VerticalAlignment="Center"/>
+                                        <Slider x:Name="SldThermalShieldSustain" Grid.Column="1" Minimum="5" Maximum="120" Value="20" TickFrequency="5" IsSnapToTickEnabled="True" ValueChanged="SldThermalShield_ValueChanged"/>
+                                        <TextBlock x:Name="TxtThermalShieldSustain" Grid.Column="2" Text="20s" Foreground="{DynamicResource AccentTextBrush}" FontWeight="Bold" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="11.5" FlowDirection="LeftToRight"/>
+                                    </Grid>
+                                    <WrapPanel>
+                                        <Button Content="{DynamicResource Settings_PresetExport}" Click="BtnExportPreset_Click" Style="{StaticResource SettingsFooterButton}" Margin="0,0,8,0"/>
+                                        <Button Content="{DynamicResource Settings_PresetImport}" Click="BtnImportPreset_Click" Style="{StaticResource SettingsFooterButton}"/>
+                                    </WrapPanel>
                                 </StackPanel>
                             </Border>
                         </StackPanel>
@@ -2622,6 +2693,70 @@
                                 <StackPanel x:Name="PnlAutopilotWhitelist"/>
                             </ScrollViewer>
                         </Grid>
+                    </Border>
+
+                    <!-- Per-Game Memory Profile (opt-in override; Default = global settings) -->
+                    <Border Background="{DynamicResource CardBackgroundBrush}"
+                            BorderBrush="{DynamicResource BorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="5"
+                            Padding="10,9"
+                            Margin="0,0,0,10">
+                        <StackPanel>
+                            <TextBlock Text="{DynamicResource Settings_GameMemProfileHeader}"
+                                       Foreground="{DynamicResource TextPrimaryBrush}"
+                                       FontSize="12"
+                                       FontWeight="SemiBold"
+                                       Margin="0,0,0,6"/>
+                            <Grid Margin="0,0,0,6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <ComboBox x:Name="CmbGameMemTarget"
+                                          SelectionChanged="CmbGameMemTarget_SelectionChanged"
+                                          Margin="0,0,8,0"/>
+                                <Button Grid.Column="1"
+                                        Content="{DynamicResource Settings_GameMemProfileSave}"
+                                        Click="BtnSaveGameMemProfile_Click"
+                                        Style="{StaticResource SettingsFooterButton}"/>
+                            </Grid>
+                            <UniformGrid Columns="2" Margin="0,0,0,6">
+                                <StackPanel Margin="0,0,6,0">
+                                    <TextBlock Text="BG Trim" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="10.5" Margin="0,0,0,2"/>
+                                    <ComboBox x:Name="CmbGameMemBgTrim">
+                                        <ComboBoxItem Content="{DynamicResource Settings_GameMemDefault}" Tag="default" IsSelected="True"/>
+                                        <ComboBoxItem Content="{DynamicResource Settings_GameMemOn}" Tag="on"/>
+                                        <ComboBoxItem Content="{DynamicResource Settings_GameMemOff}" Tag="off"/>
+                                    </ComboBox>
+                                </StackPanel>
+                                <StackPanel Margin="6,0,0,0">
+                                    <TextBlock Text="AutoPurge" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="10.5" Margin="0,0,0,2"/>
+                                    <ComboBox x:Name="CmbGameMemAutoPurge">
+                                        <ComboBoxItem Content="{DynamicResource Settings_GameMemDefault}" Tag="default" IsSelected="True"/>
+                                        <ComboBoxItem Content="{DynamicResource Settings_GameMemOn}" Tag="on"/>
+                                        <ComboBoxItem Content="{DynamicResource Settings_GameMemOff}" Tag="off"/>
+                                    </ComboBox>
+                                </StackPanel>
+                            </UniformGrid>
+                            <TextBlock Text="{DynamicResource Settings_GameMemExclusions}"
+                                       Foreground="{DynamicResource TextSecondaryBrush}"
+                                       FontSize="10.5"
+                                       Margin="0,0,0,2"/>
+                            <TextBlock Text="{DynamicResource Settings_GameMemExclusionsHint}"
+                                       Foreground="{DynamicResource TextMutedBrush}"
+                                       FontSize="10"
+                                       TextWrapping="Wrap"
+                                       Margin="0,0,0,4"/>
+                            <TextBox x:Name="TxtGameMemExclusions"
+                                     Padding="8,5"
+                                     Background="{DynamicResource InputBackgroundBrush}"
+                                     Foreground="{DynamicResource TextPrimaryBrush}"
+                                     BorderBrush="{DynamicResource BorderBrush}"
+                                     BorderThickness="1"
+                                     CaretBrush="{DynamicResource TextPrimaryBrush}"
+                                     ToolTip="{DynamicResource Settings_GameMemExclusionsHint}"/>
+                        </StackPanel>
                     </Border>
 
                     <TextBlock Text="{DynamicResource Settings_AutopilotAddRunning}"

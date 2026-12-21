@@ -8055,10 +8055,43 @@ namespace CryoTray.Tests
                     StandbyPurgeService.ShouldTriggerEmergencyTrim(1400, 1700 * mb, 1400 * mb, now, null) ||
                     !StandbyPurgeService.ShouldTriggerEmergencyTrim(1400, 2000 * mb, 1400 * mb, now, null) ||
                     StandbyPurgeService.ShouldTriggerEmergencyTrim(1400, 2000 * mb, 1400 * mb, now, now.AddSeconds(-30)) ||
-                    !StandbyPurgeService.ShouldTriggerEmergencyTrim(1400, 2000 * mb, 1400 * mb, now, now.AddSeconds(-65)) ||
-                    !StandbyPurgeService.ShouldTriggerEmergencyTrim(1800, 2400 * mb, 1800 * mb, now, null, highVramPressure: true))
+                    StandbyPurgeService.ShouldTriggerEmergencyTrim(1400, 2000 * mb, 1400 * mb, now, now.AddSeconds(-120)) ||
+                    !StandbyPurgeService.ShouldTriggerEmergencyTrim(1400, 2000 * mb, 1400 * mb, now, now.AddSeconds(-185)) ||
+                    !StandbyPurgeService.ShouldTriggerEmergencyTrim(1800, 2400 * mb, 1800 * mb, now, null, highVramPressure: true) ||
+                    new AppSettings().AutoProtectGameLauncherAndVoice ||
+                    new AppSettings().AutoThermalShieldEnabled)
                 {
                     throw new Exception("ShouldTriggerEmergencyTrim logic mismatch.");
+                }
+
+                if (BottleneckDetector.Classify(new HardwareSnapshot { CpuTemp = 95 }).Kind != BottleneckKind.ThermalThrottle ||
+                    BottleneckDetector.Classify(new HardwareSnapshot { GpuLoad = 98, CpuLoad = 40 }).Kind != BottleneckKind.GpuBound ||
+                    BottleneckDetector.Classify(new HardwareSnapshot { CpuLoad = 95, GpuLoad = 50 }).Kind != BottleneckKind.CpuBound ||
+                    BottleneckDetector.Classify(new HardwareSnapshot { GpuVramUsedMb = 7600, GpuVramTotalMb = 8000 }).Kind != BottleneckKind.VramFull ||
+                    BottleneckDetector.Classify(new HardwareSnapshot { CpuLoad = 12, GpuLoad = 10 }).Kind != BottleneckKind.None)
+                {
+                    throw new Exception("BottleneckDetector classification mismatch.");
+                }
+
+                if (!ThermalShieldService.EvaluateThresholds(90, 60, 88, 86, false) ||
+                    !ThermalShieldService.EvaluateThresholds(83, 60, 88, 86, true) ||
+                    ThermalShieldService.EvaluateThresholds(81, 60, 88, 86, true))
+                {
+                    throw new Exception("ThermalShieldService hysteresis mismatch.");
+                }
+
+                var snapCli = CliCommandService.TryParseArgs(new[] { "/snapshot" });
+                if (!snapCli.IsValid || snapCli.Request?.Kind != CliCommandKind.Snapshot)
+                {
+                    throw new Exception("/snapshot CLI parse failed.");
+                }
+
+                var preset = PresetShareService.CreateFromSettings(new AppSettings { AutoThermalShieldCpuTempC = 90 }, "Test");
+                var targetSettings = new AppSettings();
+                PresetShareService.ApplyToSettings(preset, targetSettings);
+                if (targetSettings.AutoThermalShieldCpuTempC != 90)
+                {
+                    throw new Exception("PresetShareService round-trip failed.");
                 }
 
                 Console.WriteLine("PASSED");

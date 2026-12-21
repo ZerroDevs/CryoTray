@@ -32,6 +32,13 @@ namespace CryoTray.Models
             (MuteNotifications ? "1" : "0");
     }
 
+    public sealed class GameMemoryProfile
+    {
+        public bool? BgTrimEnabled { get; set; }
+        public bool? AutoPurgeEnabled { get; set; }
+        public List<string> ExtraExclusions { get; set; } = new();
+    }
+
     public class AppSettings
     {
         public const string DefaultRamTrayBadgeColor = "#62B0E8";
@@ -173,7 +180,15 @@ namespace CryoTray.Models
 
         // Background app working-set trim during active games (excludes game, Game Mode / Autopilot apps, and critical OS/audio/display processes)
         public bool AutoBackgroundTrimDuringGamesEnabled { get; set; } = true;
+        public bool AutoProtectGameLauncherAndVoice { get; set; } = false;
         public List<string> BackgroundTrimExclusions { get; set; } = new();
+        public Dictionary<string, GameMemoryProfile> GameMemoryProfiles { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+        // Opt-in Auto-Thermal Shield (disabled by default)
+        public bool AutoThermalShieldEnabled { get; set; } = false;
+        public int AutoThermalShieldCpuTempC { get; set; } = 88;
+        public int AutoThermalShieldGpuTempC { get; set; } = 86;
+        public int AutoThermalShieldSustainSeconds { get; set; } = 20;
 
         // Keep Awake is runtime-only; only the harmless display preference persists.
         public bool KeepAwakeAllowDisplayOff { get; set; } = true;
@@ -192,6 +207,7 @@ namespace CryoTray.Models
         public bool OverlayShowGpuLoad { get; set; } = true;
         public bool OverlayShowGpuPower { get; set; } = true;
         public bool OverlayShowRam { get; set; } = false;
+        public bool OverlayShowBottleneckAlert { get; set; } = true;
         public bool ShowBatteryStatus { get; set; } = true;
         public int OverlayOpacityPercent { get; set; } = 90;
         public double? OverlayLeft { get; set; }

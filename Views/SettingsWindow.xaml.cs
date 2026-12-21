@@ -508,6 +508,7 @@ namespace CryoTray.Views
             ChkOverlayGpuLoad.IsChecked = s.OverlayShowGpuLoad;
             ChkOverlayGpuPower.IsChecked = s.OverlayShowGpuPower;
             ChkOverlayShowRam.IsChecked = s.OverlayShowRam;
+            if (ChkOverlayShowBottleneckAlert != null) ChkOverlayShowBottleneckAlert.IsChecked = s.OverlayShowBottleneckAlert;
             SldOverlayOpacity.Value = Math.Clamp(s.OverlayOpacityPercent, 0, 100);
             TxtOverlayOpacity.Text = $"{(int)Math.Round(SldOverlayOpacity.Value)}%";
             ChkShowCpuPower.IsChecked = s.ShowCpuPower;
@@ -561,10 +562,19 @@ namespace CryoTray.Views
             {
                 ChkAutoBgTrimDuringGames.IsChecked = s.AutoBackgroundTrimDuringGamesEnabled;
             }
+            if (ChkAutoProtectLauncherVoice != null)
+            {
+                ChkAutoProtectLauncherVoice.IsChecked = s.AutoProtectGameLauncherAndVoice;
+            }
             ChkAutoPurgeDuringGames.IsChecked = s.AllowAutoPurgeDuringGames;
             SldAutoPurgeFree.Value = Math.Clamp(s.AutoPurgeFreeRamThresholdMb, 512, 8192);
             SldAutoPurgeStandby.Value = Math.Clamp(s.AutoPurgeStandbyThresholdMb, 1024, 32768);
             SldAutoPurgeCooldown.Value = Math.Clamp(s.AutoPurgeCooldownMinutes, 1, 60);
+            if (ChkThermalShieldEnabled != null) ChkThermalShieldEnabled.IsChecked = s.AutoThermalShieldEnabled;
+            if (SldThermalShieldCpu != null) SldThermalShieldCpu.Value = Math.Clamp(s.AutoThermalShieldCpuTempC, 70, 100);
+            if (SldThermalShieldGpu != null) SldThermalShieldGpu.Value = Math.Clamp(s.AutoThermalShieldGpuTempC, 65, 95);
+            if (SldThermalShieldSustain != null) SldThermalShieldSustain.Value = Math.Clamp(s.AutoThermalShieldSustainSeconds, 5, 120);
+            UpdateThermalShieldLabels();
             UpdateAutoPurgeControls();
 
             ChkUseRamHotkey.IsChecked = s.UseRamHotkey;
@@ -589,6 +599,7 @@ namespace CryoTray.Views
             ChkTimerPauseOnBattery.IsChecked = s.TimerResolutionPauseOnBattery;
             RefreshAutopilotWhitelist();
             RefreshBgTrimExclusions();
+            RefreshGameMemProfileTargets();
 
             ChkGpuPowerEnabled.IsChecked = s.GpuPowerControlEnabled;
             ChkGpuReapplyOnStartup.IsChecked = s.GpuReapplyPowerLimitOnStartup;
@@ -695,6 +706,7 @@ namespace CryoTray.Views
                 RefreshSleepTimeoutsUi(SettingsService.Instance.Current);
                 RefreshAutopilotWhitelist();
             RefreshBgTrimExclusions();
+            RefreshGameMemProfileTargets();
                 RefreshDiskDriveListSafely();
                 RefreshFanAliasListSafely();
                 RefreshHotkeyFeedback();
@@ -1691,6 +1703,7 @@ namespace CryoTray.Views
             SettingsService.Instance.Save();
             RefreshAutopilotWhitelist();
             RefreshBgTrimExclusions();
+            RefreshGameMemProfileTargets();
         }
 
         private void AutopilotProfileCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -1767,6 +1780,7 @@ namespace CryoTray.Views
                 SettingsService.Instance.Save();
                 RefreshAutopilotWhitelist();
             RefreshBgTrimExclusions();
+            RefreshGameMemProfileTargets();
             }
         }
 
@@ -2355,6 +2369,189 @@ namespace CryoTray.Views
             }
         }
 
+        private void UpdateThermalShieldLabels()
+        {
+            if (TxtThermalShieldCpu != null && SldThermalShieldCpu != null)
+                TxtThermalShieldCpu.Text = $"{(int)Math.Round(SldThermalShieldCpu.Value)}°C";
+            if (TxtThermalShieldGpu != null && SldThermalShieldGpu != null)
+                TxtThermalShieldGpu.Text = $"{(int)Math.Round(SldThermalShieldGpu.Value)}°C";
+            if (TxtThermalShieldSustain != null && SldThermalShieldSustain != null)
+                TxtThermalShieldSustain.Text = $"{(int)Math.Round(SldThermalShieldSustain.Value)}s";
+        }
+
+        private void SldThermalShield_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+        {
+            UpdateThermalShieldLabels();
+            if (!_isBinding)
+            {
+                SettingChanged(sender, e);
+            }
+        }
+
+        private void BtnExportPreset_Click(object sender, RoutedEventArgs e)
+        {
+            var dlg = new Microsoft.Win32.SaveFileDialog
+            {
+                Title = LocalizationService.Get("Settings_PresetExport"),
+                Filter = "CryoTray Preset (*.json)|*.json",
+                FileName = $"cryotray-preset-{DateTime.Now:yyyyMMdd}.json"
+            };
+            if (dlg.ShowDialog(this) != true)
+            {
+                return;
+            }
+
+            try
+            {
+                PresetShareService.ExportToFile(dlg.FileName, SettingsService.Instance.Current, "Custom Preset");
+                MessageBox.Show(this, $"Exported: {dlg.FileName}", "CryoTray", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, ex.Message, "CryoTray", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        private void BtnImportPreset_Click(object sender, RoutedEventArgs e)
+        {
+            var dlg = new Microsoft.Win32.OpenFileDialog
+            {
+                Title = LocalizationService.Get("Settings_PresetImport"),
+                Filter = "CryoTray Preset (*.json)|*.json"
+            };
+            if (dlg.ShowDialog(this) != true)
+            {
+                return;
+            }
+
+            try
+            {
+                var preset = PresetShareService.ImportFromFile(dlg.FileName);
+                if (preset == null)
+                {
+                    return;
+                }
+
+                PresetShareService.ApplyToSettings(preset, SettingsService.Instance.Current);
+                SettingsService.Instance.Save();
+                _isBinding = true;
+                LoadSettingsIntoUI();
+                _isBinding = false;
+                MessageBox.Show(this, $"Imported: {preset.PresetName}", "CryoTray", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, ex.Message, "CryoTray", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        private void RefreshGameMemProfileTargets()
+        {
+            if (CmbGameMemTarget == null)
+            {
+                return;
+            }
+
+            string? prev = CmbGameMemTarget.SelectedItem as string;
+            var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var s = SettingsService.Instance.Current;
+            foreach (string app in s.AutopilotWhitelist)
+            {
+                if (!string.IsNullOrWhiteSpace(app)) names.Add(app.Trim());
+            }
+            if (s.GameMemoryProfiles != null)
+            {
+                foreach (string key in s.GameMemoryProfiles.Keys)
+                {
+                    if (!string.IsNullOrWhiteSpace(key)) names.Add(key.Trim());
+                }
+            }
+
+            var list = names.OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToList();
+            CmbGameMemTarget.ItemsSource = list;
+            if (!string.IsNullOrWhiteSpace(prev) && list.Contains(prev))
+            {
+                CmbGameMemTarget.SelectedItem = prev;
+            }
+            else if (list.Count > 0)
+            {
+                CmbGameMemTarget.SelectedIndex = 0;
+            }
+            LoadSelectedGameMemProfile();
+        }
+
+        private void LoadSelectedGameMemProfile()
+        {
+            if (CmbGameMemTarget == null || CmbGameMemBgTrim == null || CmbGameMemAutoPurge == null || TxtGameMemExclusions == null)
+            {
+                return;
+            }
+
+            string? target = CmbGameMemTarget.SelectedItem as string;
+            if (string.IsNullOrWhiteSpace(target) ||
+                !StandbyPurgeService.TryGetGameMemoryProfile(SettingsService.Instance.Current, target, out var profile))
+            {
+                SelectComboByTag(CmbGameMemBgTrim, "default");
+                SelectComboByTag(CmbGameMemAutoPurge, "default");
+                TxtGameMemExclusions.Text = "";
+                return;
+            }
+
+            SelectComboByTag(CmbGameMemBgTrim, profile.BgTrimEnabled.HasValue ? (profile.BgTrimEnabled.Value ? "on" : "off") : "default");
+            SelectComboByTag(CmbGameMemAutoPurge, profile.AutoPurgeEnabled.HasValue ? (profile.AutoPurgeEnabled.Value ? "on" : "off") : "default");
+            TxtGameMemExclusions.Text = profile.ExtraExclusions != null ? string.Join(", ", profile.ExtraExclusions) : "";
+        }
+
+        private void CmbGameMemTarget_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            LoadSelectedGameMemProfile();
+        }
+
+        private void BtnSaveGameMemProfile_Click(object sender, RoutedEventArgs e)
+        {
+            string? target = CmbGameMemTarget?.SelectedItem as string;
+            if (string.IsNullOrWhiteSpace(target))
+            {
+                return;
+            }
+
+            string bgTag = ReadComboTag(CmbGameMemBgTrim, "default");
+            string purgeTag = ReadComboTag(CmbGameMemAutoPurge, "default");
+            var exclusions = (TxtGameMemExclusions?.Text ?? "")
+                .Split(new[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries)
+                .Select(x => x.Trim())
+                .Where(x => !string.IsNullOrWhiteSpace(x))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            var s = SettingsService.Instance.Current;
+            s.GameMemoryProfiles ??= new Dictionary<string, GameMemoryProfile>(StringComparer.OrdinalIgnoreCase);
+            if (bgTag == "default" && purgeTag == "default" && exclusions.Count == 0)
+            {
+                s.GameMemoryProfiles.Remove(target);
+            }
+            else
+            {
+                s.GameMemoryProfiles[target] = new GameMemoryProfile
+                {
+                    BgTrimEnabled = bgTag == "on" ? true : (bgTag == "off" ? false : null),
+                    AutoPurgeEnabled = purgeTag == "on" ? true : (purgeTag == "off" ? false : null),
+                    ExtraExclusions = exclusions
+                };
+            }
+
+            SettingsService.Instance.Save();
+            MessageBox.Show(this, $"Saved profile for {target}.", "CryoTray", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+
+        private void BtnQuickExclude_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is Button btn && btn.Tag is string procName && !string.IsNullOrWhiteSpace(procName))
+            {
+                AddBgTrimExclusion(procName);
+            }
+        }
+
         private void AddBgTrimExclusionFromInput()
         {
             if (TxtBgTrimExclusionInput == null)
@@ -2843,6 +3040,7 @@ namespace CryoTray.Views
             s.OverlayShowGpuLoad = ChkOverlayGpuLoad.IsChecked == true;
             s.OverlayShowGpuPower = ChkOverlayGpuPower.IsChecked == true;
             s.OverlayShowRam = ChkOverlayShowRam.IsChecked == true;
+            if (ChkOverlayShowBottleneckAlert != null) s.OverlayShowBottleneckAlert = ChkOverlayShowBottleneckAlert.IsChecked == true;
             s.OverlayOpacityPercent = (int)Math.Round(SldOverlayOpacity.Value);
             s.ShowCpuPower = ChkShowCpuPower.IsChecked == true;
             s.ShowGpuPower = ChkShowGpuPower.IsChecked == true;
@@ -2907,10 +3105,18 @@ namespace CryoTray.Views
             {
                 s.AutoBackgroundTrimDuringGamesEnabled = ChkAutoBgTrimDuringGames.IsChecked == true;
             }
+            if (ChkAutoProtectLauncherVoice != null)
+            {
+                s.AutoProtectGameLauncherAndVoice = ChkAutoProtectLauncherVoice.IsChecked == true;
+            }
             s.AllowAutoPurgeDuringGames = ChkAutoPurgeDuringGames.IsChecked == true;
             s.AutoPurgeFreeRamThresholdMb = Math.Clamp((int)Math.Round(SldAutoPurgeFree.Value), 512, 8192);
             s.AutoPurgeStandbyThresholdMb = Math.Clamp((int)Math.Round(SldAutoPurgeStandby.Value), 1024, 32768);
             s.AutoPurgeCooldownMinutes = Math.Clamp((int)Math.Round(SldAutoPurgeCooldown.Value), 1, 60);
+            if (ChkThermalShieldEnabled != null) s.AutoThermalShieldEnabled = ChkThermalShieldEnabled.IsChecked == true;
+            if (SldThermalShieldCpu != null) s.AutoThermalShieldCpuTempC = Math.Clamp((int)Math.Round(SldThermalShieldCpu.Value), 70, 100);
+            if (SldThermalShieldGpu != null) s.AutoThermalShieldGpuTempC = Math.Clamp((int)Math.Round(SldThermalShieldGpu.Value), 65, 95);
+            if (SldThermalShieldSustain != null) s.AutoThermalShieldSustainSeconds = Math.Clamp((int)Math.Round(SldThermalShieldSustain.Value), 5, 120);
 
             s.HighTempThresholdCpu = (int)SldCpuThreshold.Value;
             s.ShowDiskTemp = ChkShowDiskTemp.IsChecked == true;
@@ -3107,6 +3313,7 @@ namespace CryoTray.Views
                 RefreshFanAliasListSafely();
                 RefreshAutopilotWhitelist();
             RefreshBgTrimExclusions();
+            RefreshGameMemProfileTargets();
                 RefreshDiskDriveListSafely();
                 RefreshHotkeyFeedback();
                 RefreshRamHotkeyFeedback();
@@ -4410,6 +4617,7 @@ namespace CryoTray.Views
             RefreshPowerProfileChoices();
             RefreshAutopilotWhitelist();
             RefreshBgTrimExclusions();
+            RefreshGameMemProfileTargets();
         }
 
         private bool _isRefreshingExternalProfiles;
@@ -4427,6 +4635,7 @@ namespace CryoTray.Views
                     LoadPowerProfiles(settings);
                     RefreshAutopilotWhitelist();
             RefreshBgTrimExclusions();
+            RefreshGameMemProfileTargets();
                 }
                 finally
                 {
@@ -4629,6 +4838,7 @@ namespace CryoTray.Views
             RefreshPowerProfileChoices();
             RefreshAutopilotWhitelist();
             RefreshBgTrimExclusions();
+            RefreshGameMemProfileTargets();
             if (fallbackApplied)
             {
                 PowerPlanService.Instance.RefreshActiveProfile();
@@ -4661,6 +4871,7 @@ namespace CryoTray.Views
             RefreshPowerProfileChoices();
             RefreshAutopilotWhitelist();
             RefreshBgTrimExclusions();
+            RefreshGameMemProfileTargets();
         }
 
         private void ExternalPlanColor_Click(object sender, RoutedEventArgs e)
@@ -4683,6 +4894,7 @@ namespace CryoTray.Views
                 RefreshPowerProfileChoices();
                 RefreshAutopilotWhitelist();
             RefreshBgTrimExclusions();
+            RefreshGameMemProfileTargets();
                 PowerPlanService.Instance.ReapplyActiveProfileValues();
             });
         }
@@ -4731,6 +4943,7 @@ namespace CryoTray.Views
             RefreshPowerProfileChoices();
             RefreshAutopilotWhitelist();
             RefreshBgTrimExclusions();
+            RefreshGameMemProfileTargets();
             PowerPlanService.Instance.ReapplyActiveProfileValues();
         }
 
@@ -4775,6 +4988,7 @@ namespace CryoTray.Views
             RefreshPowerProfileChoices();
             RefreshAutopilotWhitelist();
             RefreshBgTrimExclusions();
+            RefreshGameMemProfileTargets();
             if (resetPreferred || PowerPlanService.Instance.GetActiveSchemeGuid() == targetGuid)
             {
                 PowerPlanService.Instance.RefreshActiveProfile();
@@ -4823,6 +5037,7 @@ namespace CryoTray.Views
             RefreshPowerProfileChoices();
             RefreshAutopilotWhitelist();
             RefreshBgTrimExclusions();
+            RefreshGameMemProfileTargets();
             if (resetPreferred || PowerPlanService.Instance.GetActiveSchemeGuid() == targetGuid)
             {
                 PowerPlanService.Instance.RefreshActiveProfile();

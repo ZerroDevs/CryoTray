@@ -59,6 +59,26 @@ CryoTray does not control fans or voltages. Cooling Mode changes Windows process
 | Network use | GitHub Releases update checks and downloads only |
 | License | Apache License 2.0 |
 
+## What's New in v0.0.118
+
+- **Low-Stutter Gaming Purge & Anti-Double-Punch Engine**:
+  - Raised `EmergencyCooldown` to `180s`, applied launch grace cooldown after **Pre-Game Warm Trim**, and added a `30s` gap so `AutoPurge` never fires immediately after `BackgroundTrim`.
+  - In-game `AutoPurge` now runs only under true low-RAM pressure (`Free < 768 MB` and `Standby >= 2 GB`) without inflating the trigger on high VRAM.
+- **Honest `Net Free RAM` Accounting & Diagnostic Timing**:
+  - Separated raw **Working Set Trimmed** from real **Net Free RAM Gained** (`FreeBytes` delta) in `Post-Game Summary`, `Session Report`, and `activity.jsonl`, complete with per-pass execution time (`ms`).
+- **New Zero-Overhead Telemetry & Bottleneck Detection**:
+  - **Committed Memory / Pagefile** row inside **Memory Breakdown** with automatic **Memory Paging (Thrashing)** warning highlight.
+  - **Shared GPU Memory (VRAM spillover)** separated cleanly from dedicated VRAM and shown in GPU details when `≥ 64 MB`.
+  - **Live Bottleneck Detector** pill beside GPU and in **Overlay** (`Thermal Throttle`, `RAM Paging`, `VRAM Full`, `GPU Bound`, `CPU Bound`) with an Overlay visibility toggle in Settings (on by default) and silent sustained `VRAM ≥ 92%` (`15s`) warning tint.
+- **Opt-In Controls & Sharing**:
+  - **Per-Game Memory Profiles** UI in **Game Mode** (`Default / Always ON / Always OFF` for `BG Trim` and `AutoPurge`, plus extra exclusions per game with inline EN/AR hint).
+  - **Auto-Protect Game Parent Launcher** toggle (off by default) + quick-exclude chips (`+ Discord`, `+ Steam`, `+ OBS`).
+  - **Auto-Thermal Shield** (off by default) with CPU/GPU temperature limits, sustain timer, and `-6°C` hysteresis.
+  - **Compare Before / After** dialog in **History** (color-coded A vs B deltas + `2×` **Export PNG**).
+  - **Export / Import Shareable Presets** (privacy-safe JSON) and **`CryoTray.exe /snapshot [path]`** CLI command.
+- **Icon & Polish**:
+  - Replaced the cooling `(i)` glyph with a centered crisp vector icon, redesigned the **CPU SPEED** icon as a symmetric 12-pin chip, and unified `RAM`, `GPU`, and `SSD` icons to `1.25px` round vector strokes with `UseLayoutRounding`.
+
 ## What's New in v0.0.117
 
 - **Redesigned App Identity (`#D4 Graphite & Electric Ice` + `#L1 Clean Rim Frost`)**:

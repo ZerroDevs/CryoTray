@@ -32,6 +32,7 @@ namespace CryoTray.Services
         Notifications,
         Schedule,
         HistoryExport,
+        Snapshot,
         Compact,
         Expand,
         Status
@@ -239,6 +240,13 @@ namespace CryoTray.Services
                     return new CliParseResult(true, true, new CliCommandRequest(CliCommandKind.HistoryExport, path));
                 }
 
+                case "snapshot":
+                case "scorecard":
+                {
+                    string path = args.Length > 1 ? string.Join(" ", args.Skip(1)).Trim() : "";
+                    return new CliParseResult(true, true, new CliCommandRequest(CliCommandKind.Snapshot, path));
+                }
+
                 case "compact":
                     return new CliParseResult(true, true, new CliCommandRequest(CliCommandKind.Compact));
 
@@ -262,6 +270,7 @@ namespace CryoTray.Services
                 "                              gaming-low, gaming-medium, gaming-high, gaming-ultimate,",
                 "                              ext:<guid>, or pinned plan GUID / name)",
                 "  /ram-optimize (/ram-clean)  Run RAM cleanup using configured CryoTray scopes",
+                "  /snapshot [path]            Export latest Post-Game Scorecard PNG",
                 "  /compact                    Switch main window to Compact Dock Mode",
                 "  /expand                     Expand main window back to Full View",
                 "  /game-ready [on|off|toggle] Switch Gaming plan, flush Standby RAM, hold 0.5ms timer",

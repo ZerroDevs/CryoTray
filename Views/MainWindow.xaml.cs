@@ -84,6 +84,7 @@ namespace CryoTray.Views
         private DispatcherTimer? _copyFeedbackTimer;
         private bool _isCopyFeedbackActive;
         private bool _ramTooltipPinned;
+        private DateTime? _vramHighSinceUtc;
         private bool _isMiniMode;
         private DashboardLayoutSnapshot? _previousLayoutSnapshot;
         private bool _topRamProcessesExpanded = true;
@@ -1806,6 +1807,21 @@ namespace CryoTray.Views
                 ? $"{snapshot.GpuFanRpm.Value} {LocalizationService.Get("Main_RpmUnit")}"
                 : "--";
             TxtGpuVramUsage.Text = FormatGpuVramUsage(snapshot);
+            bool vramHigh = snapshot.GpuVramUsedMb.HasValue &&
+                            snapshot.GpuVramTotalMb.HasValue &&
+                            snapshot.GpuVramTotalMb.Value > 0 &&
+                            (snapshot.GpuVramUsedMb.Value / snapshot.GpuVramTotalMb.Value) >= 0.92;
+            if (vramHigh)
+            {
+                _vramHighSinceUtc ??= DateTime.UtcNow;
+                bool sustained = (DateTime.UtcNow - _vramHighSinceUtc.Value).TotalSeconds >= 15.0;
+                TxtGpuVramUsage.Foreground = ThemeService.GetBrush(sustained ? "WarningTextBrush" : "TextPrimaryBrush");
+            }
+            else
+            {
+                _vramHighSinceUtc = null;
+                TxtGpuVramUsage.Foreground = ThemeService.GetBrush("TextPrimaryBrush");
+            }
             TxtGpuClocks.Text = FormatGpuClocks(snapshot);
             TxtGpuThrottle.Text = CompactThrottleReason(snapshot.GpuThrottleReason);
             TxtGpuThrottle.ToolTip = string.IsNullOrWhiteSpace(snapshot.GpuThrottleReason)
@@ -2158,6 +2174,28 @@ namespace CryoTray.Views
                 ? System.Windows.FlowDirection.RightToLeft
                 : System.Windows.FlowDirection.LeftToRight;
             AutomationProperties.SetHelpText(GpuOverviewPanel, $"{title}. {detail}");
+
+            if (BdrBottleneckPill != null && TxtBottleneckPill != null)
+            {
+                var bottleneck = BottleneckDetector.Classify(snapshot);
+                if (bottleneck.Kind == BottleneckKind.None)
+                {
+                    BdrBottleneckPill.Visibility = Visibility.Collapsed;
+                }
+                else
+                {
+                    TxtBottleneckPill.Text = LocalizationService.Get(bottleneck.LocalizationKey);
+                    var pillBrush = bottleneck.IsWarning
+                        ? ThemeService.GetBrush("WarningTextBrush")
+                        : ThemeService.GetBrush("AccentTextBrush");
+                    TxtBottleneckPill.Foreground = pillBrush;
+                    BdrBottleneckPill.BorderBrush = pillBrush;
+                    BdrBottleneckPill.Background = bottleneck.IsWarning
+                        ? new SolidColorBrush(Color.FromArgb(0x24, 0xF5, 0x9E, 0x0B))
+                        : new SolidColorBrush(Color.FromArgb(0x1F, 0x38, 0xBD, 0xF8));
+                    BdrBottleneckPill.Visibility = Visibility.Visible;
+                }
+            }
         }
 
         internal static (string Title, string Detail) FormatGpuOverviewTooltip(HardwareSnapshot? snapshot)
@@ -2179,6 +2217,11 @@ namespace CryoTray.Views
                 parts.Add($"{LocalizationService.Get("Main_GpuVramUsageLabel")}: {vram}");
             }
 
+            if (snapshot.GpuVramSharedUsedMb.HasValue && snapshot.GpuVramSharedUsedMb.Value >= 64.0)
+            {
+                parts.Add($"{LocalizationService.Get("Main_GpuSharedVramLabel")}: {snapshot.GpuVramSharedUsedMb.Value / 1024.0:0.00} GB");
+            }
+
             string clocks = FormatGpuClocks(snapshot);
             if (!string.Equals(clocks, "--", StringComparison.Ordinal))
             {
@@ -2189,6 +2232,12 @@ namespace CryoTray.Views
             if (!string.Equals(throttle, "--", StringComparison.Ordinal))
             {
                 parts.Add($"{LocalizationService.Get("Main_GpuThrottleLabel")}: {throttle}");
+            }
+
+            var bottleneck = BottleneckDetector.Classify(snapshot);
+            if (bottleneck.Kind != BottleneckKind.None)
+            {
+                parts.Add(LocalizationService.Get(bottleneck.LocalizationKey));
             }
 
             string detail = parts.Count > 0
@@ -2773,6 +2822,8 @@ namespace CryoTray.Views
                 Width = 26,
                 Height = 26,
                 Margin = new Thickness(0, 0, 10, 0),
+                UseLayoutRounding = true,
+                SnapsToDevicePixels = true,
                 FlowDirection = System.Windows.FlowDirection.LeftToRight
             };
 
@@ -2780,7 +2831,10 @@ namespace CryoTray.Views
             {
                 Data = Geometry.Parse("M3,5 L23,5 L23,20 L3,20 Z M18,5 L18,20"),
                 Stroke = ThemeService.GetBrush("TextTitleBrush"),
-                StrokeThickness = 1.2,
+                StrokeThickness = 1.25,
+                StrokeStartLineCap = PenLineCap.Round,
+                StrokeEndLineCap = PenLineCap.Round,
+                StrokeLineJoin = PenLineJoin.Round,
                 Stretch = Stretch.Uniform,
                 Width = 20,
                 Height = 18,
@@ -6063,6 +6117,7 @@ namespace CryoTray.Views
                 TxtTipModified.Text = "--";
                 TxtTipCached.Text = "--";
                 TxtTipReserved.Text = "--";
+                if (TxtTipCommitted != null) TxtTipCommitted.Text = "--";
                 TipBarInUseCol.Width = new GridLength(0, GridUnitType.Star);
                 TipBarModifiedCol.Width = new GridLength(0, GridUnitType.Star);
                 TipBarStandbyCol.Width = new GridLength(0, GridUnitType.Star);
@@ -6114,6 +6169,33 @@ namespace CryoTray.Views
             TxtTipModified.Text = mem.HasPageListBreakdown ? MemoryTelemetryService.FormatBytes(mem.ModifiedBytes) : "--";
             TxtTipCached.Text = mem.HasPageListBreakdown ? MemoryTelemetryService.FormatBytes(mem.CachedBytes) : "--";
             TxtTipReserved.Text = MemoryTelemetryService.FormatBytes(mem.HardwareReservedBytes);
+            if (TxtTipCommitted != null)
+            {
+                if (mem.CommitLimitBytes > 0)
+                {
+                    string pf = mem.PagefileUsedBytes > 0
+                        ? $" (PF {MemoryTelemetryService.FormatBytes(mem.PagefileUsedBytes)})"
+                        : "";
+                    TxtTipCommitted.Text = $"{MemoryTelemetryService.FormatBytes(mem.CommittedBytes)} / {MemoryTelemetryService.FormatBytes(mem.CommitLimitBytes)}{pf}";
+                    TxtTipCommitted.Foreground = mem.IsMemoryThrashing
+                        ? ThemeService.GetBrush("WarningTextBrush")
+                        : ThemeService.GetBrush("TextSecondaryBrush");
+                    if (DotTipCommitted != null)
+                    {
+                        DotTipCommitted.Fill = mem.IsMemoryThrashing
+                            ? ThemeService.GetBrush("WarningTextBrush")
+                            : new SolidColorBrush(Color.FromRgb(0x90, 0xA4, 0xAE));
+                    }
+                    TxtTipCommitted.ToolTip = mem.IsMemoryThrashing
+                        ? LocalizationService.Get("Ram_PressureWarning")
+                        : null;
+                }
+                else
+                {
+                    TxtTipCommitted.Text = "--";
+                    TxtTipCommitted.ToolTip = null;
+                }
+            }
 
             UpdateMemoryTooltipFooter();
         }

@@ -219,13 +219,21 @@ namespace CryoTray.Views
 
             MemoryPanel.Children.Clear();
             var purgeSvc = StandbyPurgeService.Instance;
+            string bgSummary = LocalizationService.Format(
+                "Session_TrimSummary",
+                purgeSvc.TotalBgTrimCount,
+                MemoryTelemetryService.FormatBytes(purgeSvc.TotalBgTrimFreedBytes));
+            if (purgeSvc.TotalBgTrimTrimmedWsBytes > 0)
+            {
+                bgSummary = LocalizationService.Format(
+                    "Session_BgTrimWsNote",
+                    bgSummary,
+                    MemoryTelemetryService.FormatBytes(purgeSvc.TotalBgTrimTrimmedWsBytes));
+            }
             AddDetailRow(
                 MemoryPanel,
                 LocalizationService.Get("Session_BgTrim"),
-                LocalizationService.Format(
-                    "Session_TrimSummary",
-                    purgeSvc.TotalBgTrimCount,
-                    MemoryTelemetryService.FormatBytes(purgeSvc.TotalBgTrimFreedBytes)));
+                bgSummary);
             AddDetailRow(
                 MemoryPanel,
                 LocalizationService.Get("Session_StandbyPurge"),
@@ -245,6 +253,16 @@ namespace CryoTray.Views
                         "Session_CurrentRamValue",
                         MemoryTelemetryService.FormatBytes(memNow.FreeBytes),
                         standbyText));
+                if (memNow.CommitLimitBytes > 0)
+                {
+                    string pf = memNow.PagefileUsedBytes > 0
+                        ? $" (PF {MemoryTelemetryService.FormatBytes(memNow.PagefileUsedBytes)})"
+                        : "";
+                    AddDetailRow(
+                        MemoryPanel,
+                        LocalizationService.Get("Ram_Committed"),
+                        $"{MemoryTelemetryService.FormatBytes(memNow.CommittedBytes)} / {MemoryTelemetryService.FormatBytes(memNow.CommitLimitBytes)}{pf}");
+                }
             }
 
             string recentGames = GameSessionHistoryService.Instance.FormatRecentSummary();

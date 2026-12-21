@@ -164,6 +164,22 @@
                                    ToolTip="{DynamicResource Settings_ShowBatteryStatus}"/>
                     </StackPanel>
 
+                    <Border x:Name="BdrOverlayAlert"
+                            CornerRadius="4"
+                            Padding="5,1"
+                            Margin="10,0,0,0"
+                            BorderThickness="1"
+                            BorderBrush="{DynamicResource WarningTextBrush}"
+                            Background="#26F59E0B"
+                            VerticalAlignment="Center"
+                            Visibility="Collapsed">
+                        <TextBlock x:Name="TxtOverlayAlert"
+                                   Foreground="{DynamicResource WarningTextBrush}"
+                                   FontSize="9.5"
+                                   FontWeight="Bold"
+                                   VerticalAlignment="Center"/>
+                    </Border>
+
                     <TextBlock x:Name="TxtOverlayEmpty"
                                Text="{DynamicResource Overlay_NoMetrics}"
                                Foreground="{DynamicResource OverlayMutedBrush}"

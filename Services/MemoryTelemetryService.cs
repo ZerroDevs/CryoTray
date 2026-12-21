@@ -75,6 +75,10 @@ namespace CryoTray.Services
             breakdown.InUseBytes = inUse;
             breakdown.HardwareReservedBytes = hwReserved;
             breakdown.MemoryLoadPercent = status.dwMemoryLoad;
+            breakdown.CommitLimitBytes = status.ullTotalPageFile;
+            breakdown.CommittedBytes = status.ullTotalPageFile > status.ullAvailPageFile
+                ? status.ullTotalPageFile - status.ullAvailPageFile
+                : 0UL;
 
             if (TryQuerySystemMemoryList(out ulong freePages, out ulong modifiedPages, out ulong standbyPages))
             {
