@@ -20,6 +20,9 @@ namespace CryoTray.Views
     {
         private HistoryReport? _report;
         private string? _lastExportedPngPath;
+        private int _selectedSessionIndex;
+        private bool _updatingSessionPicker;
+        private bool _updatingMaxSessions;
         private bool _isLoading;
         private bool _isClosed;
 
@@ -28,10 +31,75 @@ namespace CryoTray.Views
             InitializeComponent();
             TextScaleService.Attach(this);
             LocalizationService.Instance.ApplyWindow(this);
+            InitMaxSessionsSelector();
             LocalizationService.Instance.LanguageChanged += OnLanguageChanged;
             ThemeService.ThemeChanged += OnThemeChanged;
             Loaded += HistoryWindow_Loaded;
             Closed += HistoryWindow_Closed;
+        }
+
+        private void InitMaxSessionsSelector()
+        {
+            _updatingMaxSessions = true;
+            try
+            {
+                int current = GameSessionHistoryService.CurrentMaxSessions;
+                ComboBoxItem? match = null;
+                foreach (ComboBoxItem item in CmbMaxSessions.Items)
+                {
+                    if (item.Tag is string tag && int.TryParse(tag, out int val) && val == current)
+                    {
+                        match = item;
+                        break;
+                    }
+                }
+                CmbMaxSessions.SelectedItem = match ?? CmbMaxSessions.Items[1];
+            }
+            finally
+            {
+                _updatingMaxSessions = false;
+            }
+        }
+
+        private void CmbMaxSessions_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (_updatingMaxSessions || !IsLoaded || _isClosed)
+            {
+                return;
+            }
+
+            if (CmbMaxSessions.SelectedItem is ComboBoxItem { Tag: string tag } &&
+                int.TryParse(tag, out int limit))
+            {
+                SettingsService.Instance.Current.MaxSavedGameSessions = limit;
+                SettingsService.Instance.Save();
+                GameSessionHistoryService.Instance.ApplyMaxSessions(limit);
+                bool isFahrenheit = SettingsService.Instance.Current.TemperatureUnit == "Fahrenheit";
+                RenderScorecard(isFahrenheit);
+            }
+        }
+
+        private void CmbScorecardSession_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (_updatingSessionPicker || !IsLoaded || _isClosed)
+            {
+                return;
+            }
+
+            _selectedSessionIndex = Math.Max(0, CmbScorecardSession.SelectedIndex);
+            bool isFahrenheit = SettingsService.Instance.Current.TemperatureUnit == "Fahrenheit";
+            RenderScorecardDetails(isFahrenheit);
+        }
+
+        private GameSessionRecord? GetSelectedSession(IReadOnlyList<GameSessionRecord> sessions)
+        {
+            if (sessions.Count == 0)
+            {
+                return null;
+            }
+
+            int idx = Math.Clamp(_selectedSessionIndex, 0, sessions.Count - 1);
+            return sessions[idx];
         }
 
         private int SelectedDays =>
@@ -225,28 +293,64 @@ namespace CryoTray.Views
                 return;
             }
 
-            GameSessionRecord latest = sessions[0];
-            TxtScorecardTitle.Text = latest.GameName;
-            TxtScorecardSub.Text = LocalizationService.Format(
-                "History_ScorecardSub",
-                latest.DurationMinutes.ToString("0.0", CultureInfo.InvariantCulture),
-                latest.CleanupCount,
-                latest.EndedUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture));
-            TxtScoreRamFreed.Text = MemoryTelemetryService.FormatBytes(latest.RamFreedBytes);
-            TxtScoreMinFree.Text = latest.MinFreeRamBytes > 0
-                ? MemoryTelemetryService.FormatBytes(latest.MinFreeRamBytes)
-                : "—";
-            TxtScoreCpu.Text = latest.MaxCpuTempC > 0
-                ? $"{FormatTemp(latest.AvgCpuTempC, true, isFahrenheit)} / {FormatTemp(latest.MaxCpuTempC, true, isFahrenheit)}"
-                : "—";
-            TxtScoreGpu.Text = latest.MaxGpuTempC > 0
-                ? $"{FormatTemp(latest.AvgGpuTempC, true, isFahrenheit)} / {FormatTemp(latest.MaxGpuTempC, true, isFahrenheit)}"
-                : "—";
+            if (_selectedSessionIndex >= sessions.Count)
+            {
+                _selectedSessionIndex = 0;
+            }
+
+            _updatingSessionPicker = true;
+            try
+            {
+                CmbScorecardSession.Items.Clear();
+                for (int i = 0; i < sessions.Count; i++)
+                {
+                    GameSessionRecord s = sessions[i];
+                    string date = s.EndedUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
+                    string dur = s.DurationMinutes.ToString("0.0", CultureInfo.InvariantCulture);
+                    string label = $"{s.GameName} · {dur} min · {s.CleanupCount} cleanups · {date}";
+                    CmbScorecardSession.Items.Add(new ComboBoxItem { Content = label, Tag = i });
+                }
+                CmbScorecardSession.SelectedIndex = _selectedSessionIndex;
+                ScorecardSessionPickerRow.Visibility = sessions.Count >= 2 ? Visibility.Visible : Visibility.Collapsed;
+            }
+            finally
+            {
+                _updatingSessionPicker = false;
+            }
+
+            RenderScorecardDetails(isFahrenheit);
             ScorecardBorder.Visibility = Visibility.Visible;
             if (BtnCompareSessions != null)
             {
                 BtnCompareSessions.Visibility = sessions.Count >= 2 ? Visibility.Visible : Visibility.Collapsed;
             }
+        }
+
+        private void RenderScorecardDetails(bool isFahrenheit)
+        {
+            var sessions = GameSessionHistoryService.Instance.GetRecentSessions();
+            GameSessionRecord? selected = GetSelectedSession(sessions);
+            if (selected == null)
+            {
+                return;
+            }
+
+            TxtScorecardTitle.Text = selected.GameName;
+            TxtScorecardSub.Text = LocalizationService.Format(
+                "History_ScorecardSub",
+                selected.DurationMinutes.ToString("0.0", CultureInfo.InvariantCulture),
+                selected.CleanupCount,
+                selected.EndedUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture));
+            TxtScoreRamFreed.Text = MemoryTelemetryService.FormatBytes(selected.RamFreedBytes);
+            TxtScoreMinFree.Text = selected.MinFreeRamBytes > 0
+                ? MemoryTelemetryService.FormatBytes(selected.MinFreeRamBytes)
+                : "—";
+            TxtScoreCpu.Text = selected.MaxCpuTempC > 0
+                ? $"{FormatTemp(selected.AvgCpuTempC, true, isFahrenheit)} / {FormatTemp(selected.MaxCpuTempC, true, isFahrenheit)}"
+                : "—";
+            TxtScoreGpu.Text = selected.MaxGpuTempC > 0
+                ? $"{FormatTemp(selected.AvgGpuTempC, true, isFahrenheit)} / {FormatTemp(selected.MaxGpuTempC, true, isFahrenheit)}"
+                : "—";
         }
 
         private void RenderCoolingImpactGraph(bool isFahrenheit)
@@ -353,12 +457,13 @@ namespace CryoTray.Views
         private void BtnCopyScorecard_Click(object sender, RoutedEventArgs e)
         {
             var sessions = GameSessionHistoryService.Instance.GetRecentSessions();
-            if (sessions.Count == 0)
+            GameSessionRecord? selected = GetSelectedSession(sessions);
+            if (selected == null)
             {
                 return;
             }
 
-            string summary = GameSessionHistoryService.Instance.FormatRecentSummary();
+            string summary = GameSessionHistoryService.FormatSessionSummary(selected);
             try
             {
                 Clipboard.SetText(summary);
@@ -560,14 +665,15 @@ namespace CryoTray.Views
         private void BtnCopyShareCardPng_Click(object sender, RoutedEventArgs e)
         {
             var sessions = GameSessionHistoryService.Instance.GetRecentSessions();
-            if (sessions.Count == 0)
+            GameSessionRecord? selected = GetSelectedSession(sessions);
+            if (selected == null)
             {
                 return;
             }
 
             try
             {
-                RenderTargetBitmap rtb = RenderShareCardBitmap(sessions[0]);
+                RenderTargetBitmap rtb = RenderShareCardBitmap(selected);
                 Clipboard.SetImage(rtb);
                 TxtStatus.Text = LocalizationService.Get("History_ScorecardPngCopied");
             }
@@ -580,7 +686,8 @@ namespace CryoTray.Views
         private void BtnExportShareCard_Click(object sender, RoutedEventArgs e)
         {
             var sessions = GameSessionHistoryService.Instance.GetRecentSessions();
-            if (sessions.Count == 0)
+            GameSessionRecord? selected = GetSelectedSession(sessions);
+            if (selected == null)
             {
                 return;
             }
@@ -589,7 +696,7 @@ namespace CryoTray.Views
             {
                 Title = LocalizationService.Get("History_ScorecardExportTitle"),
                 Filter = "PNG Image (*.png)|*.png",
-                FileName = $"CryoTray-Scorecard-{DateTime.Now:yyyyMMdd-HHmm}.png",
+                FileName = $"CryoTray-Scorecard-{selected.EndedUtc.ToLocalTime():yyyyMMdd-HHmm}.png",
                 OverwritePrompt = true
             };
 
@@ -600,7 +707,7 @@ namespace CryoTray.Views
 
             try
             {
-                RenderTargetBitmap rtb = RenderShareCardBitmap(sessions[0]);
+                RenderTargetBitmap rtb = RenderShareCardBitmap(selected);
                 var encoder = new PngBitmapEncoder();
                 encoder.Frames.Add(BitmapFrame.Create(rtb));
                 using (var fs = File.Create(dialog.FileName))

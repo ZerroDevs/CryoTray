@@ -58,6 +58,7 @@ namespace CryoTray.Models
         public bool HideOnFocusLoss { get; set; } = true;
         public bool EnableLiveTelemetryStream { get; set; } = false;
         public string LiveTelemetryStreamMode { get; set; } = "SharedMemory"; // "SharedMemory" or "JsonFile"
+        public int MaxSavedGameSessions { get; set; } = 10; // 5..200
         public bool UseHotkey { get; set; } = false;
         public string HotkeyModifiers { get; set; } = "Ctrl+Shift";
         public string HotkeyKey { get; set; } = "C";

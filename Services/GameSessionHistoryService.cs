@@ -23,13 +23,31 @@ namespace CryoTray.Services
     }
 
     /// <summary>
-    /// Ultra-lightweight store for the last 3 completed game sessions.
+    /// Ultra-lightweight store for recent completed game sessions.
     /// Zero background timers or polling; subscribes to existing telemetry only while a game runs
     /// and writes a single small JSON file once when the game exits.
     /// </summary>
     public sealed class GameSessionHistoryService
     {
-        public const int MaxSessions = 3;
+        public const int MaxSessions = 10;
+        public const int MinAllowedSessions = 3;
+        public const int MaxAllowedSessions = 200;
+
+        public static int CurrentMaxSessions
+        {
+            get
+            {
+                try
+                {
+                    int val = SettingsService.Instance.Current.MaxSavedGameSessions;
+                    return Math.Clamp(val > 0 ? val : MaxSessions, MinAllowedSessions, MaxAllowedSessions);
+                }
+                catch
+                {
+                    return MaxSessions;
+                }
+            }
+        }
         private static readonly UTF8Encoding Utf8NoBom = new(false);
         private static readonly JsonSerializerOptions JsonOptions = new()
         {
@@ -125,10 +143,11 @@ namespace CryoTray.Services
                         CleanupCount = cleanupCount
                     };
 
+                    int limit = CurrentMaxSessions;
                     _sessions.Insert(0, record);
-                    if (_sessions.Count > MaxSessions)
+                    if (_sessions.Count > limit)
                     {
-                        _sessions.RemoveRange(MaxSessions, _sessions.Count - MaxSessions);
+                        _sessions.RemoveRange(limit, _sessions.Count - limit);
                     }
 
                     SaveLocked();
@@ -176,6 +195,43 @@ namespace CryoTray.Services
             }
         }
 
+        public void ApplyMaxSessions(int limit)
+        {
+            int clamped = Math.Clamp(limit, MinAllowedSessions, MaxAllowedSessions);
+            bool changed = false;
+            lock (_lock)
+            {
+                if (_sessions.Count > clamped)
+                {
+                    _sessions.RemoveRange(clamped, _sessions.Count - clamped);
+                    SaveLocked();
+                    changed = true;
+                }
+            }
+
+            if (changed)
+            {
+                Changed?.Invoke();
+            }
+        }
+
+        public static string FormatSessionSummary(GameSessionRecord s)
+        {
+            string cpu = s.MaxCpuTempC > 0
+                ? $"CPU {s.AvgCpuTempC:0}/{s.MaxCpuTempC:0}°C"
+                : "CPU --";
+            string gpu = s.MaxGpuTempC > 0
+                ? $"GPU {s.AvgGpuTempC:0}/{s.MaxGpuTempC:0}°C"
+                : "GPU --";
+            string minFree = s.MinFreeRamBytes > 0
+                ? MemoryTelemetryService.FormatBytes(s.MinFreeRamBytes)
+                : "--";
+            string freed = MemoryTelemetryService.FormatBytes(s.RamFreedBytes);
+            string dur = s.DurationMinutes.ToString("0.0", CultureInfo.InvariantCulture);
+
+            return $"• {s.GameName} · {dur}m | {cpu} | {gpu} | MinFree {minFree} | Freed {freed} ({s.CleanupCount}x)";
+        }
+
         public string FormatRecentSummary()
         {
             IReadOnlyList<GameSessionRecord> items = GetRecentSessions();
@@ -187,25 +243,12 @@ namespace CryoTray.Services
             var sb = new StringBuilder();
             for (int i = 0; i < items.Count; i++)
             {
-                GameSessionRecord s = items[i];
                 if (i > 0)
                 {
                     sb.AppendLine();
                 }
 
-                string cpu = s.MaxCpuTempC > 0
-                    ? $"CPU {s.AvgCpuTempC:0}/{s.MaxCpuTempC:0}°C"
-                    : "CPU --";
-                string gpu = s.MaxGpuTempC > 0
-                    ? $"GPU {s.AvgGpuTempC:0}/{s.MaxGpuTempC:0}°C"
-                    : "GPU --";
-                string minFree = s.MinFreeRamBytes > 0
-                    ? MemoryTelemetryService.FormatBytes(s.MinFreeRamBytes)
-                    : "--";
-                string freed = MemoryTelemetryService.FormatBytes(s.RamFreedBytes);
-                string dur = s.DurationMinutes.ToString("0.0", CultureInfo.InvariantCulture);
-
-                sb.Append($"• {s.GameName} · {dur}m | {cpu} | {gpu} | MinFree {minFree} | Freed {freed} ({s.CleanupCount}x)");
+                sb.Append(FormatSessionSummary(items[i]));
             }
 
             return sb.ToString();
@@ -263,9 +306,10 @@ namespace CryoTray.Services
                     }
 
                     _sessions.Clear();
+                    int limit = CurrentMaxSessions;
                     foreach (GameSessionRecord item in loaded)
                     {
-                        if (_sessions.Count >= MaxSessions)
+                        if (_sessions.Count >= limit)
                         {
                             break;
                         }

@@ -1324,6 +1324,8 @@ https://github.com/ZerroDevs/CryoTray</sys:String>
     <sys:String x:Key="History_Subtitle">تجميعات محلية كل دقيقة، محفوظة حتى 30 يوماً.</sys:String>
     <sys:String x:Key="History_CloseAutomation">إغلاق السجل والاتجاهات</sys:String>
     <sys:String x:Key="History_Range">المدى</sys:String>
+    <sys:String x:Key="History_KeepSessions">حفظ الجلسات</sys:String>
+    <sys:String x:Key="History_ScorecardSession">الجلسة</sys:String>
     <sys:String x:Key="History_Range24h">آخر 24 ساعة</sys:String>
     <sys:String x:Key="History_Range7d">آخر 7 أيام</sys:String>
     <sys:String x:Key="History_Range30d">آخر 30 يوماً</sys:String>

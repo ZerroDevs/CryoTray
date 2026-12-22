@@ -186,6 +186,8 @@
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
                         <TextBlock Text="{DynamicResource History_Range}"
                                    Foreground="{DynamicResource TextSecondaryBrush}"
@@ -201,6 +203,25 @@
                             <ComboBoxItem Content="{DynamicResource History_Range24h}" Tag="1" IsSelected="True"/>
                             <ComboBoxItem Content="{DynamicResource History_Range7d}" Tag="7"/>
                             <ComboBoxItem Content="{DynamicResource History_Range30d}" Tag="30"/>
+                        </ComboBox>
+                        <TextBlock Grid.Column="3"
+                                   Text="{DynamicResource History_KeepSessions}"
+                                   Foreground="{DynamicResource TextSecondaryBrush}"
+                                   FontSize="12"
+                                   VerticalAlignment="Center"
+                                   Margin="0,0,8,0"/>
+                        <ComboBox x:Name="CmbMaxSessions"
+                                  Grid.Column="4"
+                                  Width="72"
+                                  Style="{StaticResource HistoryDarkComboBox}"
+                                  SelectionChanged="CmbMaxSessions_SelectionChanged"
+                                  AutomationProperties.Name="{DynamicResource History_KeepSessions}">
+                            <ComboBoxItem Content="5" Tag="5"/>
+                            <ComboBoxItem Content="10" Tag="10"/>
+                            <ComboBoxItem Content="25" Tag="25"/>
+                            <ComboBoxItem Content="50" Tag="50"/>
+                            <ComboBoxItem Content="100" Tag="100"/>
+                            <ComboBoxItem Content="200" Tag="200"/>
                         </ComboBox>
                     </Grid>
 
@@ -268,6 +289,23 @@
                                             Visibility="Collapsed"
                                             Click="BtnOpenExportFolder_Click"/>
                                 </StackPanel>
+                            </Grid>
+                            <Grid x:Name="ScorecardSessionPickerRow" Margin="0,8,0,0" Visibility="Collapsed">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{DynamicResource History_ScorecardSession}"
+                                           Foreground="{DynamicResource TextTertiaryBrush}"
+                                           FontSize="11"
+                                           VerticalAlignment="Center"
+                                           Margin="0,0,8,0"/>
+                                <ComboBox x:Name="CmbScorecardSession"
+                                          Grid.Column="1"
+                                          Style="{StaticResource HistoryDarkComboBox}"
+                                          FlowDirection="LeftToRight"
+                                          SelectionChanged="CmbScorecardSession_SelectionChanged"
+                                          AutomationProperties.Name="{DynamicResource History_ScorecardSession}"/>
                             </Grid>
                             <UniformGrid Columns="4" Margin="0,10,0,0">
                                 <Border BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1" CornerRadius="4" Padding="8,6" Margin="0,0,6,0">
