@@ -1348,6 +1348,11 @@ https://github.com/ZerroDevs/CryoTray</sys:String>
     <sys:String x:Key="History_Exported">تم تصدير {0} صفاً إلى {1}.</sys:String>
     <sys:String x:Key="History_ExportFailed">فشل التصدير: {0}</sys:String>
     <sys:String x:Key="Main_QuickGameReady">جاهز للعب</sys:String>
+    <sys:String x:Key="Main_QuickAutoGame">تعزيز تلقائي</sys:String>
+    <sys:String x:Key="Main_QuickAutoGameTooltip">تعزيز تلقائي بضغطة واحدة: يلتقط الألعاب (ملء شاشة، borderless، أو windowed بضغط GPU ≥ 30% مع تجاهل المتصفحات وDiscord)، يفعّل تنظيف Standby وتقليص الخلفية، يثبت عند Alt-Tab، ويستعيد إعداداتك السابقة عند الإطفاء.</sys:String>
+    <sys:String x:Key="Main_QuickAutoGameWaiting">تعزيز تلقائي: بانتظار تشغيل لعبة (ملء شاشة أو borderless أو GPU ≥ 30%)... اضغط للإطفاء واستعادة الإعدادات السابقة.</sys:String>
+    <sys:String x:Key="Main_QuickAutoGameActive">تعزيز تلقائي: نشط (تم التقاط اللعبة ويبقى ثابتاً عند Alt-Tab). اضغط للإطفاء واستعادة الإعدادات السابقة.</sys:String>
+    <sys:String x:Key="Tray_AutoGame">تعزيز تلقائي (Auto Boost)</sys:String>
     <sys:String x:Key="Main_QuickKeepAwake">منع النوم</sys:String>
     <sys:String x:Key="Main_QuickOverlay">التراكب</sys:String>
     <sys:String x:Key="Main_QuickGameReadyTooltip">تبديل وضع الاستعداد للعب</sys:String>

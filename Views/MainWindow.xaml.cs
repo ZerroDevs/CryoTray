@@ -557,6 +557,7 @@ namespace CryoTray.Views
             HardwareMonitorService.Instance.TelemetryUpdated += OnTelemetryUpdated;
             KeepAwakeService.Instance.StatusChanged += OnUtilityTimerChanged;
             GameReadyService.Instance.StateChanged += OnGameReadyStateChanged;
+            AutopilotService.AutoGameSuiteChanged += OnAutoGameSuiteChanged;
             DownloadTimerService.Instance.StatusChanged += OnDownloadTimerChanged;
             StartupDelayService.Instance.StatusChanged += OnCryoBootStatusChanged;
             if (System.Windows.Application.Current is App utilityApp)
@@ -632,6 +633,7 @@ namespace CryoTray.Views
             HardwareMonitorService.Instance.TelemetryUpdated -= OnTelemetryUpdated;
             KeepAwakeService.Instance.StatusChanged -= OnUtilityTimerChanged;
             GameReadyService.Instance.StateChanged -= OnGameReadyStateChanged;
+            AutopilotService.AutoGameSuiteChanged -= OnAutoGameSuiteChanged;
             DownloadTimerService.Instance.StatusChanged -= OnDownloadTimerChanged;
             StartupDelayService.Instance.StatusChanged -= OnCryoBootStatusChanged;
             if (System.Windows.Application.Current is App pauseApp)
@@ -2283,6 +2285,11 @@ namespace CryoTray.Views
         private void OnGameReadyStateChanged(bool _)
         {
             OnUtilityTimerChanged();
+        }
+
+        private void OnAutoGameSuiteChanged()
+        {
+            Dispatcher.BeginInvoke(RefreshQuickActions);
         }
 
         private void RefreshActiveUtilityBar(bool updateHeight)
@@ -5647,6 +5654,14 @@ namespace CryoTray.Views
             RefreshQuickActions();
         }
 
+        private void BtnQuickAutoGame_Click(object sender, RoutedEventArgs e)
+        {
+            AutopilotService.ToggleAutoGameSuite();
+            RefreshQuickActions();
+        }
+
+        private static bool IsAutoGameSuiteEnabled(AppSettings s) => s.AutoGameSuiteActive;
+
         private void BtnQuickKeepAwake_Click(object sender, RoutedEventArgs e)
         {
             if (KeepAwakeService.Instance.IsActive)
@@ -5674,6 +5689,7 @@ namespace CryoTray.Views
         private void RefreshQuickActions()
         {
             if (BtnQuickGameReady == null ||
+                BtnQuickAutoGame == null ||
                 BtnQuickKeepAwake == null ||
                 BtnQuickOverlay == null)
             {
@@ -5681,6 +5697,16 @@ namespace CryoTray.Views
             }
 
             BtnQuickGameReady.IsChecked = GameReadyService.Instance.IsActive;
+            bool autoGameOn = IsAutoGameSuiteEnabled(SettingsService.Instance.Current);
+            bool autoGameLatched = autoGameOn && AutopilotService.IsAutoGameLatched;
+            BtnQuickAutoGame.IsChecked = autoGameOn;
+            string baseLabel = LocalizationService.Get("Main_QuickAutoGame");
+            BtnQuickAutoGame.Content = autoGameLatched ? $"● {baseLabel}" : baseLabel;
+            BtnQuickAutoGame.ToolTip = autoGameLatched
+                ? LocalizationService.Get("Main_QuickAutoGameActive")
+                : (autoGameOn
+                    ? LocalizationService.Get("Main_QuickAutoGameWaiting")
+                    : LocalizationService.Get("Main_QuickAutoGameTooltip"));
             BtnQuickKeepAwake.IsChecked = KeepAwakeService.Instance.IsActive;
             BtnQuickOverlay.IsChecked =
                 (System.Windows.Application.Current as App)?.IsOverlayVisibleSnapshot ?? false;

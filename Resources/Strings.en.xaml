@@ -1348,6 +1348,11 @@ Cooling Mode on</sys:String>
     <sys:String x:Key="History_Exported">Exported {0} rows to {1}.</sys:String>
     <sys:String x:Key="History_ExportFailed">Export failed: {0}</sys:String>
     <sys:String x:Key="Main_QuickGameReady">Game Ready</sys:String>
+    <sys:String x:Key="Main_QuickAutoGame">Auto Boost</sys:String>
+    <sys:String x:Key="Main_QuickAutoGameTooltip">One-click Auto Boost: detects fullscreen, borderless, or windowed games (GPU ≥ 30%, ignoring browsers &amp; Discord), enables Standby Auto-Purge and background trim, stays latched across Alt-Tab, and restores previous settings when turned off.</sys:String>
+    <sys:String x:Key="Main_QuickAutoGameWaiting">Auto Boost: Waiting for a game (fullscreen, borderless, or windowed GPU ≥ 30%)... Click to turn off and restore previous settings.</sys:String>
+    <sys:String x:Key="Main_QuickAutoGameActive">Auto Boost: Active (game detected, stays latched across Alt-Tab). Click to turn off and restore previous settings.</sys:String>
+    <sys:String x:Key="Tray_AutoGame">Auto Boost</sys:String>
     <sys:String x:Key="Main_QuickKeepAwake">Keep Awake</sys:String>
     <sys:String x:Key="Main_QuickOverlay">Overlay</sys:String>
     <sys:String x:Key="Main_QuickGameReadyTooltip">Toggle Game Ready Mode</sys:String>

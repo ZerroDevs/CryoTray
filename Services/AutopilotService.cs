@@ -45,6 +45,63 @@ namespace CryoTray.Services
         private Timer? _timer;
         private int _polling;
         private bool _pausedByAutopilot;
+        private static bool _autoGameFullscreenLatched;
+        private static int _autoBoostGpuHighTicks;
+        public static bool IsAutoGameLatched => _autoGameFullscreenLatched;
+        public static event Action? AutoGameSuiteChanged;
+
+        private static readonly HashSet<string> IgnoredAutoBoostProcesses = new(StringComparer.OrdinalIgnoreCase)
+        {
+            "chrome", "msedge", "firefox", "brave", "opera", "operagx", "vivaldi", "arc",
+            "discord", "discordcanary", "discordptb", "telegram", "whatsapp", "slack", "teams",
+            "vlc", "mpv", "mpc-hc", "mpc-hc64", "potplayer", "potplayermini64", "spotify",
+            "obs64", "obs32", "streamlabs", "explorer", "dwm", "searchhost",
+            "startmenuexperiencehost", "shellexperiencehost", "applicationframehost",
+            "systemsettings", "taskmgr"
+        };
+
+        public static bool ToggleAutoGameSuite()
+        {
+            AppSettings s = SettingsService.Instance.Current;
+            bool enable = !s.AutoGameSuiteActive;
+            if (enable)
+            {
+                s.AutoGameSuiteBackup = new AutoGameSuiteSnapshot
+                {
+                    AutopilotEnabled = s.AutopilotEnabled,
+                    AutopilotPauseOnFullscreen = s.AutopilotPauseOnFullscreen,
+                    AutoStandbyPurgeEnabled = s.AutoStandbyPurgeEnabled,
+                    AllowAutoPurgeDuringGames = s.AllowAutoPurgeDuringGames,
+                    AutoBackgroundTrimDuringGamesEnabled = s.AutoBackgroundTrimDuringGamesEnabled
+                };
+                s.AutoGameSuiteActive = true;
+                s.AutopilotEnabled = true;
+                s.AutopilotPauseOnFullscreen = true;
+                s.AutoStandbyPurgeEnabled = true;
+                s.AllowAutoPurgeDuringGames = true;
+                s.AutoBackgroundTrimDuringGamesEnabled = true;
+                _autoBoostGpuHighTicks = 0;
+            }
+            else
+            {
+                s.AutoGameSuiteActive = false;
+                _autoGameFullscreenLatched = false;
+                _autoBoostGpuHighTicks = 0;
+                if (s.AutoGameSuiteBackup is AutoGameSuiteSnapshot prev)
+                {
+                    s.AutopilotEnabled = prev.AutopilotEnabled;
+                    s.AutopilotPauseOnFullscreen = prev.AutopilotPauseOnFullscreen;
+                    s.AutoStandbyPurgeEnabled = prev.AutoStandbyPurgeEnabled;
+                    s.AllowAutoPurgeDuringGames = prev.AllowAutoPurgeDuringGames;
+                    s.AutoBackgroundTrimDuringGamesEnabled = prev.AutoBackgroundTrimDuringGamesEnabled;
+                    s.AutoGameSuiteBackup = null;
+                }
+            }
+
+            SettingsService.Instance.Save();
+            AutoGameSuiteChanged?.Invoke();
+            return s.AutoGameSuiteActive;
+        }
         private bool _lastShouldPause;
         private bool _automationActive;
         private bool _previousWasCooling;
@@ -373,11 +430,55 @@ namespace CryoTray.Services
                 return target;
             }
 
+            if (!settings.AutoGameSuiteActive)
+            {
+                _autoGameFullscreenLatched = false;
+                _autoBoostGpuHighTicks = 0;
+            }
+
             if (settings.AutopilotPauseOnFullscreen &&
                 IsFullscreen3DOrBorderlessActive(processesByPid))
             {
+                if (settings.AutoGameSuiteActive && !_autoGameFullscreenLatched)
+                {
+                    _autoGameFullscreenLatched = true;
+                    AutoGameSuiteChanged?.Invoke();
+                }
+
                 return new AutomationTarget(
                     "", settings.PreferredGamingProfile, true);
+            }
+
+            if (settings.AutoGameSuiteActive && _autoGameFullscreenLatched)
+            {
+                return new AutomationTarget(
+                    "", settings.PreferredGamingProfile, true);
+            }
+
+            // Detect windowed games when Auto Boost is active: GPU >= 30% for 3 consecutive ticks,
+            // ignoring Windows shell, browsers, media players, and chat apps (e.g., Discord).
+            if (settings.AutoGameSuiteActive && !string.IsNullOrWhiteSpace(foreground))
+            {
+                string fgNorm = NormalizeProcessName(foreground);
+                bool ignored = ShellProcessNames.Contains(fgNorm) ||
+                               IgnoredAutoBoostProcesses.Contains(fgNorm) ||
+                               string.Equals(fgNorm, "cryotray", StringComparison.OrdinalIgnoreCase);
+                double gpuLoad = HardwareMonitorService.Instance.CurrentSnapshot.GpuLoad;
+                if (!ignored && double.IsFinite(gpuLoad) && gpuLoad >= 30.0)
+                {
+                    _autoBoostGpuHighTicks++;
+                    if (_autoBoostGpuHighTicks >= 3)
+                    {
+                        _autoGameFullscreenLatched = true;
+                        AutoGameSuiteChanged?.Invoke();
+                        return new AutomationTarget(
+                            "", settings.PreferredGamingProfile, true);
+                    }
+                }
+                else
+                {
+                    _autoBoostGpuHighTicks = 0;
+                }
             }
 
             return null;

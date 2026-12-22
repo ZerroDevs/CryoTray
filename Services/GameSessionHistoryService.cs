@@ -127,7 +127,7 @@ namespace CryoTray.Services
                     unsubscribe = true;
                 }
 
-                if (durationMinutes >= 0.5 || cleanupCount > 0)
+                if (durationMinutes >= 0.5)
                 {
                     record = new GameSessionRecord
                     {

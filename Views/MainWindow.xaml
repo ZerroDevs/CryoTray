@@ -1854,6 +1854,7 @@
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/>
                     </Grid.ColumnDefinitions>
                     <ToggleButton x:Name="BtnQuickGameReady"
                                   Grid.Column="0"
@@ -1862,15 +1863,22 @@
                                   ToolTip="{DynamicResource Main_QuickGameReadyTooltip}"
                                   AutomationProperties.Name="{DynamicResource Main_QuickGameReady}"
                                   Click="BtnQuickGameReady_Click"/>
-                    <ToggleButton x:Name="BtnQuickKeepAwake"
+                    <ToggleButton x:Name="BtnQuickAutoGame"
                                   Grid.Column="1"
+                                  Style="{StaticResource QuickActionToggleStyle}"
+                                  Content="{DynamicResource Main_QuickAutoGame}"
+                                  ToolTip="{DynamicResource Main_QuickAutoGameTooltip}"
+                                  AutomationProperties.Name="{DynamicResource Main_QuickAutoGame}"
+                                  Click="BtnQuickAutoGame_Click"/>
+                    <ToggleButton x:Name="BtnQuickKeepAwake"
+                                  Grid.Column="2"
                                   Style="{StaticResource QuickActionToggleStyle}"
                                   Content="{DynamicResource Main_QuickKeepAwake}"
                                   ToolTip="{DynamicResource Main_QuickKeepAwakeTooltip}"
                                   AutomationProperties.Name="{DynamicResource Main_QuickKeepAwake}"
                                   Click="BtnQuickKeepAwake_Click"/>
                     <ToggleButton x:Name="BtnQuickOverlay"
-                                  Grid.Column="2"
+                                  Grid.Column="3"
                                   Style="{StaticResource QuickActionToggleStyle}"
                                   Margin="0"
                                   Content="{DynamicResource Main_QuickOverlay}"
@@ -2668,18 +2676,6 @@
                                                    FontSize="10.5"
                                                    VerticalAlignment="Center"/>
                                     </Button>
-                                    <Border x:Name="BdrBottleneckPill"
-                                            CornerRadius="4"
-                                            Padding="5,1"
-                                            Margin="6,0,0,0"
-                                            BorderThickness="1"
-                                            VerticalAlignment="Center"
-                                            Visibility="Collapsed">
-                                        <TextBlock x:Name="TxtBottleneckPill"
-                                                   FontSize="9.5"
-                                                   FontWeight="SemiBold"
-                                                   VerticalAlignment="Center"/>
-                                    </Border>
                                 </StackPanel>
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,1,0,0">
                                     <TextBlock x:Name="TxtGpuTemp"
@@ -2749,6 +2745,20 @@
                             </Grid>
                         </Border>
                     </Grid>
+
+                    <!-- Live Bottleneck pill placed on its own row so it never overlaps GPU vendor or chart -->
+                    <Border x:Name="BdrBottleneckPill"
+                            CornerRadius="4"
+                            Padding="7,2"
+                            Margin="36,-2,0,4"
+                            BorderThickness="1"
+                            HorizontalAlignment="Left"
+                            Visibility="Collapsed">
+                        <TextBlock x:Name="TxtBottleneckPill"
+                                   FontSize="10"
+                                   FontWeight="SemiBold"
+                                   VerticalAlignment="Center"/>
+                    </Border>
 
                     <!-- GPU health details, visible only when a View-tab readout is enabled. -->
                     <Grid x:Name="GpuHealthRow" Height="26" Visibility="Collapsed" Margin="36,0,0,0">
