@@ -960,6 +960,7 @@ Cooling Mode on</sys:String>
     <sys:String x:Key="Settings_AutoPurgeFreeThreshold">Trigger only when Free RAM falls below</sys:String>
     <sys:String x:Key="Settings_AutoPurgeStandbyThreshold">Trigger only when Standby cache exceeds</sys:String>
     <sys:String x:Key="Settings_AutoPurgeCooldown">Minimum cooldown between attempts</sys:String>
+    <sys:String x:Key="Settings_AutoPurgeGamingTip">Tip for gaming: Free RAM 768–1024 MB · Cooldown 10 min for fewer mid-game stalls.</sys:String>
     <sys:String x:Key="Settings_AutoPurgeMinShort">{0} min</sys:String>
     <sys:String x:Key="Settings_AutoPurgeStatusDisabled">Disabled</sys:String>
     <sys:String x:Key="Settings_AutoPurgeStatusWatching">Watching · Free {0} · Standby {1}</sys:String>
@@ -982,6 +983,7 @@ Cooling Mode on</sys:String>
     <sys:String x:Key="History_ScorecardExportFailed">Export failed: {0}</sys:String>
     <sys:String x:Key="History_ScorecardSub">{0} min · {1} cleanups · {2}</sys:String>
     <sys:String x:Key="History_ScorecardRamFreed">RAM Freed</sys:String>
+    <sys:String x:Key="History_ScorecardRamFreedTip">Cumulative net free RAM reclaimed across all cleanup passes during this session (Windows refills Standby cache over time).</sys:String>
     <sys:String x:Key="History_ScorecardMinFree">Min Free RAM</sys:String>
     <sys:String x:Key="History_ScorecardCpu">CPU Avg / Peak</sys:String>
     <sys:String x:Key="History_ScorecardGpu">GPU Avg / Peak</sys:String>

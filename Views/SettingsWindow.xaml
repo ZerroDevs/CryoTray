@@ -2265,6 +2265,11 @@
                                             AutomationProperties.Name="{DynamicResource Settings_AutoPurgeCooldown}"/>
                                     <TextBlock Grid.Column="1" x:Name="TxtAutoPurgeCooldown" Text="5 min" Foreground="{DynamicResource AccentTextBrush}" FontWeight="Bold" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="11.5" FlowDirection="LeftToRight"/>
                                 </Grid>
+                                <TextBlock Text="{DynamicResource Settings_AutoPurgeGamingTip}"
+                                           Foreground="{DynamicResource TextTertiaryBrush}"
+                                           FontSize="10.5"
+                                           TextWrapping="Wrap"
+                                           Margin="0,4,0,0"/>
                             </StackPanel>
 
                             <Border Background="{DynamicResource PanelAltBackgroundBrush}"

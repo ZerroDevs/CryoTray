@@ -1037,6 +1037,10 @@ namespace CryoTray.Views
             {
                 height += GpuRow.Height;
             }
+            if (BdrBottleneckPill != null && BdrBottleneckPill.Visibility == Visibility.Visible)
+            {
+                height += 24;
+            }
             if (GpuHealthRow.Visibility == Visibility.Visible)
             {
                 height += GpuHealthRow.Height;
@@ -2179,6 +2183,7 @@ namespace CryoTray.Views
 
             if (BdrBottleneckPill != null && TxtBottleneckPill != null)
             {
+                Visibility prevVis = BdrBottleneckPill.Visibility;
                 var bottleneck = BottleneckDetector.Classify(snapshot);
                 if (bottleneck.Kind == BottleneckKind.None)
                 {
@@ -2196,6 +2201,11 @@ namespace CryoTray.Views
                         ? new SolidColorBrush(Color.FromArgb(0x24, 0xF5, 0x9E, 0x0B))
                         : new SolidColorBrush(Color.FromArgb(0x1F, 0x38, 0xBD, 0xF8));
                     BdrBottleneckPill.Visibility = Visibility.Visible;
+                }
+
+                if (BdrBottleneckPill.Visibility != prevVis)
+                {
+                    UpdateWindowHeight();
                 }
             }
         }

@@ -960,6 +960,7 @@ https://github.com/ZerroDevs/CryoTray</sys:String>
     <sys:String x:Key="Settings_AutoPurgeFreeThreshold">فعّل فقط عندما تنخفض الرام الحرة تحت</sys:String>
     <sys:String x:Key="Settings_AutoPurgeStandbyThreshold">فعّل فقط عندما يتجاوز كاش Standby</sys:String>
     <sys:String x:Key="Settings_AutoPurgeCooldown">فترة التهدئة الدنيا بين المحاولات</sys:String>
+    <sys:String x:Key="Settings_AutoPurgeGamingTip">نصيحة للألعاب: Free RAM من 768 إلى 1024 MB · فترة الانتظار 10 دقائق لتقليل التقطيع.</sys:String>
     <sys:String x:Key="Settings_AutoPurgeMinShort">{0} دقيقة</sys:String>
     <sys:String x:Key="Settings_AutoPurgeStatusDisabled">معطّل</sys:String>
     <sys:String x:Key="Settings_AutoPurgeStatusWatching">بانتظار الشرط · الحرة {0} · Standby {1}</sys:String>
@@ -982,6 +983,7 @@ https://github.com/ZerroDevs/CryoTray</sys:String>
     <sys:String x:Key="History_ScorecardExportFailed">فشل التصدير: {0}</sys:String>
     <sys:String x:Key="History_ScorecardSub">{0} دقيقة · {1} تنظيفات · {2}</sys:String>
     <sys:String x:Key="History_ScorecardRamFreed">الرام المحرّرة</sys:String>
+    <sys:String x:Key="History_ScorecardRamFreedTip">مجموع الرام الحرة المسترجَعة تراكمياً عبر كل عمليات التنظيف خلال الجلسة (لأن Windows يعيد ملء Standby cache مع الوقت).</sys:String>
     <sys:String x:Key="History_ScorecardMinFree">أقل رام فاضية</sys:String>
     <sys:String x:Key="History_ScorecardCpu">المعالج (متوسط / أعلى)</sys:String>
     <sys:String x:Key="History_ScorecardGpu">البطاقة (متوسط / أعلى)</sys:String>

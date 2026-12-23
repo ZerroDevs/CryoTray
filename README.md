@@ -59,6 +59,20 @@ CryoTray does not control fans or voltages. Cooling Mode changes Windows process
 | Network use | GitHub Releases update checks and downloads only |
 | License | Apache License 2.0 |
 
+## What's New in v0.0.123
+- **Dynamic Window Sizing & Arabic UI Polish**:
+  - Fixed the vertical scrollbar appearing when the **Live Bottleneck** pill (`CPU Bound`, `GPU Bound`, `RAM Paging`, `VRAM Full`) is displayed.
+  - Widened the **Cooling Mode** toggle pill so the Arabic `إيقاف` label fits cleanly without clipping.
+- **Slow-Purge Backoff & Clearer Gaming Hints**:
+  - Automatic `AutoPurge` backoff: if a standby purge takes `>= 1500 ms`, the next cooldown is doubled (up to `+10 min`) and tagged with `Backoff +Xm` in `activity.jsonl`.
+  - Added a cumulative **RAM Freed** tooltip on the **Post-Game Scorecard** and a concise gaming tip in **Settings > Memory** (`Free RAM 768–1024 MB · Cooldown 10 min`).
+
+### Earlier Highlights (`v0.0.119 – v0.0.122`)
+- **One-Click Auto Boost (`v0.0.122`)**: Quick Actions & System Tray toggle with instant two-way sync, **Snapshot & Restore** (persists your previous 5 settings), **Alt-Tab latch**, live `● Auto Boost` status indicator, and windowed game auto-detection (`GPU ≥ 30%`, ignoring browsers & Discord).
+- **Selectable Scorecard Session Picker (`v0.0.121`)**: Pick any saved session for **Copy / Copy PNG / Export PNG** in **History and trends**, plus configurable **Keep sessions** limit (`5–200`, default `10`).
+- **Opt-In Zero-SSD Live Temp Sharing (`v0.0.120`)**: Share real-time CPU/GPU temp via **Shared Memory** (16 bytes in RAM, **0 SSD writes**, Recommended) or compact `~15B` JSON (`±2°C`, `60s` heartbeat).
+- **Dynamic What's New Banner (`v0.0.119–v0.0.120`)**: Loaded directly from embedded `release-notes`, with optional Arabic `## AR` support, sub-bullet fallback, and a direct **Full notes** link.
+
 ## What's New in v0.0.118
 
 - **Low-Stutter Gaming Purge & Anti-Double-Punch Engine**:

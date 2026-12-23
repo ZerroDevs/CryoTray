@@ -1812,7 +1812,7 @@
                                 </ControlTemplate>
                             </Button.Template>
                             <Border x:Name="TogglePillBorder"
-                                    Width="48" Height="24"
+                                    Width="56" Height="24"
                                     CornerRadius="12"
                                     Background="{DynamicResource ToggleOffTrackBrush}"
                                     Padding="2">

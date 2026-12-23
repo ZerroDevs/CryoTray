@@ -136,7 +136,9 @@ namespace CryoTray.Services
         private int _evaluating;
         private bool _started;
         private bool _disposed;
+        private const long SlowPurgeThresholdMs = 1500;
         private DateTime? _lastAttemptUtc;
+        private int _slowPurgeExtraCooldownMinutes;
         private ulong _lastFreedBytes;
         private bool _lastSucceeded;
         private int _lastNtStatus;
@@ -798,11 +800,15 @@ namespace CryoTray.Services
                 int cooldown = Math.Clamp(settings.AutoPurgeCooldownMinutes, 1, 60);
                 DateTime? lastAttempt;
                 DateTime? lastBgTrim;
+                int extraCooldown;
                 lock (_statusSync)
                 {
                     lastAttempt = _lastAttemptUtc;
                     lastBgTrim = _lastBgTrimUtc;
+                    extraCooldown = _slowPurgeExtraCooldownMinutes;
                 }
+
+                int effectiveCooldown = Math.Clamp(cooldown + extraCooldown, 1, 60);
 
                 if (lastBgTrim.HasValue && now - lastBgTrim.Value < PostTrimPurgeGap)
                 {
@@ -819,7 +825,7 @@ namespace CryoTray.Services
                     standbyThresholdMb,
                     now,
                     lastAttempt,
-                    cooldown);
+                    effectiveCooldown);
 
                 if (!shouldRunPurge)
                 {
@@ -842,6 +848,15 @@ namespace CryoTray.Services
                     clearStandby: true);
                 purgeSw.Stop();
                 long purgeExecMs = purgeSw.ElapsedMilliseconds;
+                int appliedBackoffMin = purgeExecMs >= SlowPurgeThresholdMs
+                    ? Math.Min(cooldown, 10)
+                    : 0;
+                lock (_statusSync)
+                {
+                    // Slow-Purge Backoff: if a purge took >= 1.5s, double the next cooldown (up to +10m)
+                    // to avoid repeated mid-game stalls.
+                    _slowPurgeExtraCooldownMinutes = appliedBackoffMin;
+                }
 
                 ulong netFreeGained = 0;
                 ulong standbyDelta = 0;
@@ -883,9 +898,10 @@ namespace CryoTray.Services
                 {
                     string netText = MemoryTelemetryService.FormatBytes(netFreeGained);
                     string standbyText = MemoryTelemetryService.FormatBytes(standbyDelta);
+                    string backoffTag = appliedBackoffMin > 0 ? $" · Backoff +{appliedBackoffMin}m" : "";
                     string detail = before.FreeBytes > 0 && afterFreeBytes > 0
-                        ? $"Net +{netText} (Free {MemoryTelemetryService.FormatBytes(before.FreeBytes)} -> {MemoryTelemetryService.FormatBytes(afterFreeBytes)}, Standby -{standbyText}) · {purgeExecMs} ms"
-                        : $"Net +{netText} (Standby -{standbyText}) · {purgeExecMs} ms";
+                        ? $"Net +{netText} (Free {MemoryTelemetryService.FormatBytes(before.FreeBytes)} -> {MemoryTelemetryService.FormatBytes(afterFreeBytes)}, Standby -{standbyText}) · {purgeExecMs} ms{backoffTag}"
+                        : $"Net +{netText} (Standby -{standbyText}) · {purgeExecMs} ms{backoffTag}";
                     ActivityLogService.Instance.RecordDetail(
                         ActivitySeverity.Info,
                         "memory",
