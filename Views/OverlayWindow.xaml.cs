@@ -537,15 +537,20 @@ namespace CryoTray.Views
 
         private void OnThemeChanged(object? sender, EventArgs e)
         {
-            if (!IsLoaded || Dispatcher.HasShutdownStarted) return;
-            Dispatcher.BeginInvoke(new Action(() => ApplySurfaceOpacity(SettingsService.Instance.Current)));
+            if (Dispatcher.HasShutdownStarted || Dispatcher.HasShutdownFinished) return;
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (!IsLoaded) return;
+                ApplySurfaceOpacity(SettingsService.Instance.Current);
+            }));
         }
 
         private void OnSettingsChanged()
         {
-            if (!IsLoaded || Dispatcher.HasShutdownStarted) return;
+            if (Dispatcher.HasShutdownStarted || Dispatcher.HasShutdownFinished) return;
             Dispatcher.BeginInvoke(new Action(() =>
             {
+                if (!IsLoaded) return;
                 var s = SettingsService.Instance.Current;
                 ApplyClickThrough(s.OverlayClickThrough);
                 ApplyStyleAndVisibility(s);
@@ -556,9 +561,10 @@ namespace CryoTray.Views
 
         private void OnLanguageChanged()
         {
-            if (!IsLoaded || Dispatcher.HasShutdownStarted) return;
+            if (Dispatcher.HasShutdownStarted || Dispatcher.HasShutdownFinished) return;
             Dispatcher.BeginInvoke(new Action(() =>
             {
+                if (!IsLoaded) return;
                 LocalizationService.Instance.ApplyWindow(this);
                 UpdateTelemetry(HardwareMonitorService.Instance.CurrentSnapshot);
             }));
