@@ -1905,10 +1905,10 @@
                     Padding="22,5,18,5">
                 <Grid>
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition x:Name="ColQuickGameReady" Width="*"/>
+                        <ColumnDefinition x:Name="ColQuickAutoGame" Width="*"/>
+                        <ColumnDefinition x:Name="ColQuickKeepAwake" Width="*"/>
+                        <ColumnDefinition x:Name="ColQuickOverlay" Width="*"/>
                     </Grid.ColumnDefinitions>
                     <ToggleButton x:Name="BtnQuickGameReady"
                                   Grid.Column="0"
@@ -2875,7 +2875,8 @@
                                 Cursor="Hand"
                                 Padding="4"
                                 AutomationProperties.Name="{DynamicResource Main_ManageOverlayAutomation}">
-                            <TextBlock Text="{DynamicResource Common_Manage}"
+                            <TextBlock x:Name="TxtOverlayRowAction"
+                                       Text="{DynamicResource Overlay_ActionShow}"
                                        Foreground="{DynamicResource TextTitleBrush}"
                                        FontWeight="SemiBold"
                                        FontSize="12.5"/>

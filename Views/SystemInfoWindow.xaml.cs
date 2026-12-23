@@ -298,19 +298,20 @@ namespace CryoTray.Views
             _fanHealthRows.Clear();
             int rowIndex = 0;
 
-            void AddRow(string label, string value, string? subtitle = null, bool isUptime = false, string? detail = null, bool isLoadingValue = false)
+            void AddRow(string label, string value, string? subtitle = null, bool isUptime = false, string? detail = null, bool isLoadingValue = false, string? toolTip = null)
             {
                 bool isAlternate = (rowIndex % 2 == 1);
                 var border = new Border
                 {
                     Background = isAlternate ? ThemeService.GetBrush("AlternateRowBrush") : Brushes.Transparent,
                     CornerRadius = new CornerRadius(0),
-                    Padding = new Thickness(12, 8, 12, 8),
-                    Margin = new Thickness(0, 0, 0, 0)
+                    Padding = new Thickness(12, 6, 12, 6),
+                    Margin = new Thickness(0, 0, 0, 0),
+                    ToolTip = string.IsNullOrWhiteSpace(toolTip) ? null : toolTip
                 };
 
                 var grid = new Grid();
-                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(160) });
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(142) });
                 grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
                 // Label
@@ -455,7 +456,8 @@ namespace CryoTray.Views
                         string.IsNullOrWhiteSpace(diag.PciIds)
                             ? LocalizationService.Get("Common_NotReported")
                             : diag.PciIds,
-                        string.IsNullOrWhiteSpace(diag.PnpDeviceId) ? null : diag.PnpDeviceId);
+                        subtitle: null,
+                        toolTip: string.IsNullOrWhiteSpace(diag.PnpDeviceId) ? null : diag.PnpDeviceId);
                     AddRow(
                         LocalizationService.Get("System_GpuTdr"),
                         diag.TdrCount.HasValue
@@ -521,9 +523,13 @@ namespace CryoTray.Views
             AddRow(LocalizationService.Get("System_GraphicsCard"), _data.GraphicsCard);
             AddGpuDiagnosticsRows();
 
-            foreach (var d in _data.StorageDevices)
+            if (_data.StorageDevices.Count > 0)
             {
-                AddRow(d.Header, d.Title, d.Subtitle, false, d.FreeSpace);
+                AddSectionHeader(LocalizationService.Get("Settings_TabDisk"));
+                foreach (var d in _data.StorageDevices)
+                {
+                    AddRow(d.Header, d.Title, d.Subtitle, false, d.FreeSpace);
+                }
             }
 
             bool isOsLoading = _isDataLoading && string.Equals(_data.OperatingSystem, LocalizationService.Get("System_LoadingHardware"), StringComparison.Ordinal);
@@ -639,16 +645,36 @@ namespace CryoTray.Views
             _fanHealthTestButton = new Button
             {
                 Content = LocalizationService.Get("System_TestFanAlert"),
-                Background = Brushes.Transparent,
-                BorderThickness = new Thickness(0),
                 Foreground = ThemeService.GetBrush("AccentTextBrush"),
                 Cursor = Cursors.Hand,
                 HorizontalAlignment = HorizontalAlignment.Left,
-                Padding = new Thickness(12, 4, 12, 10),
-                FontSize = 12.5,
+                Margin = new Thickness(12, 6, 12, 10),
+                Padding = new Thickness(12, 5, 12, 5),
+                FontSize = 12,
+                FontWeight = FontWeights.SemiBold,
                 IsEnabled = !SettingsService.Instance.Current.DisableAllNotifications,
                 Visibility = _fanHealthExpanded ? Visibility.Visible : Visibility.Collapsed
             };
+            var testBtnBorder = new FrameworkElementFactory(typeof(Border));
+            testBtnBorder.Name = "BtnSurface";
+            testBtnBorder.SetValue(Border.BackgroundProperty, ThemeService.GetBrush("CardBackgroundBrush"));
+            testBtnBorder.SetValue(Border.BorderBrushProperty, ThemeService.GetBrush("BorderStrongBrush"));
+            testBtnBorder.SetValue(Border.BorderThicknessProperty, new Thickness(1));
+            testBtnBorder.SetValue(Border.CornerRadiusProperty, new CornerRadius(5));
+            testBtnBorder.SetValue(Border.PaddingProperty, new TemplateBindingExtension(Control.PaddingProperty));
+            var testBtnContent = new FrameworkElementFactory(typeof(ContentPresenter));
+            testBtnContent.SetValue(FrameworkElement.HorizontalAlignmentProperty, HorizontalAlignment.Center);
+            testBtnContent.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
+            testBtnBorder.AppendChild(testBtnContent);
+            var testBtnTemplate = new ControlTemplate(typeof(Button)) { VisualTree = testBtnBorder };
+            var hoverTrigger = new Trigger { Property = UIElement.IsMouseOverProperty, Value = true };
+            hoverTrigger.Setters.Add(new Setter(Border.BackgroundProperty, ThemeService.GetBrush("HoverBackgroundBrush"), "BtnSurface"));
+            hoverTrigger.Setters.Add(new Setter(Border.BorderBrushProperty, ThemeService.GetBrush("AccentBrush"), "BtnSurface"));
+            testBtnTemplate.Triggers.Add(hoverTrigger);
+            var disabledTrigger = new Trigger { Property = UIElement.IsEnabledProperty, Value = false };
+            disabledTrigger.Setters.Add(new Setter(UIElement.OpacityProperty, 0.45));
+            testBtnTemplate.Triggers.Add(disabledTrigger);
+            _fanHealthTestButton.Template = testBtnTemplate;
             AutomationProperties.SetAutomationId(_fanHealthTestButton, "FanHealthTestButton");
             _fanHealthTestButton.Click += BtnTestFanNotification_Click;
             InfoContainer.Children.Add(_fanHealthTestButton);

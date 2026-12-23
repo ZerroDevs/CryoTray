@@ -208,11 +208,54 @@
                        TextTrimming="CharacterEllipsis"/>
         </Border>
 
-        <!-- Scrollable Key-Value List -->
+        <!-- Scrollable Key-Value List (slim dark scrollbar matching Settings) -->
         <ScrollViewer x:Name="InfoScrollViewer"
                       Grid.Row="2"
-                      VerticalScrollBarVisibility="Auto">
-            <StackPanel x:Name="InfoContainer" Margin="12,8,12,8">
+                      VerticalScrollBarVisibility="Auto"
+                      Padding="0,0,2,0">
+            <ScrollViewer.Resources>
+                <Style TargetType="ScrollBar">
+                    <Setter Property="Width" Value="8"/>
+                    <Setter Property="MinWidth" Value="8"/>
+                    <Setter Property="Margin" Value="2,0,2,0"/>
+                    <Setter Property="Background" Value="Transparent"/>
+                    <Setter Property="Template">
+                        <Setter.Value>
+                            <ControlTemplate TargetType="ScrollBar">
+                                <Grid Background="Transparent">
+                                    <Track x:Name="PART_Track" IsDirectionReversed="True">
+                                        <Track.DecreaseRepeatButton>
+                                            <RepeatButton Command="ScrollBar.PageUpCommand" Focusable="False" Opacity="0"/>
+                                        </Track.DecreaseRepeatButton>
+                                        <Track.Thumb>
+                                            <Thumb MinHeight="24" Cursor="Hand">
+                                                <Thumb.Template>
+                                                    <ControlTemplate TargetType="Thumb">
+                                                        <Border x:Name="ThumbSurface"
+                                                                Width="6"
+                                                                Background="{DynamicResource TextMutedBrush}"
+                                                                CornerRadius="3"
+                                                                HorizontalAlignment="Center"/>
+                                                        <ControlTemplate.Triggers>
+                                                            <Trigger Property="IsDragging" Value="True">
+                                                                <Setter TargetName="ThumbSurface" Property="Background" Value="{DynamicResource AccentBrush}"/>
+                                                            </Trigger>
+                                                        </ControlTemplate.Triggers>
+                                                    </ControlTemplate>
+                                                </Thumb.Template>
+                                            </Thumb>
+                                        </Track.Thumb>
+                                        <Track.IncreaseRepeatButton>
+                                            <RepeatButton Command="ScrollBar.PageDownCommand" Focusable="False" Opacity="0"/>
+                                        </Track.IncreaseRepeatButton>
+                                    </Track>
+                                </Grid>
+                            </ControlTemplate>
+                        </Setter.Value>
+                    </Setter>
+                </Style>
+            </ScrollViewer.Resources>
+            <StackPanel x:Name="InfoContainer" Margin="12,8,8,8">
             </StackPanel>
         </ScrollViewer>
     </Grid>

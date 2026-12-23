@@ -13,6 +13,7 @@ namespace CryoTray.Services
 
         public const int CoolingHotkeyId = 9001;
         public const int RamOptimizeHotkeyId = 9002;
+        public const int OverlayHotkeyId = 9003;
         private IntPtr _hWnd = IntPtr.Zero;
         private IntPtr _ownedHwnd = IntPtr.Zero;
         private IntPtr _hInstance = IntPtr.Zero;
@@ -21,9 +22,11 @@ namespace CryoTray.Services
         private Action<int>? _hotkeyCallback;
         private bool _isRegistered;
         private bool _isRamRegistered;
+        private bool _isOverlayRegistered;
 
         public bool IsRegistered => _isRegistered;
         public bool IsRamHotkeyRegistered => _isRamRegistered;
+        public bool IsOverlayHotkeyRegistered => _isOverlayRegistered;
 
         internal IntPtr EnsureMessageWindow(Action<int> onHotkey)
         {
@@ -64,6 +67,7 @@ namespace CryoTray.Services
         {
             Unregister();
             UnregisterRamHotkey();
+            UnregisterOverlayHotkey();
             _hotkeyCallback = null;
 
             if (_ownedHwnd != IntPtr.Zero)
@@ -108,6 +112,14 @@ namespace CryoTray.Services
             return _isRamRegistered;
         }
 
+        public bool RegisterOverlayHotkey(IntPtr hWnd, string modifiers, string key)
+        {
+            UnregisterOverlayHotkey();
+            _hWnd = hWnd;
+            _isOverlayRegistered = RegisterInternal(hWnd, OverlayHotkeyId, modifiers, key);
+            return _isOverlayRegistered;
+        }
+
         private static bool RegisterInternal(IntPtr hWnd, int hotkeyId, string modifiers, string key)
         {
             if (hWnd == IntPtr.Zero) return false;
@@ -147,6 +159,15 @@ namespace CryoTray.Services
             {
                 NativeMethods.UnregisterHotKey(_hWnd, RamOptimizeHotkeyId);
                 _isRamRegistered = false;
+            }
+        }
+
+        public void UnregisterOverlayHotkey()
+        {
+            if (_isOverlayRegistered && _hWnd != IntPtr.Zero)
+            {
+                NativeMethods.UnregisterHotKey(_hWnd, OverlayHotkeyId);
+                _isOverlayRegistered = false;
             }
         }
 

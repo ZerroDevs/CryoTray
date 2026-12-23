@@ -735,21 +735,16 @@ namespace CryoTray.Views
                     ? Visibility.Visible
                     : Visibility.Collapsed;
                 RamSeparator.Visibility = RamRow.Visibility;
-                OverlayRow.Visibility = s.ShowOverlayRow
-                    ? Visibility.Visible
-                    : Visibility.Collapsed;
-                AutopilotRow.Visibility = s.ShowAutopilotRow
-                    ? Visibility.Visible
-                    : Visibility.Collapsed;
-                RefreshAutopilotStatus();
-                AutopilotSeparator.Visibility = s.ShowOverlayRow && s.ShowAutopilotRow
-                    ? Visibility.Visible
-                    : Visibility.Collapsed;
+                OverlayRow.Visibility = Visibility.Collapsed;
+                ReflowQuickActions(s);
+                AutopilotRow.Visibility = Visibility.Collapsed;
+                AutopilotSeparator.Visibility = Visibility.Collapsed;
 
                 bool isFahrenheit = s.TemperatureUnit == "Fahrenheit";
                 string unit = isFahrenheit ? "°F" : "°C";
                 RenderSsdRows(HardwareMonitorService.Instance.CurrentSnapshot.StorageDrives, isFahrenheit, unit);
                 RefreshActiveUtilityBar(updateHeight: false);
+                UpdateOverlayRowActionText();
                 RefreshQuickActions();
                 RefreshLayoutMenuChecks();
                 UpdateWindowHeight();
@@ -807,6 +802,7 @@ namespace CryoTray.Views
             if (Dispatcher.CheckAccess())
             {
                 RefreshQuickActions();
+                UpdateOverlayRowActionText();
                 return;
             }
 
@@ -815,8 +811,53 @@ namespace CryoTray.Views
                 if (!_isClosing)
                 {
                     RefreshQuickActions();
+                    UpdateOverlayRowActionText();
                 }
             }));
+        }
+
+        private void UpdateOverlayRowActionText()
+        {
+            if (TxtOverlayRowAction == null) return;
+            bool visible = SettingsService.Instance.Current.OverlayEnabled;
+            TxtOverlayRowAction.Text = LocalizationService.Get(visible ? "Overlay_ActionHide" : "Overlay_ActionShow");
+        }
+
+        private void ReflowQuickActions(AppSettings s)
+        {
+            if (BtnQuickGameReady == null || BtnQuickAutoGame == null || BtnQuickKeepAwake == null || BtnQuickOverlay == null)
+            {
+                return;
+            }
+
+            (System.Windows.Controls.Primitives.ToggleButton btn, ColumnDefinition col, bool visible)[] items =
+            {
+                (BtnQuickGameReady, ColQuickGameReady, s.ShowQuickGameReady),
+                (BtnQuickAutoGame, ColQuickAutoGame, s.ShowQuickAutoBoost),
+                (BtnQuickKeepAwake, ColQuickKeepAwake, s.ShowQuickKeepAwake),
+                (BtnQuickOverlay, ColQuickOverlay, s.ShowOverlayRow)
+            };
+
+            int lastVisibleIdx = -1;
+            for (int i = 0; i < items.Length; i++)
+            {
+                items[i].btn.Visibility = items[i].visible ? Visibility.Visible : Visibility.Collapsed;
+                items[i].col.Width = items[i].visible ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
+                if (items[i].visible) lastVisibleIdx = i;
+            }
+
+            for (int i = 0; i < items.Length; i++)
+            {
+                if (!items[i].visible) continue;
+                items[i].btn.Margin = i == lastVisibleIdx ? new Thickness(0) : new Thickness(0, 0, 6, 0);
+            }
+
+            if (QuickActionsRow != null)
+            {
+                QuickActionsRow.Visibility = (s.ShowQuickActionsRow && lastVisibleIdx >= 0)
+                    ? Visibility.Visible
+                    : Visibility.Collapsed;
+            }
         }
 
         private void RefreshAutopilotStatus()
@@ -6710,7 +6751,8 @@ namespace CryoTray.Views
                 ? Visibility.Visible
                 : Visibility.Collapsed;
             CoolingRowDefinition.Height = new GridLength(settings.ShowCoolingModeRow ? 64 : 0);
-            QuickActionsRow.Visibility = settings.ShowQuickActionsRow
+            bool hasAnyQuickAction = settings.ShowQuickGameReady || settings.ShowQuickAutoBoost || settings.ShowQuickKeepAwake || settings.ShowOverlayRow;
+            QuickActionsRow.Visibility = (settings.ShowQuickActionsRow && hasAnyQuickAction)
                 ? Visibility.Visible
                 : Visibility.Collapsed;
 

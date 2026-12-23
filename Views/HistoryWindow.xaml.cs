@@ -511,31 +511,95 @@ namespace CryoTray.Views
             var win = new Window
             {
                 Title = $"{a.GameName} vs {b.GameName}",
-                Width = 460,
-                Height = 320,
+                Width = 456,
+                SizeToContent = SizeToContent.Height,
                 WindowStartupLocation = WindowStartupLocation.CenterOwner,
                 Owner = this,
+                WindowStyle = WindowStyle.None,
+                AllowsTransparency = true,
                 ResizeMode = ResizeMode.NoResize,
-                Background = ThemeService.GetBrush("WindowBackgroundBrush"),
+                Background = Brushes.Transparent,
                 Foreground = ThemeService.GetBrush("TextPrimaryBrush")
             };
 
-            var stack = new StackPanel { Margin = new Thickness(18) };
+            var shell = new Border
+            {
+                Background = ThemeService.GetBrush("WindowBackgroundBrush"),
+                BorderBrush = ThemeService.GetBrush("WindowBorderBrush"),
+                BorderThickness = new Thickness(1.2),
+                CornerRadius = new CornerRadius(10),
+                Padding = new Thickness(20, 18, 20, 16)
+            };
+            shell.MouseLeftButtonDown += (_, me) =>
+            {
+                if (me.ButtonState == System.Windows.Input.MouseButtonState.Pressed)
+                {
+                    try { win.DragMove(); } catch { }
+                }
+            };
+
+            var stack = new StackPanel();
             stack.Children.Add(new TextBlock
             {
-                Text = $"A: {a.GameName} ({a.DurationMinutes:0.0} min)  vs  B: {b.GameName} ({b.DurationMinutes:0.0} min)",
-                FontSize = 13,
-                FontWeight = FontWeights.SemiBold,
-                Foreground = ThemeService.GetBrush("TextPrimaryBrush"),
-                Margin = new Thickness(0, 0, 0, 12)
+                Text = $"{a.GameName} vs {b.GameName}",
+                FontSize = 17,
+                FontWeight = FontWeights.Bold,
+                Foreground = ThemeService.GetBrush("TextPrimaryBrush")
+            });
+            stack.Children.Add(new TextBlock
+            {
+                Text = $"A: {a.GameName} ({a.DurationMinutes:0.0} min)  ·  B: {b.GameName} ({b.DurationMinutes:0.0} min)",
+                FontSize = 12,
+                Foreground = ThemeService.GetBrush("TextSecondaryBrush"),
+                Margin = new Thickness(0, 3, 0, 14)
             });
 
+            var tableCard = new Border
+            {
+                Background = ThemeService.GetBrush("PanelBackgroundBrush"),
+                BorderBrush = ThemeService.GetBrush("BorderBrush"),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(7),
+                Padding = new Thickness(12, 8, 12, 8)
+            };
+            var tableStack = new StackPanel();
+            tableCard.Child = tableStack;
+
+            var hdr = new Grid { Margin = new Thickness(0, 0, 0, 6) };
+            hdr.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(136) });
+            hdr.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(92) });
+            hdr.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(92) });
+            hdr.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            string[] hdrs = { "Metric", "Session A", "Session B", "Delta" };
+            for (int hi = 0; hi < 4; hi++)
+            {
+                var hTxt = new TextBlock
+                {
+                    Text = hdrs[hi],
+                    FontSize = 10.5,
+                    FontWeight = FontWeights.SemiBold,
+                    Foreground = ThemeService.GetBrush("TextMutedBrush"),
+                    HorizontalAlignment = hi == 3 ? HorizontalAlignment.Right : HorizontalAlignment.Left
+                };
+                Grid.SetColumn(hTxt, hi);
+                hdr.Children.Add(hTxt);
+            }
+            tableStack.Children.Add(hdr);
+            tableStack.Children.Add(new Border { Height = 1, Background = ThemeService.GetBrush("DividerBrush"), Margin = new Thickness(0, 0, 0, 4) });
+
+            int cmpRowIdx = 0;
             void AddRow(string label, string aVal, string bVal, double delta, bool lowerIsBetter)
             {
-                var row = new Grid { Margin = new Thickness(0, 4, 0, 4) };
-                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(130) });
-                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(90) });
-                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(90) });
+                var rowBg = new Border
+                {
+                    Background = (cmpRowIdx++ % 2 == 1) ? ThemeService.GetBrush("AlternateRowBrush") : Brushes.Transparent,
+                    CornerRadius = new CornerRadius(4),
+                    Padding = new Thickness(4, 5, 4, 5)
+                };
+                var row = new Grid();
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(132) });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(92) });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(92) });
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
                 row.Children.Add(new TextBlock { Text = label, Foreground = ThemeService.GetBrush("TextSecondaryBrush"), FontSize = 12 });
@@ -561,7 +625,8 @@ namespace CryoTray.Views
                 };
                 Grid.SetColumn(td, 3);
                 row.Children.Add(td);
-                stack.Children.Add(row);
+                rowBg.Child = row;
+                tableStack.Children.Add(rowBg);
             }
 
             AddRow("Avg CPU Temp", $"{a.AvgCpuTempC:0.0}°C", $"{b.AvgCpuTempC:0.0}°C", a.AvgCpuTempC - b.AvgCpuTempC, lowerIsBetter: true);
@@ -575,16 +640,40 @@ namespace CryoTray.Views
             double bFreedGb = b.RamFreedBytes / (1024.0 * 1024.0 * 1024.0);
             AddRow("Net Free Gained", $"{aFreedGb:0.00} GB", $"{bFreedGb:0.00} GB", aFreedGb - bFreedGb, lowerIsBetter: false);
             AddRow("Cleanups", $"{a.CleanupCount}", $"{b.CleanupCount}", a.CleanupCount - b.CleanupCount, lowerIsBetter: true);
+            stack.Children.Add(tableCard);
+
+            var footer = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                HorizontalAlignment = HorizontalAlignment.Right,
+                Margin = new Thickness(0, 14, 0, 0)
+            };
+            var closeBtn = new Button
+            {
+                Content = LocalizationService.Get("Common_Close"),
+                Style = (Style)FindResource("HistoryButton"),
+                Padding = new Thickness(14, 6, 14, 6),
+                FontSize = 12,
+                Margin = new Thickness(0, 0, 8, 0)
+            };
+            closeBtn.Click += (_, _) => win.Close();
 
             var exportBtn = new Button
             {
                 Content = LocalizationService.Get("History_ScorecardExportPng"),
                 Style = (Style)FindResource("HistoryButton"),
-                Padding = new Thickness(12, 5, 12, 5),
-                FontSize = 11.5,
-                HorizontalAlignment = HorizontalAlignment.Right,
-                Margin = new Thickness(0, 14, 0, 0)
+                Background = ThemeService.GetBrush("AccentButtonBrush"),
+                BorderBrush = ThemeService.GetBrush("AccentBrush"),
+                Foreground = Brushes.White,
+                FontWeight = FontWeights.SemiBold,
+                Padding = new Thickness(14, 6, 14, 6),
+                FontSize = 12
             };
+            footer.Children.Add(closeBtn);
+            footer.Children.Add(exportBtn);
+            stack.Children.Add(footer);
+            shell.Child = stack;
+
             exportBtn.Click += (_, _) =>
             {
                 try
@@ -600,26 +689,15 @@ namespace CryoTray.Views
                         return;
                     }
 
-                    exportBtn.Visibility = Visibility.Collapsed;
-                    stack.UpdateLayout();
-                    var cardSize = new Size(Math.Max(460, stack.ActualWidth + 36), Math.Max(260, stack.ActualHeight + 36));
-                    var border = new Border
-                    {
-                        Width = cardSize.Width,
-                        Height = cardSize.Height,
-                        Background = ThemeService.GetBrush("WindowBackgroundBrush"),
-                        BorderBrush = ThemeService.GetBrush("BorderBrush"),
-                        BorderThickness = new Thickness(1),
-                        CornerRadius = new CornerRadius(8)
-                    };
-                    win.Content = null;
-                    border.Child = stack;
-                    border.Measure(cardSize);
-                    border.Arrange(new Rect(cardSize));
-                    border.UpdateLayout();
+                    footer.Visibility = Visibility.Collapsed;
+                    shell.UpdateLayout();
+                    var cardSize = new Size(Math.Max(456, shell.ActualWidth), Math.Max(260, shell.ActualHeight));
+                    shell.Measure(cardSize);
+                    shell.Arrange(new Rect(cardSize));
+                    shell.UpdateLayout();
 
                     var rtb = new RenderTargetBitmap((int)Math.Ceiling(cardSize.Width * 2), (int)Math.Ceiling(cardSize.Height * 2), 192, 192, PixelFormats.Pbgra32);
-                    rtb.Render(border);
+                    rtb.Render(shell);
                     var encoder = new PngBitmapEncoder();
                     encoder.Frames.Add(BitmapFrame.Create(rtb));
                     using (var fs = File.Create(dlg.FileName))
@@ -627,21 +705,16 @@ namespace CryoTray.Views
                         encoder.Save(fs);
                     }
                     Clipboard.SetImage(rtb);
-
-                    border.Child = null;
-                    exportBtn.Visibility = Visibility.Visible;
-                    win.Content = stack;
+                    footer.Visibility = Visibility.Visible;
                 }
                 catch (Exception ex)
                 {
-                    exportBtn.Visibility = Visibility.Visible;
+                    footer.Visibility = Visibility.Visible;
                     MessageBox.Show(win, ex.Message, "CryoTray", MessageBoxButton.OK, MessageBoxImage.Error);
                 }
             };
-            stack.Children.Add(exportBtn);
 
-            win.Height = 365;
-            win.Content = stack;
+            win.Content = shell;
             win.ShowDialog();
         }
 

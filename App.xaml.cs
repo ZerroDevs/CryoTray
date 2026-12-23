@@ -293,6 +293,12 @@ namespace CryoTray
             };
             _trayManager.OnOpenStressTestRequested += OpenStressTestFromTray;
             _trayManager.OnToggleOverlayClickThroughRequested += ToggleOverlayClickThrough;
+            _trayManager.OnToggleOverlayRequested += ToggleOverlay;
+            _trayManager.OnSetOverlayStyleRequested += style =>
+            {
+                SettingsService.Instance.Current.OverlayStyle = style;
+                SettingsService.Instance.Save();
+            };
             _trayManager.OnOpenSettingsRequested += OpenSettingsFromTray;
             _trayManager.OnExitRequested += ExitApplication;
 
@@ -1331,7 +1337,7 @@ namespace CryoTray
         {
             var settings = SettingsService.Instance.Current;
 
-            if (!settings.UseHotkey && !settings.UseRamHotkey)
+            if (!settings.UseHotkey && !settings.UseRamHotkey && !settings.UseOverlayHotkey)
             {
                 GlobalHotkeyService.Instance.DisposeMessageWindow();
                 return;
@@ -1356,6 +1362,15 @@ namespace CryoTray
             {
                 GlobalHotkeyService.Instance.UnregisterRamHotkey();
             }
+
+            if (settings.UseOverlayHotkey)
+            {
+                GlobalHotkeyService.Instance.RegisterOverlayHotkey(sinkHwnd, settings.OverlayHotkeyModifiers, settings.OverlayHotkeyKey);
+            }
+            else
+            {
+                GlobalHotkeyService.Instance.UnregisterOverlayHotkey();
+            }
         }
 
         private void OnGlobalHotkey(int hotkeyId)
@@ -1374,6 +1389,10 @@ namespace CryoTray
                 else if (hotkeyId == GlobalHotkeyService.RamOptimizeHotkeyId)
                 {
                     _ = MemoryOptimizerService.Instance.OptimizeAsync(MemoryOptimizationTrigger.Hotkey);
+                }
+                else if (hotkeyId == GlobalHotkeyService.OverlayHotkeyId)
+                {
+                    ToggleOverlay();
                 }
             }));
         }
@@ -2115,6 +2134,7 @@ namespace CryoTray
 
             GlobalHotkeyService.Instance.Unregister();
             GlobalHotkeyService.Instance.UnregisterRamHotkey();
+            GlobalHotkeyService.Instance.UnregisterOverlayHotkey();
             SystemEvents.PowerModeChanged -= OnSystemPowerModeChanged;
             SystemEvents.SessionEnding -= OnSessionEnding;
             NetworkChange.NetworkAvailabilityChanged -= OnNetworkAvailabilityChanged;

@@ -59,6 +59,17 @@ CryoTray does not control fans or voltages. Cooling Mode changes Windows process
 | Network use | GitHub Releases update checks and downloads only |
 | License | Apache License 2.0 |
 
+## What's New in v0.0.125
+- **Pro Telemetry Overlay Overhaul (`Detailed (Pro)` & `Compact bar`)**:
+  - Retired the legacy `Standard pill`; `Detailed (Pro)` adds 3 half-arc gauges with Peak Ticks, rolling sparklines, **VRAM & Shared**, **W | MHz | RPM**, **Pagefile**, live **NET/SSD**, **CryoTray freed RAM**, **OK / Bottleneck** pill, and a CPU core strip.
+  - Power-Mode accent border (`OverlayShowBorder`), true **`0%` Opacity** transparency, click-through by default, no `X` close button, **`OverlayPosition`** selector + **`Reset`**, **Settings → Overlay** Show/Hide toggle, opt-in **`Overlay Hotkey`** (`Ctrl+Shift+O` with conflict feedback), and **System Tray** sync.
+- **CPU Temperature Test Upgrade**:
+  - Removed speculative FPS estimates & dropdown; added real **CPU clock (`GHz`)** and **`Δ GHz`** delta reporting (also in `Copy`), matching rounded CPU header icon, **`● OFF ● ON` legend**, dashed **`Cutoff 95°`** safety line, split **`Auto A/B (60s)`** progress bar, and a flicker-free `TranslateTransform` hover tooltip.
+- **Quick Actions Auto-Reflow & Settings Polish**:
+  - Evenly reflowing **Quick Actions** row (auto-hidden when empty) with a dedicated **`Settings → View`** section, retired **`Autopilot`** row, two-way **GPU details** chevron sync, compact 2-column checkbox grids, and mouse-wheel scroll bubbling across all nested `ScrollViewer`s.
+- **System Info & Session Compare Redesign**:
+  - Slim dark scrollbar and dark rounded **`Test fan notification`** button in **System Info**, plus a frameless dark rounded **Compare** modal with alternating table rows.
+
 ## What's New in v0.0.124
 - **Seasonal Themes (`Christmas` / `New Year` / `Halloween`)**:
   - Subtle animated vector overlays layered **behind** CPU text and temperature while preserving **every Power Mode's signature color**.

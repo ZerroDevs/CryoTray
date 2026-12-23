@@ -2873,8 +2873,8 @@ namespace CryoTray.Tests
                             hint.Visibility != Visibility.Visible ||
                             stw.FindName("TxtPerformanceRetained") is not System.Windows.Controls.TextBlock retained ||
                             retained.Visibility != Visibility.Collapsed ||
-                            stw.FindName("TxtFpsImpact") is not System.Windows.Controls.TextBlock fpsText ||
-                            fpsText.Visibility != Visibility.Collapsed ||
+                            stw.FindName("TxtFpsImpact") != null ||
+                            stw.FindName("CmbFpsReference") != null ||
                             stw.FindName("CmbStressLoadMode") is not System.Windows.Controls.ComboBox loadCombo ||
                             loadCombo.Items.Count != 3 ||
                             stw.FindName("ChkAutoCompare") == null ||

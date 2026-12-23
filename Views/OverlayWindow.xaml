@@ -2,13 +2,13 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="{DynamicResource Main_LabelOverlay}"
-        Height="62" Width="360"
         WindowStyle="None"
         AllowsTransparency="True"
         Background="Transparent"
         Topmost="True"
         ShowInTaskbar="False"
         ResizeMode="NoResize"
+        SizeToContent="WidthAndHeight"
         FontFamily="{StaticResource SegoeUIVariableText}"
         SnapsToDevicePixels="True"
         UseLayoutRounding="True"
@@ -16,197 +16,163 @@
 
     <Border x:Name="OverlaySurface"
             Background="{DynamicResource OverlayBackgroundBrush}"
-            CornerRadius="31"
+            CornerRadius="10"
             BorderBrush="{DynamicResource WindowBorderBrush}"
             BorderThickness="1"
-            Padding="12,5">
+            Padding="10,8">
         <Border.Effect>
-            <DropShadowEffect BlurRadius="12" ShadowDepth="2" Opacity="0.4" Color="Black"/>
+            <DropShadowEffect BlurRadius="12" ShadowDepth="2" Opacity="0.38" Color="Black"/>
         </Border.Effect>
 
-        <Grid VerticalAlignment="Center">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto"/>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="Auto"/>
-            </Grid.ColumnDefinitions>
+        <Grid>
+            <!-- 1. COMPACT BAR STYLE (no X button) -->
+            <StackPanel x:Name="CompactOverlayView"
+                        Orientation="Horizontal"
+                        VerticalAlignment="Center"
+                        FlowDirection="LeftToRight"
+                        Visibility="Collapsed"
+                        Margin="2,1">
+                <TextBlock Text="CPU" Foreground="{DynamicResource OverlayMutedBrush}" FontSize="9.5" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                <TextBlock x:Name="TxtCmpCpu" Text="--% --°C" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="11.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                <Rectangle Width="1" Height="13" Fill="{DynamicResource DividerBrush}" Margin="10,0"/>
+                <TextBlock Text="RAM" Foreground="{DynamicResource OverlayMutedBrush}" FontSize="9.5" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                <TextBlock x:Name="TxtCmpRam" Text="--%" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="11.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                <Rectangle Width="1" Height="13" Fill="{DynamicResource DividerBrush}" Margin="10,0"/>
+                <TextBlock Text="GPU" Foreground="{DynamicResource OverlayMutedBrush}" FontSize="9.5" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                <TextBlock x:Name="TxtCmpGpu" Text="--% --°C" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="11.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                <Border x:Name="BdrCmpPill" CornerRadius="8" Padding="7,1" Margin="10,0,0,0" BorderThickness="1" BorderBrush="#34D399" Background="#2034D399" VerticalAlignment="Center">
+                    <TextBlock x:Name="TxtCmpPill" Text="OK" Foreground="#34D399" FontSize="9.5" FontWeight="Bold"/>
+                </Border>
+            </StackPanel>
 
-            <!-- Chip icon -->
-            <Path Grid.Column="0"
-                  Data="M4,2 A2,2 0 0,0 2,4 L2,12 A2,2 0 0,0 4,14 L12,14 A2,2 0 0,0 14,12 L14,4 A2,2 0 0,0 12,2 Z M5,4 L11,4 A1,1 0 0,1 12,5 L12,11 A1,1 0 0,1 11,12 L5,12 A1,1 0 0,1 4,11 L4,5 A1,1 0 0,1 5,4 Z"
-                  Fill="{DynamicResource OverlayIconBrush}"
-                  Stretch="Uniform"
-                  Width="14" Height="14"
-                  VerticalAlignment="Center"
-                  Margin="0,0,8,0"/>
+            <!-- 2. DETAILED PRO STYLE (no X button, rich ruler-aligned telemetry) -->
+            <StackPanel x:Name="DetailedOverlayView"
+                        Width="338"
+                        FlowDirection="LeftToRight"
+                        Visibility="Visible"
+                        Margin="0,1">
+                <!-- Header -->
+                <Grid Margin="2,0,2,6">
+                    <TextBlock Text="CRYOTRAY TELEMETRY" Foreground="{DynamicResource WindowBorderBrush}" FontSize="10.5" FontWeight="Bold" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="TxtDetMode" Text="Detailed" Foreground="{DynamicResource OverlayMutedBrush}" FontSize="9.5" FontWeight="SemiBold" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                </Grid>
 
-            <!-- Live metrics -->
-            <Grid Grid.Column="1" VerticalAlignment="Center" FlowDirection="LeftToRight">
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <StackPanel x:Name="CpuOverlayGroup"
-                                Orientation="Vertical"
-                                VerticalAlignment="Center"
-                                Margin="0,0,12,0">
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <TextBlock Text="{DynamicResource Common_Cpu}"
-                                       Foreground="{DynamicResource OverlayLabelBrush}"
-                                       FontSize="11"
-                                       FontWeight="SemiBold"/>
-                            <TextBlock x:Name="TxtCpuTemp"
-                                       Text="--°C"
-                                       Foreground="{DynamicResource CpuAccentBrush}"
-                                       FontSize="12"
-                                       FontWeight="Bold"
-                                       Margin="4,0,0,0"
-                                       ToolTip="{DynamicResource Settings_OverlayCpuTemp}"/>
+                <!-- 3 Half-Arc Gauges -->
+                <Border x:Name="DetCardGauges" CornerRadius="7" Padding="6,6,6,5" Margin="0,0,0,6" Background="#D81A1E26" BorderBrush="#26FFFFFF" BorderThickness="1">
+                    <UniformGrid Columns="3">
+                        <StackPanel HorizontalAlignment="Center">
+                            <Grid Width="88" Height="50">
+                                <Path Data="M 10,44 A 34,34 0 0 1 78,44" Stroke="#2AFFFFFF" StrokeThickness="6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                                <Path x:Name="ArcDetCpu" Stroke="#34D399" StrokeThickness="6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                                <Line x:Name="PeakDetCpu" Stroke="#D0FFFFFF" StrokeThickness="1.5"/>
+                                <TextBlock x:Name="TxtDetCpuPct" Text="--%" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="15.5" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,2"/>
+                            </Grid>
+                            <TextBlock x:Name="TxtDetCpuName" Text="CPU" Foreground="#34D399" FontSize="9.5" FontWeight="Bold" HorizontalAlignment="Center"/>
+                            <TextBlock x:Name="TxtDetCpuSub" Text="--G · --°C" Foreground="{DynamicResource OverlaySecondaryBrush}" FontSize="9.5" HorizontalAlignment="Center"/>
                         </StackPanel>
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,1,0,0">
-                            <TextBlock x:Name="TxtCpuLoad"
-                                       Text="--%"
-                                       Foreground="{DynamicResource OverlaySecondaryBrush}"
-                                       FontSize="9.5"
-                                       ToolTip="{DynamicResource Settings_OverlayCpuLoad}"/>
-                            <TextBlock x:Name="TxtCpuPower"
-                                       Text="--W"
-                                       Foreground="{DynamicResource OverlaySecondaryBrush}"
-                                       FontSize="9.5"
-                                       Margin="6,0,0,0"
-                                       ToolTip="{DynamicResource Settings_OverlayCpuPower}"/>
-                            <TextBlock x:Name="TxtCpuClock"
-                                       Text="--G"
-                                       Foreground="{DynamicResource OverlaySecondaryBrush}"
-                                       FontSize="9.5"
-                                       Margin="6,0,0,0"
-                                       ToolTip="{DynamicResource Settings_OverlayCpuClock}"/>
+                        <StackPanel HorizontalAlignment="Center">
+                            <Grid Width="88" Height="50">
+                                <Path Data="M 10,44 A 34,34 0 0 1 78,44" Stroke="#2AFFFFFF" StrokeThickness="6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                                <Path x:Name="ArcDetRam" Stroke="#38BDF8" StrokeThickness="6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                                <Line x:Name="PeakDetRam" Stroke="#D0FFFFFF" StrokeThickness="1.5"/>
+                                <TextBlock x:Name="TxtDetRamPct" Text="--%" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="15.5" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,2"/>
+                            </Grid>
+                            <TextBlock x:Name="TxtDetRamName" Text="RAM" Foreground="#38BDF8" FontSize="9.5" FontWeight="Bold" HorizontalAlignment="Center"/>
+                            <TextBlock x:Name="TxtDetRamSub" Text="--/--G" Foreground="{DynamicResource OverlaySecondaryBrush}" FontSize="9.5" HorizontalAlignment="Center"/>
                         </StackPanel>
-                    </StackPanel>
+                        <StackPanel HorizontalAlignment="Center">
+                            <Grid Width="88" Height="50">
+                                <Path Data="M 10,44 A 34,34 0 0 1 78,44" Stroke="#2AFFFFFF" StrokeThickness="6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                                <Path x:Name="ArcDetGpu" Stroke="#A78BFA" StrokeThickness="6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                                <Line x:Name="PeakDetGpu" Stroke="#D0FFFFFF" StrokeThickness="1.5"/>
+                                <TextBlock x:Name="TxtDetGpuPct" Text="--%" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="15.5" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,2"/>
+                            </Grid>
+                            <TextBlock x:Name="TxtDetGpuName" Text="GPU" Foreground="#A78BFA" FontSize="9.5" FontWeight="Bold" HorizontalAlignment="Center"/>
+                            <TextBlock x:Name="TxtDetGpuSub" Text="--°C" Foreground="{DynamicResource OverlaySecondaryBrush}" FontSize="9.5" HorizontalAlignment="Center"/>
+                        </StackPanel>
+                    </UniformGrid>
+                </Border>
 
-                    <StackPanel x:Name="GpuOverlayGroup"
-                                Orientation="Vertical"
-                                VerticalAlignment="Center">
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <TextBlock Text="{DynamicResource Common_Gpu}"
-                                       Foreground="{DynamicResource OverlayLabelBrush}"
-                                       FontSize="11"
-                                       FontWeight="SemiBold"/>
-                            <TextBlock x:Name="TxtGpuTemp"
-                                       Text="--°C"
-                                       Foreground="{DynamicResource GpuAccentBrush}"
-                                       FontSize="12"
-                                       FontWeight="Bold"
-                                       Margin="4,0,0,0"
-                                       ToolTip="{DynamicResource Settings_OverlayGpuTemp}"/>
+                <!-- 3 Smooth Sparklines -->
+                <UniformGrid Columns="3" Margin="0,0,0,6">
+                    <Border x:Name="DetSparkCpuCard" CornerRadius="6" Padding="6,4" Margin="0,0,3,0" Background="#D81A1E26" BorderBrush="#26FFFFFF" BorderThickness="1">
+                        <StackPanel>
+                            <Grid Margin="0,0,0,2">
+                                <TextBlock Text="CPU" Foreground="#34D399" FontSize="9" FontWeight="Bold"/>
+                                <TextBlock x:Name="TxtDetSpCpu" Text="--" Foreground="{DynamicResource OverlaySecondaryBrush}" FontSize="9" FontWeight="SemiBold" HorizontalAlignment="Right"/>
+                            </Grid>
+                            <Canvas x:Name="CnvSparkCpu" Height="22" ClipToBounds="True"/>
                         </StackPanel>
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,1,0,0">
-                            <TextBlock x:Name="TxtGpuLoad"
-                                       Text="--%"
-                                       Foreground="{DynamicResource OverlaySecondaryBrush}"
-                                       FontSize="9.5"
-                                       ToolTip="{DynamicResource Settings_OverlayGpuLoad}"/>
-                            <TextBlock x:Name="TxtGpuPower"
-                                       Text="--W"
-                                       Foreground="{DynamicResource OverlaySecondaryBrush}"
-                                       FontSize="9.5"
-                                       Margin="6,0,0,0"
-                                       ToolTip="{DynamicResource Settings_OverlayGpuPower}"/>
-                        </StackPanel>
-                    </StackPanel>
-
-                    <StackPanel x:Name="RamOverlayGroup"
-                                Orientation="Vertical"
-                                VerticalAlignment="Center"
-                                Margin="12,0,0,0"
-                                Visibility="Collapsed">
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <TextBlock Text="{DynamicResource Main_LabelRam}"
-                                       Foreground="{DynamicResource OverlayLabelBrush}"
-                                       FontSize="11"
-                                       FontWeight="SemiBold"/>
-                            <TextBlock x:Name="TxtRamUsed"
-                                       Text="--G"
-                                       Foreground="{DynamicResource RamAccentBrush}"
-                                       FontSize="12"
-                                       FontWeight="Bold"
-                                       Margin="4,0,0,0"
-                                       ToolTip="{DynamicResource Settings_OverlayShowRam}"/>
-                        </StackPanel>
-                        <TextBlock x:Name="TxtRamPercent"
-                                   Text="--%"
-                                   Foreground="{DynamicResource OverlaySecondaryBrush}"
-                                   FontSize="9.5"
-                                   Margin="0,1,0,0"
-                                   ToolTip="{DynamicResource Settings_OverlayShowRam}"/>
-                    </StackPanel>
-
-                    <StackPanel x:Name="BatteryOverlayGroup"
-                                Orientation="Vertical"
-                                VerticalAlignment="Center"
-                                Margin="12,0,0,0"
-                                Visibility="Collapsed">
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <TextBlock Text="{DynamicResource Common_Battery}"
-                                       Foreground="{DynamicResource OverlayLabelBrush}"
-                                       FontSize="11"
-                                       FontWeight="SemiBold"/>
-                            <TextBlock x:Name="TxtBatteryPercent"
-                                       Text="--%"
-                                       Foreground="{DynamicResource BatteryAccentBrush}"
-                                       FontSize="12"
-                                       FontWeight="Bold"
-                                       Margin="4,0,0,0"
-                                       ToolTip="{DynamicResource Settings_ShowBatteryStatus}"/>
-                        </StackPanel>
-                        <TextBlock x:Name="TxtBatteryState"
-                                   Text=""
-                                   Foreground="{DynamicResource OverlaySecondaryBrush}"
-                                   FontSize="9.5"
-                                   Margin="0,1,0,0"
-                                   ToolTip="{DynamicResource Settings_ShowBatteryStatus}"/>
-                    </StackPanel>
-
-                    <Border x:Name="BdrOverlayAlert"
-                            CornerRadius="4"
-                            Padding="5,1"
-                            Margin="10,0,0,0"
-                            BorderThickness="1"
-                            BorderBrush="{DynamicResource WarningTextBrush}"
-                            Background="#26F59E0B"
-                            VerticalAlignment="Center"
-                            Visibility="Collapsed">
-                        <TextBlock x:Name="TxtOverlayAlert"
-                                   Foreground="{DynamicResource WarningTextBrush}"
-                                   FontSize="9.5"
-                                   FontWeight="Bold"
-                                   VerticalAlignment="Center"/>
                     </Border>
+                    <Border x:Name="DetSparkRamCard" CornerRadius="6" Padding="6,4" Margin="2,0,2,0" Background="#D81A1E26" BorderBrush="#26FFFFFF" BorderThickness="1">
+                        <StackPanel>
+                            <Grid Margin="0,0,0,2">
+                                <TextBlock Text="RAM" Foreground="#38BDF8" FontSize="9" FontWeight="Bold"/>
+                                <TextBlock x:Name="TxtDetSpRam" Text="--" Foreground="{DynamicResource OverlaySecondaryBrush}" FontSize="9" FontWeight="SemiBold" HorizontalAlignment="Right"/>
+                            </Grid>
+                            <Canvas x:Name="CnvSparkRam" Height="22" ClipToBounds="True"/>
+                        </StackPanel>
+                    </Border>
+                    <Border x:Name="DetSparkGpuCard" CornerRadius="6" Padding="6,4" Margin="3,0,0,0" Background="#D81A1E26" BorderBrush="#26FFFFFF" BorderThickness="1">
+                        <StackPanel>
+                            <Grid Margin="0,0,0,2">
+                                <TextBlock Text="GPU" Foreground="#A78BFA" FontSize="9" FontWeight="Bold"/>
+                                <TextBlock x:Name="TxtDetSpGpu" Text="--" Foreground="{DynamicResource OverlaySecondaryBrush}" FontSize="9" FontWeight="SemiBold" HorizontalAlignment="Right"/>
+                            </Grid>
+                            <Canvas x:Name="CnvSparkGpu" Height="22" ClipToBounds="True"/>
+                        </StackPanel>
+                    </Border>
+                </UniformGrid>
 
-                    <TextBlock x:Name="TxtOverlayEmpty"
-                               Text="{DynamicResource Overlay_NoMetrics}"
-                               Foreground="{DynamicResource OverlayMutedBrush}"
-                               FontSize="10.5"
-                               VerticalAlignment="Center"
-                               TextWrapping="Wrap"
-                               Visibility="Collapsed"/>
-                </StackPanel>
-            </Grid>
+                <!-- Ruler-aligned Details Card -->
+                <Border x:Name="DetCardDetails" CornerRadius="7" Padding="9,7" Background="#D81A1E26" BorderBrush="#26FFFFFF" BorderThickness="1">
+                    <StackPanel>
+                        <Grid x:Name="RowDetVram" Margin="0,0,0,3">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="VRAM" Width="38" Foreground="{DynamicResource OverlayMutedBrush}" FontSize="9.5" FontWeight="Bold"/>
+                                <TextBlock x:Name="TxtDetVram" Text="--" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="10.5" FontWeight="SemiBold"/>
+                                <TextBlock x:Name="TxtDetShared" Text="" Foreground="#F87171" FontSize="10" FontWeight="Bold" Margin="5,0,0,0"/>
+                            </StackPanel>
+                            <TextBlock x:Name="TxtDetGpuMeta" Text="--W | --MHz" Foreground="{DynamicResource OverlaySecondaryBrush}" FontSize="9.5" FontWeight="SemiBold" HorizontalAlignment="Right"/>
+                        </Grid>
 
-            <!-- Close button -->
-            <Button x:Name="BtnCloseOverlay"
-                    Grid.Column="2"
-                    Click="BtnClose_Click"
-                    Background="Transparent"
-                    BorderThickness="0"
-                    Cursor="Hand"
-                    Padding="4,0"
-                    Margin="8,0,0,0"
-                    VerticalAlignment="Center"
-                    AutomationProperties.Name="{DynamicResource Overlay_CloseAutomation}">
-                <Path Data="M1,1 L8,8 M8,1 L1,8"
-                      Stroke="{DynamicResource OverlaySecondaryBrush}"
-                      StrokeThickness="1.2"
-                      Width="8" Height="8"
-                      Stretch="Uniform"/>
-            </Button>
+                        <Grid x:Name="RowDetPage" Margin="0,0,0,3">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="PAGE" Width="38" Foreground="{DynamicResource OverlayMutedBrush}" FontSize="9.5" FontWeight="Bold"/>
+                                <TextBlock x:Name="TxtDetPage" Text="--" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="10.5" FontWeight="SemiBold"/>
+                            </StackPanel>
+                            <TextBlock x:Name="TxtDetGpuModel" Text="GPU" Foreground="{DynamicResource OverlaySecondaryBrush}" FontSize="9.5" FontWeight="SemiBold" HorizontalAlignment="Right"/>
+                        </Grid>
+
+                        <Grid x:Name="RowDetNet" Margin="0,0,0,3">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="NET" Width="38" Foreground="{DynamicResource OverlayMutedBrush}" FontSize="9.5" FontWeight="Bold"/>
+                                <TextBlock x:Name="TxtDetNetDn" Text="DN --" Foreground="#38BDF8" FontSize="10" FontWeight="SemiBold"/>
+                            </StackPanel>
+                            <TextBlock x:Name="TxtDetNetUp" Text="UP --" Foreground="#38BDF8" FontSize="10" FontWeight="SemiBold" HorizontalAlignment="Right"/>
+                        </Grid>
+
+                        <Grid x:Name="RowDetSsd" Margin="0,0,0,4">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="SSD" Width="38" Foreground="{DynamicResource OverlayMutedBrush}" FontSize="9.5" FontWeight="Bold"/>
+                                <TextBlock x:Name="TxtDetSsdIo" Text="R -- | W --" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="10" FontWeight="SemiBold"/>
+                            </StackPanel>
+                            <TextBlock x:Name="TxtDetDisks" Text="" Foreground="{DynamicResource OverlaySecondaryBrush}" FontSize="9.5" FontWeight="SemiBold" HorizontalAlignment="Right"/>
+                        </Grid>
+
+                        <Grid x:Name="RowDetFooter" Margin="0,2,0,5" VerticalAlignment="Center">
+                            <TextBlock x:Name="TxtDetFreed" Text="CryoTray: ready" Foreground="{DynamicResource OverlaySecondaryBrush}" FontSize="9.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                            <Border x:Name="BdrDetPill" HorizontalAlignment="Right" CornerRadius="8" Padding="8,1" BorderThickness="1" BorderBrush="#34D399" Background="#2234D399">
+                                <TextBlock x:Name="TxtDetPill" Text="OK" Foreground="#34D399" FontSize="9.5" FontWeight="Bold"/>
+                            </Border>
+                        </Grid>
+
+                        <Border x:Name="BdrDetCores" CornerRadius="4" Background="#2E0A0C10" Padding="4,3">
+                            <Canvas x:Name="CnvDetCores" Height="18" ClipToBounds="True"/>
+                        </Border>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
         </Grid>
     </Border>
 </Window>

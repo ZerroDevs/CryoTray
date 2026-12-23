@@ -38,6 +38,8 @@ namespace CryoTray.Views
         private string _hotkeyModifiers = "Ctrl+Shift";
         private string _hotkeyKey = "C";
         private string _ramHotkeyModifiers = "Ctrl+Alt";
+        private string _overlayHotkeyModifiers = "Ctrl+Shift";
+        private string _overlayHotkeyKey = "O";
         private string _ramHotkeyKey = "M";
         private string _coolingOnFrameColor = App.DefaultCoolingOnFrameColor;
         private string _coolingOffFrameColor = App.DefaultCoolingOffFrameColor;
@@ -284,6 +286,14 @@ namespace CryoTray.Views
                     {
                         ChkOverlayClickThrough.IsChecked = s.OverlayClickThrough;
                     }
+                    if (ChkShowGpuDetails != null && ChkShowGpuDetails.IsChecked != s.ShowGpuDetails)
+                    {
+                        ChkShowGpuDetails.IsChecked = s.ShowGpuDetails;
+                    }
+                    if (ChkShowGpuDetailsView != null && ChkShowGpuDetailsView.IsChecked != s.ShowGpuDetails)
+                    {
+                        ChkShowGpuDetailsView.IsChecked = s.ShowGpuDetails;
+                    }
                     if (ChkRamFreeWorkingSets != null && ChkRamFreeWorkingSets.IsChecked != s.RamFreeWorkingSets)
                     {
                         ChkRamFreeWorkingSets.IsChecked = s.RamFreeWorkingSets;
@@ -521,8 +531,53 @@ namespace CryoTray.Views
             ChkShowGpuRow.IsChecked = s.ShowGpuRow;
             ChkShowActiveUtilityBar.IsChecked = s.ShowActiveUtilityBar;
             ChkShowOverlayRow.IsChecked = s.ShowOverlayRow;
-            ChkShowAutopilotRow.IsChecked = s.ShowAutopilotRow;
+            if (ChkQuickShowGameReady != null) ChkQuickShowGameReady.IsChecked = s.ShowQuickGameReady;
+            if (ChkQuickShowAutoBoost != null) ChkQuickShowAutoBoost.IsChecked = s.ShowQuickAutoBoost;
+            if (ChkQuickShowKeepAwake != null) ChkQuickShowKeepAwake.IsChecked = s.ShowQuickKeepAwake;
+            if (ChkQuickShowOverlayView != null) ChkQuickShowOverlayView.IsChecked = s.ShowOverlayRow;
             ChkOverlayClickThrough.IsChecked = s.OverlayClickThrough;
+            if (ChkOverlayShowBorder != null) ChkOverlayShowBorder.IsChecked = s.OverlayShowBorder;
+            if (CmbOverlayStyle != null)
+            {
+                string st = string.Equals(s.OverlayStyle, "Compact", StringComparison.OrdinalIgnoreCase) ? "Compact" : "Detailed";
+                foreach (object obj in CmbOverlayStyle.Items)
+                {
+                    if (obj is ComboBoxItem ci && string.Equals(ci.Tag as string, st, StringComparison.OrdinalIgnoreCase))
+                    {
+                        CmbOverlayStyle.SelectedItem = ci;
+                        break;
+                    }
+                }
+            }
+            if (CmbOverlayPosition != null)
+            {
+                string pos = string.IsNullOrWhiteSpace(s.OverlayPosition) ? "TopRight" : s.OverlayPosition;
+                foreach (object obj in CmbOverlayPosition.Items)
+                {
+                    if (obj is ComboBoxItem ci && string.Equals(ci.Tag as string, pos, StringComparison.OrdinalIgnoreCase))
+                    {
+                        CmbOverlayPosition.SelectedItem = ci;
+                        break;
+                    }
+                }
+            }
+            if (ChkOverlayShowVram != null) ChkOverlayShowVram.IsChecked = s.OverlayShowVram;
+            if (ChkOverlayShowPagefile != null) ChkOverlayShowPagefile.IsChecked = s.OverlayShowPagefile;
+            if (ChkOverlayShowNet != null) ChkOverlayShowNet.IsChecked = s.OverlayShowNet;
+            if (ChkOverlayShowSsd != null) ChkOverlayShowSsd.IsChecked = s.OverlayShowSsd;
+            if (ChkOverlayShowCores != null) ChkOverlayShowCores.IsChecked = s.OverlayShowCores;
+            if (ChkOverlayShowFreed != null) ChkOverlayShowFreed.IsChecked = s.OverlayShowFreed;
+            UpdateOverlayToggleButtonText(s.OverlayEnabled);
+            _overlayHotkeyModifiers = string.IsNullOrWhiteSpace(s.OverlayHotkeyKey) ? "Ctrl+Shift" : (s.OverlayHotkeyModifiers ?? "");
+            _overlayHotkeyKey = string.IsNullOrWhiteSpace(s.OverlayHotkeyKey) ? "O" : s.OverlayHotkeyKey;
+            if (ChkUseOverlayHotkey != null) ChkUseOverlayHotkey.IsChecked = s.UseOverlayHotkey;
+            if (TxtOverlayHotkeyShortcut != null)
+            {
+                TxtOverlayHotkeyShortcut.Text = GlobalHotkeyService.FormatShortcutDisplay(_overlayHotkeyModifiers, _overlayHotkeyKey);
+                TxtOverlayHotkeyShortcut.IsEnabled = s.UseOverlayHotkey;
+            }
+            if (BtnOverlayHotkeyDefault != null) BtnOverlayHotkeyDefault.IsEnabled = s.UseOverlayHotkey;
+            RefreshOverlayHotkeyFeedback();
             ChkOverlayCpuTemp.IsChecked = s.OverlayShowCpuTemp;
             ChkOverlayCpuLoad.IsChecked = s.OverlayShowCpuLoad;
             ChkOverlayCpuPower.IsChecked = s.OverlayShowCpuPower;
@@ -2032,13 +2087,13 @@ namespace CryoTray.Views
                 {
                     SetChecked(ChkShowDiskTemp, ChkShowDiskTempView.IsChecked == true);
                 }
-                else if (ReferenceEquals(sender, ChkShowOverlayRowView))
-                {
-                    SetChecked(ChkShowOverlayRow, ChkShowOverlayRowView.IsChecked == true);
-                }
                 else if (ReferenceEquals(sender, ChkShowCpuBaseSpeedView))
                 {
                     SetChecked(ChkShowCpuBaseSpeed, ChkShowCpuBaseSpeedView.IsChecked == true);
+                }
+                else if (ReferenceEquals(sender, ChkQuickShowOverlayView))
+                {
+                    SetChecked(ChkShowOverlayRow, ChkQuickShowOverlayView.IsChecked == true);
                 }
                 else if (ReferenceEquals(sender, ChkShowCpuLoadView))
                 {
@@ -2109,8 +2164,6 @@ namespace CryoTray.Views
                 SetChecked(ChkShowDiskTemp, s.ShowDiskTemp);
                 SetChecked(ChkShowDiskTempView, s.ShowDiskTemp);
                 SetChecked(ChkShowOverlayRow, s.ShowOverlayRow);
-                SetChecked(ChkShowOverlayRowView, s.ShowOverlayRow);
-                SetChecked(ChkShowAutopilotRow, s.ShowAutopilotRow);
                 SetChecked(ChkShowActiveUtilityBar, s.ShowActiveUtilityBar);
 
                 SetChecked(ChkShowCpuBaseSpeed, s.ShowCpuBaseSpeed);
@@ -3059,8 +3112,25 @@ namespace CryoTray.Views
             s.ShowGpuRow = ChkShowGpuRow.IsChecked == true;
             s.ShowActiveUtilityBar = ChkShowActiveUtilityBar.IsChecked == true;
             s.ShowOverlayRow = ChkShowOverlayRow.IsChecked == true;
-            s.ShowAutopilotRow = ChkShowAutopilotRow.IsChecked == true;
+            if (ChkQuickShowGameReady != null) s.ShowQuickGameReady = ChkQuickShowGameReady.IsChecked == true;
+            if (ChkQuickShowAutoBoost != null) s.ShowQuickAutoBoost = ChkQuickShowAutoBoost.IsChecked == true;
+            if (ChkQuickShowKeepAwake != null) s.ShowQuickKeepAwake = ChkQuickShowKeepAwake.IsChecked == true;
+            s.ShowAutopilotRow = false;
             s.OverlayClickThrough = ChkOverlayClickThrough.IsChecked == true;
+            if (ChkOverlayShowBorder != null) s.OverlayShowBorder = ChkOverlayShowBorder.IsChecked == true;
+            if (CmbOverlayStyle?.SelectedItem is ComboBoxItem stItem && stItem.Tag is string stTag)
+                s.OverlayStyle = stTag;
+            if (CmbOverlayPosition?.SelectedItem is ComboBoxItem posItem && posItem.Tag is string posTag)
+                s.OverlayPosition = posTag;
+            if (ChkOverlayShowVram != null) s.OverlayShowVram = ChkOverlayShowVram.IsChecked == true;
+            if (ChkOverlayShowPagefile != null) s.OverlayShowPagefile = ChkOverlayShowPagefile.IsChecked == true;
+            if (ChkOverlayShowNet != null) s.OverlayShowNet = ChkOverlayShowNet.IsChecked == true;
+            if (ChkOverlayShowSsd != null) s.OverlayShowSsd = ChkOverlayShowSsd.IsChecked == true;
+            if (ChkOverlayShowCores != null) s.OverlayShowCores = ChkOverlayShowCores.IsChecked == true;
+            if (ChkOverlayShowFreed != null) s.OverlayShowFreed = ChkOverlayShowFreed.IsChecked == true;
+            if (ChkUseOverlayHotkey != null) s.UseOverlayHotkey = ChkUseOverlayHotkey.IsChecked == true;
+            s.OverlayHotkeyModifiers = _overlayHotkeyModifiers;
+            s.OverlayHotkeyKey = _overlayHotkeyKey;
             s.OverlayShowCpuTemp = ChkOverlayCpuTemp.IsChecked == true;
             s.OverlayShowCpuLoad = ChkOverlayCpuLoad.IsChecked == true;
             s.OverlayShowCpuPower = ChkOverlayCpuPower.IsChecked == true;
@@ -3297,7 +3367,10 @@ namespace CryoTray.Views
                 ChkShowGpuRow.IsChecked = s.ShowGpuRow;
                 ChkShowActiveUtilityBar.IsChecked = s.ShowActiveUtilityBar;
                 ChkShowOverlayRow.IsChecked = s.ShowOverlayRow;
-                ChkShowAutopilotRow.IsChecked = s.ShowAutopilotRow;
+            if (ChkQuickShowGameReady != null) ChkQuickShowGameReady.IsChecked = s.ShowQuickGameReady;
+            if (ChkQuickShowAutoBoost != null) ChkQuickShowAutoBoost.IsChecked = s.ShowQuickAutoBoost;
+            if (ChkQuickShowKeepAwake != null) ChkQuickShowKeepAwake.IsChecked = s.ShowQuickKeepAwake;
+            if (ChkQuickShowOverlayView != null) ChkQuickShowOverlayView.IsChecked = s.ShowOverlayRow;
                 ChkShowGpuPower.IsChecked = s.ShowGpuPower;
                 ChkShowGpuLoad.IsChecked = s.ShowGpuLoad;
                 ChkShowGpuTemp.IsChecked = s.ShowGpuTemp;
@@ -5183,6 +5256,130 @@ namespace CryoTray.Views
             SaveUiIntoSettings();
             RefreshHotkeyFeedback();
             RefreshRamHotkeyFeedback();
+        }
+
+        private void CmbOverlayStyle_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (!_isBinding) SaveUiIntoSettings();
+        }
+
+        private void CmbOverlayPosition_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (!_isBinding) SaveUiIntoSettings();
+        }
+
+        private void BtnOverlayPosReset_Click(object sender, RoutedEventArgs e)
+        {
+            var s = SettingsService.Instance.Current;
+            s.OverlayPosition = "TopRight";
+            s.OverlayLeft = null;
+            s.OverlayTop = null;
+            s.OverlayClickThrough = true;
+            _isBinding = true;
+            if (ChkOverlayClickThrough != null) ChkOverlayClickThrough.IsChecked = true;
+            if (CmbOverlayPosition != null)
+            {
+                foreach (object obj in CmbOverlayPosition.Items)
+                {
+                    if (obj is ComboBoxItem ci && string.Equals(ci.Tag as string, "TopRight", StringComparison.OrdinalIgnoreCase))
+                    {
+                        CmbOverlayPosition.SelectedItem = ci;
+                        break;
+                    }
+                }
+            }
+            _isBinding = false;
+            SettingsService.Instance.Save();
+        }
+
+        private void NestedScroll_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
+        {
+            if (sender is ScrollViewer inner && SettingsContentScroll != null)
+            {
+                bool canScrollInner = inner.ScrollableHeight > 0.5;
+                bool atTop = inner.VerticalOffset <= 0.5 && e.Delta > 0;
+                bool atBottom = inner.VerticalOffset >= inner.ScrollableHeight - 0.5 && e.Delta < 0;
+                if (!canScrollInner || atTop || atBottom)
+                {
+                    e.Handled = true;
+                    SettingsContentScroll.ScrollToVerticalOffset(SettingsContentScroll.VerticalOffset - e.Delta * 0.65);
+                }
+            }
+        }
+
+        private void BtnToggleOverlayFromSettings_Click(object sender, RoutedEventArgs e)
+        {
+            if (System.Windows.Application.Current is App app)
+            {
+                app.ToggleOverlay();
+                UpdateOverlayToggleButtonText(SettingsService.Instance.Current.OverlayEnabled);
+            }
+        }
+
+        private void UpdateOverlayToggleButtonText(bool enabled)
+        {
+            if (BtnToggleOverlayFromSettings == null) return;
+            BtnToggleOverlayFromSettings.Content = LocalizationService.Get(
+                enabled ? "Settings_OverlayHideBtn" : "Settings_OverlayShowBtn");
+        }
+
+        private void ChkUseOverlayHotkey_Changed(object sender, RoutedEventArgs e)
+        {
+            bool on = ChkUseOverlayHotkey?.IsChecked == true;
+            if (TxtOverlayHotkeyShortcut != null) TxtOverlayHotkeyShortcut.IsEnabled = on;
+            if (BtnOverlayHotkeyDefault != null) BtnOverlayHotkeyDefault.IsEnabled = on;
+            if (!_isBinding) SaveUiIntoSettings();
+            RefreshOverlayHotkeyFeedback();
+        }
+
+        private void BtnOverlayHotkeyDefault_Click(object sender, RoutedEventArgs e)
+        {
+            _overlayHotkeyModifiers = "Ctrl+Shift";
+            _overlayHotkeyKey = "O";
+            if (TxtOverlayHotkeyShortcut != null)
+                TxtOverlayHotkeyShortcut.Text = GlobalHotkeyService.FormatShortcutDisplay(_overlayHotkeyModifiers, _overlayHotkeyKey);
+            if (!_isBinding) SaveUiIntoSettings();
+            RefreshOverlayHotkeyFeedback();
+        }
+
+        private void RefreshOverlayHotkeyFeedback()
+        {
+            if (TxtOverlayHotkeyFeedback == null) return;
+            if (ChkUseOverlayHotkey?.IsChecked != true)
+            {
+                TxtOverlayHotkeyFeedback.Visibility = Visibility.Collapsed;
+                return;
+            }
+            string formatted = GlobalHotkeyService.FormatShortcutDisplay(_overlayHotkeyModifiers, _overlayHotkeyKey);
+            if (GlobalHotkeyService.Instance.IsOverlayHotkeyRegistered)
+            {
+                TxtOverlayHotkeyFeedback.Text = $"Active: {formatted}";
+                TxtOverlayHotkeyFeedback.SetResourceReference(TextBlock.ForegroundProperty, "SuccessTextBrush");
+            }
+            else
+            {
+                TxtOverlayHotkeyFeedback.Text = LocalizationService.Format("Settings_HotkeyConflict", formatted);
+                TxtOverlayHotkeyFeedback.SetResourceReference(TextBlock.ForegroundProperty, "DangerTextBrush");
+            }
+            TxtOverlayHotkeyFeedback.Visibility = Visibility.Visible;
+        }
+
+        private void TxtOverlayHotkeyShortcut_GotKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
+        {
+            HandleHotkeyFocus(TxtOverlayHotkeyShortcut);
+        }
+
+        private void TxtOverlayHotkeyShortcut_LostKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
+        {
+            HandleHotkeyBlur(TxtOverlayHotkeyShortcut, _overlayHotkeyModifiers, _overlayHotkeyKey, () => { });
+        }
+
+        private void TxtOverlayHotkeyShortcut_PreviewKeyDown(object sender, KeyEventArgs e)
+        {
+            HandleHotkeyPreviewKeyDown(e, TxtOverlayHotkeyShortcut, ref _overlayHotkeyModifiers, ref _overlayHotkeyKey, () =>
+            {
+                SaveUiIntoSettings();
+            });
         }
 
         private void ChkAutoRamEnabled_Changed(object sender, RoutedEventArgs e)

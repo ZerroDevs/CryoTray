@@ -112,6 +112,9 @@ namespace CryoTray.Models
         public bool ShowHeroCard { get; set; } = true;
         public bool ShowCoolingModeRow { get; set; } = true;
         public bool ShowQuickActionsRow { get; set; } = true;
+        public bool ShowQuickGameReady { get; set; } = true;
+        public bool ShowQuickAutoBoost { get; set; } = true;
+        public bool ShowQuickKeepAwake { get; set; } = true;
         public bool ShowGpuRow { get; set; } = true;
         public bool ShowActiveUtilityBar { get; set; } = true;
         public bool ShowOverlayRow { get; set; } = false;
@@ -213,7 +216,7 @@ namespace CryoTray.Models
 
         // Overlay
         public bool OverlayEnabled { get; set; } = false;
-        public bool OverlayClickThrough { get; set; } = false;
+        public bool OverlayClickThrough { get; set; } = true;
         public bool OverlayShowCpuTemp { get; set; } = true;
         public bool OverlayShowCpuLoad { get; set; } = true;
         public bool OverlayShowCpuPower { get; set; } = true;
@@ -223,6 +226,18 @@ namespace CryoTray.Models
         public bool OverlayShowGpuPower { get; set; } = true;
         public bool OverlayShowRam { get; set; } = false;
         public bool OverlayShowBottleneckAlert { get; set; } = true;
+        public bool OverlayShowBorder { get; set; } = true;
+        public string OverlayStyle { get; set; } = "Detailed"; // "Compact", "Detailed"
+        public string OverlayPosition { get; set; } = "TopRight"; // "TopRight", "TopLeft", "TopCenter", "BottomRight", "BottomLeft", "BottomCenter", "Custom"
+        public bool OverlayShowVram { get; set; } = true;
+        public bool OverlayShowPagefile { get; set; } = true;
+        public bool OverlayShowNet { get; set; } = true;
+        public bool OverlayShowSsd { get; set; } = true;
+        public bool OverlayShowCores { get; set; } = true;
+        public bool OverlayShowFreed { get; set; } = true;
+        public bool UseOverlayHotkey { get; set; } = false;
+        public string OverlayHotkeyModifiers { get; set; } = "Ctrl+Shift";
+        public string OverlayHotkeyKey { get; set; } = "O";
         public bool ShowBatteryStatus { get; set; } = true;
         public int OverlayOpacityPercent { get; set; } = 90;
         public double? OverlayLeft { get; set; }

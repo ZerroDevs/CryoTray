@@ -1030,24 +1030,28 @@
                         </Grid>
                     </StackPanel>
 
-                    <!-- Checkboxes -->
-                    <CheckBox x:Name="ChkShowComputerName" Content="{DynamicResource Settings_ShowComputerName}" Checked="SettingChanged" Unchecked="SettingChanged"/>
-                    <CheckBox x:Name="ChkLaunchStartup" Content="{DynamicResource Settings_LaunchStartup}" Checked="ChkLaunchStartup_Changed" Unchecked="ChkLaunchStartup_Changed"/>
-                    <CheckBox x:Name="ChkLaunchBackground" Content="{DynamicResource Settings_LaunchBackground}" Checked="SettingChanged" Unchecked="SettingChanged"/>
+                    <!-- Checkboxes (compact 2-column layout) -->
+                    <UniformGrid Columns="2" Margin="0,2,0,6">
+                        <CheckBox x:Name="ChkShowComputerName" Content="{DynamicResource Settings_ShowComputerName}" Checked="SettingChanged" Unchecked="SettingChanged" Margin="0,2,8,2"/>
+                        <CheckBox x:Name="ChkLaunchStartup" Content="{DynamicResource Settings_LaunchStartup}" Checked="ChkLaunchStartup_Changed" Unchecked="ChkLaunchStartup_Changed" Margin="0,2,0,2"/>
+                        <CheckBox x:Name="ChkLaunchBackground" Content="{DynamicResource Settings_LaunchBackground}" Checked="SettingChanged" Unchecked="SettingChanged" Margin="0,2,8,2"/>
+                        <CheckBox x:Name="ChkPinToTaskbar" Content="{DynamicResource Settings_PinToTaskbar}" Checked="SettingChanged" Unchecked="SettingChanged" Margin="0,2,0,2"/>
+                        <CheckBox x:Name="ChkAlwaysOnTop" Content="{DynamicResource Settings_AlwaysOnTop}" Checked="SettingChanged" Unchecked="SettingChanged" Margin="0,2,8,2"/>
+                        <CheckBox x:Name="ChkHideOnFocusLoss" Content="{DynamicResource Settings_HideOnFocusLoss}" Checked="SettingChanged" Unchecked="SettingChanged" Margin="0,2,0,2"/>
+                    </UniformGrid>
                     <Button x:Name="BtnOpenStartupManager"
                             Content="{DynamicResource Settings_OpenStartupManager}"
                             Click="BtnOpenStartupManager_Click"
                             Style="{StaticResource SettingsFooterButton}"
                             HorizontalAlignment="Left"
-                            Margin="28,-2,0,8"
+                            Margin="0,0,0,8"
                             Padding="10,5"
                             AutomationProperties.Name="{DynamicResource Settings_OpenStartupManager}"/>
-                    <CheckBox x:Name="ChkEnableCoolingOnLaunch" Content="{DynamicResource Settings_EnableCoolingOnLaunch}" Checked="SettingChanged" Unchecked="SettingChanged"/>
-                    <CheckBox x:Name="ChkEnableCoolingOnBattery" Content="{DynamicResource Settings_EnableCoolingOnBattery}" Checked="SettingChanged" Unchecked="SettingChanged"/>
-                    <CheckBox x:Name="ChkDisableCoolingOnExit" Content="{DynamicResource Settings_DisableCoolingOnExit}" Checked="SettingChanged" Unchecked="SettingChanged"/>
-                    <CheckBox x:Name="ChkPinToTaskbar" Content="{DynamicResource Settings_PinToTaskbar}" Checked="SettingChanged" Unchecked="SettingChanged"/>
-                    <CheckBox x:Name="ChkAlwaysOnTop" Content="{DynamicResource Settings_AlwaysOnTop}" Checked="SettingChanged" Unchecked="SettingChanged"/>
-                    <CheckBox x:Name="ChkHideOnFocusLoss" Content="{DynamicResource Settings_HideOnFocusLoss}" Checked="SettingChanged" Unchecked="SettingChanged"/>
+                    <UniformGrid Columns="2" Margin="0,0,0,6">
+                        <CheckBox x:Name="ChkEnableCoolingOnLaunch" Content="{DynamicResource Settings_EnableCoolingOnLaunch}" Checked="SettingChanged" Unchecked="SettingChanged" Margin="0,2,8,2"/>
+                        <CheckBox x:Name="ChkEnableCoolingOnBattery" Content="{DynamicResource Settings_EnableCoolingOnBattery}" Checked="SettingChanged" Unchecked="SettingChanged" Margin="0,2,0,2"/>
+                        <CheckBox x:Name="ChkDisableCoolingOnExit" Content="{DynamicResource Settings_DisableCoolingOnExit}" Checked="SettingChanged" Unchecked="SettingChanged" Margin="0,2,8,2"/>
+                    </UniformGrid>
                     <CheckBox x:Name="ChkEnableLiveTelemetryStream" Content="{DynamicResource Settings_EnableLiveTelemetryStream}" ToolTip="{DynamicResource Settings_EnableLiveTelemetryStreamTip}" Checked="SettingChanged" Unchecked="SettingChanged"/>
                     <StackPanel Orientation="Horizontal" Margin="28,-2,0,8">
                         <TextBlock Text="{DynamicResource Settings_LiveTelemetryModeLabel}" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12"/>
@@ -1428,33 +1432,45 @@
                     <TextBlock Text="{DynamicResource Settings_LayoutPresetDesc}" Foreground="{DynamicResource TextMutedBrush}" FontSize="11" TextWrapping="Wrap" Margin="0,4,0,6"/>
                     <TextBlock Text="{DynamicResource Settings_DashboardVisibilityDesc}" Foreground="{DynamicResource TextMutedBrush}" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,10"/>
 
-                    <TextBlock Text="{DynamicResource Settings_DashboardSections}" Foreground="{DynamicResource TextPrimaryBrush}" FontWeight="SemiBold" FontSize="13" Margin="0,6,0,10"/>
-                    <CheckBox x:Name="ChkShowHeroCard" Content="{DynamicResource Settings_ShowHeroCard}" Checked="SettingChanged" Unchecked="SettingChanged"/>
-                    <CheckBox x:Name="ChkShowCpuGraphView" Content="{DynamicResource Settings_ShowCpuGraph}" Checked="ViewVisibility_Changed" Unchecked="ViewVisibility_Changed"/>
-                    <CheckBox x:Name="ChkShowCoolingModeRow" Content="{DynamicResource Settings_ShowCoolingModeRow}" Checked="SettingChanged" Unchecked="SettingChanged"/>
-                    <CheckBox x:Name="ChkShowQuickActionsRow" Content="{DynamicResource Settings_ShowQuickActionsRow}" Checked="SettingChanged" Unchecked="SettingChanged"/>
+                    <TextBlock Text="{DynamicResource Settings_DashboardSections}" Foreground="{DynamicResource TextPrimaryBrush}" FontWeight="SemiBold" FontSize="13" Margin="0,6,0,8"/>
+                    <UniformGrid Columns="2" Margin="0,0,0,4">
+                        <CheckBox x:Name="ChkShowHeroCard" Content="{DynamicResource Settings_ShowHeroCard}" Checked="SettingChanged" Unchecked="SettingChanged" Margin="0,2,8,2"/>
+                        <CheckBox x:Name="ChkShowCpuGraphView" Content="{DynamicResource Settings_ShowCpuGraph}" Checked="ViewVisibility_Changed" Unchecked="ViewVisibility_Changed" Margin="0,2,0,2"/>
+                        <CheckBox x:Name="ChkShowCoolingModeRow" Content="{DynamicResource Settings_ShowCoolingModeRow}" Checked="SettingChanged" Unchecked="SettingChanged" Margin="0,2,8,2"/>
+                        <CheckBox x:Name="ChkShowQuickActionsRow" Content="{DynamicResource Settings_ShowQuickActionsRow}" Checked="SettingChanged" Unchecked="SettingChanged" Margin="0,2,0,2"/>
+                    </UniformGrid>
 
-                    <TextBlock Text="{DynamicResource Settings_DashboardRows}" Foreground="{DynamicResource TextPrimaryBrush}" FontWeight="SemiBold" FontSize="13" Margin="0,16,0,10"/>
-                    <CheckBox x:Name="ChkShowCpuClockView" Content="{DynamicResource Settings_ShowCpuClock}" Checked="ViewVisibility_Changed" Unchecked="ViewVisibility_Changed"/>
-                    <CheckBox x:Name="ChkShowRamRow" Content="{DynamicResource Settings_ShowRamRow}" Checked="SettingChanged" Unchecked="SettingChanged"/>
-                    <CheckBox x:Name="ChkShowGpuRow" Content="{DynamicResource Settings_ShowGpuRow}" Checked="SettingChanged" Unchecked="SettingChanged"/>
-                    <CheckBox x:Name="ChkShowDiskTempView" Content="{DynamicResource Settings_ShowDiskTemp}" Checked="ViewVisibility_Changed" Unchecked="ViewVisibility_Changed"/>
-                    <CheckBox x:Name="ChkShowOverlayRowView" Content="{DynamicResource Settings_ShowOverlayRow}" Checked="ViewVisibility_Changed" Unchecked="ViewVisibility_Changed"/>
-                    <CheckBox x:Name="ChkShowAutopilotRow" Content="{DynamicResource Settings_ShowAutopilotRow}" Checked="SettingChanged" Unchecked="SettingChanged"/>
-                    <CheckBox x:Name="ChkShowActiveUtilityBar" Content="{DynamicResource Settings_ShowActiveUtilityBar}" Checked="SettingChanged" Unchecked="SettingChanged"/>
+                    <TextBlock Text="{DynamicResource Settings_QuickActionsSection}" Foreground="{DynamicResource TextPrimaryBrush}" FontWeight="SemiBold" FontSize="13" Margin="0,12,0,8"/>
+                    <UniformGrid Columns="2" Margin="0,0,0,4">
+                        <CheckBox x:Name="ChkQuickShowGameReady" Content="{DynamicResource Settings_QuickShowGameReady}" Checked="SettingChanged" Unchecked="SettingChanged" Margin="0,2,8,2"/>
+                        <CheckBox x:Name="ChkQuickShowAutoBoost" Content="{DynamicResource Settings_QuickShowAutoBoost}" Checked="SettingChanged" Unchecked="SettingChanged" Margin="0,2,0,2"/>
+                        <CheckBox x:Name="ChkQuickShowKeepAwake" Content="{DynamicResource Settings_QuickShowKeepAwake}" Checked="SettingChanged" Unchecked="SettingChanged" Margin="0,2,8,2"/>
+                        <CheckBox x:Name="ChkQuickShowOverlayView" Content="{DynamicResource Settings_QuickShowOverlay}" Checked="ViewVisibility_Changed" Unchecked="ViewVisibility_Changed" Margin="0,2,0,2"/>
+                    </UniformGrid>
 
-                    <TextBlock Text="{DynamicResource Settings_DashboardLines}" Foreground="{DynamicResource TextPrimaryBrush}" FontWeight="SemiBold" FontSize="13" Margin="0,16,0,10"/>
-                    <CheckBox x:Name="ChkShowCpuBaseSpeedView" Content="{DynamicResource Settings_ShowCpuBaseSpeed}" Checked="ViewVisibility_Changed" Unchecked="ViewVisibility_Changed"/>
-                    <CheckBox x:Name="ChkShowCpuLoadView" Content="{DynamicResource Settings_ShowCpuLoad}" Checked="ViewVisibility_Changed" Unchecked="ViewVisibility_Changed"/>
-                    <CheckBox x:Name="ChkShowCpuPowerView" Content="{DynamicResource Settings_ShowCpuPower}" Checked="ViewVisibility_Changed" Unchecked="ViewVisibility_Changed"/>
-                    <CheckBox x:Name="ChkShowGpuTempView" Content="{DynamicResource Settings_ShowGpuTemp}" Checked="ViewVisibility_Changed" Unchecked="ViewVisibility_Changed"/>
-                    <CheckBox x:Name="ChkShowGpuPowerView" Content="{DynamicResource Settings_ShowGpuPower}" Checked="ViewVisibility_Changed" Unchecked="ViewVisibility_Changed"/>
-                    <CheckBox x:Name="ChkShowGpuLoadView" Content="{DynamicResource Settings_ShowGpuLoad}" Checked="ViewVisibility_Changed" Unchecked="ViewVisibility_Changed"/>
-                    <CheckBox x:Name="ChkShowGpuNameView" Content="{DynamicResource Settings_ShowGpuName}" Checked="ViewVisibility_Changed" Unchecked="ViewVisibility_Changed"/>
-                    <CheckBox x:Name="ChkShowGpuHotspotView" Content="{DynamicResource Settings_ShowGpuHotspot}" Checked="ViewVisibility_Changed" Unchecked="ViewVisibility_Changed"/>
-                    <CheckBox x:Name="ChkShowGpuVramView" Content="{DynamicResource Settings_ShowGpuVram}" Checked="ViewVisibility_Changed" Unchecked="ViewVisibility_Changed"/>
-                    <CheckBox x:Name="ChkShowGpuFanView" Content="{DynamicResource Settings_ShowGpuFan}" Checked="ViewVisibility_Changed" Unchecked="ViewVisibility_Changed"/>
-                    <CheckBox x:Name="ChkShowGpuDetailsView" Content="{DynamicResource Settings_ShowGpuDetails}" Checked="ViewVisibility_Changed" Unchecked="ViewVisibility_Changed"/>
+                    <TextBlock Text="{DynamicResource Settings_DashboardRows}" Foreground="{DynamicResource TextPrimaryBrush}" FontWeight="SemiBold" FontSize="13" Margin="0,12,0,8"/>
+                    <UniformGrid Columns="2" Margin="0,0,0,4">
+                        <CheckBox x:Name="ChkShowCpuClockView" Content="{DynamicResource Settings_ShowCpuClock}" Checked="ViewVisibility_Changed" Unchecked="ViewVisibility_Changed" Margin="0,2,8,2"/>
+                        <CheckBox x:Name="ChkShowRamRow" Content="{DynamicResource Settings_ShowRamRow}" Checked="SettingChanged" Unchecked="SettingChanged" Margin="0,2,0,2"/>
+                        <CheckBox x:Name="ChkShowGpuRow" Content="{DynamicResource Settings_ShowGpuRow}" Checked="SettingChanged" Unchecked="SettingChanged" Margin="0,2,8,2"/>
+                        <CheckBox x:Name="ChkShowDiskTempView" Content="{DynamicResource Settings_ShowDiskTemp}" Checked="ViewVisibility_Changed" Unchecked="ViewVisibility_Changed" Margin="0,2,0,2"/>
+                        <CheckBox x:Name="ChkShowActiveUtilityBar" Content="{DynamicResource Settings_ShowActiveUtilityBar}" Checked="SettingChanged" Unchecked="SettingChanged" Margin="0,2,0,2"/>
+                    </UniformGrid>
+
+                    <TextBlock Text="{DynamicResource Settings_DashboardLines}" Foreground="{DynamicResource TextPrimaryBrush}" FontWeight="SemiBold" FontSize="13" Margin="0,12,0,8"/>
+                    <UniformGrid Columns="2" Margin="0,0,0,4">
+                        <CheckBox x:Name="ChkShowCpuBaseSpeedView" Content="{DynamicResource Settings_ShowCpuBaseSpeed}" Checked="ViewVisibility_Changed" Unchecked="ViewVisibility_Changed" Margin="0,2,8,2"/>
+                        <CheckBox x:Name="ChkShowCpuLoadView" Content="{DynamicResource Settings_ShowCpuLoad}" Checked="ViewVisibility_Changed" Unchecked="ViewVisibility_Changed" Margin="0,2,0,2"/>
+                        <CheckBox x:Name="ChkShowCpuPowerView" Content="{DynamicResource Settings_ShowCpuPower}" Checked="ViewVisibility_Changed" Unchecked="ViewVisibility_Changed" Margin="0,2,8,2"/>
+                        <CheckBox x:Name="ChkShowGpuTempView" Content="{DynamicResource Settings_ShowGpuTemp}" Checked="ViewVisibility_Changed" Unchecked="ViewVisibility_Changed" Margin="0,2,0,2"/>
+                        <CheckBox x:Name="ChkShowGpuPowerView" Content="{DynamicResource Settings_ShowGpuPower}" Checked="ViewVisibility_Changed" Unchecked="ViewVisibility_Changed" Margin="0,2,8,2"/>
+                        <CheckBox x:Name="ChkShowGpuLoadView" Content="{DynamicResource Settings_ShowGpuLoad}" Checked="ViewVisibility_Changed" Unchecked="ViewVisibility_Changed" Margin="0,2,0,2"/>
+                        <CheckBox x:Name="ChkShowGpuNameView" Content="{DynamicResource Settings_ShowGpuName}" Checked="ViewVisibility_Changed" Unchecked="ViewVisibility_Changed" Margin="0,2,8,2"/>
+                        <CheckBox x:Name="ChkShowGpuHotspotView" Content="{DynamicResource Settings_ShowGpuHotspot}" Checked="ViewVisibility_Changed" Unchecked="ViewVisibility_Changed" Margin="0,2,0,2"/>
+                        <CheckBox x:Name="ChkShowGpuVramView" Content="{DynamicResource Settings_ShowGpuVram}" Checked="ViewVisibility_Changed" Unchecked="ViewVisibility_Changed" Margin="0,2,8,2"/>
+                        <CheckBox x:Name="ChkShowGpuFanView" Content="{DynamicResource Settings_ShowGpuFan}" Checked="ViewVisibility_Changed" Unchecked="ViewVisibility_Changed" Margin="0,2,0,2"/>
+                        <CheckBox x:Name="ChkShowGpuDetailsView" Content="{DynamicResource Settings_ShowGpuDetails}" Checked="ViewVisibility_Changed" Unchecked="ViewVisibility_Changed" Margin="0,2,8,2"/>
+                    </UniformGrid>
 
                     <TextBlock Text="{DynamicResource Settings_SystemInfoReadouts}" Foreground="{DynamicResource TextPrimaryBrush}" FontWeight="SemiBold" FontSize="13" Margin="0,16,0,10"/>
                     <CheckBox x:Name="ChkShowFanSpeeds" Content="{DynamicResource Settings_ShowFanSpeeds}" Checked="SettingChanged" Unchecked="SettingChanged"/>
@@ -1463,11 +1479,78 @@
 
                 <!-- OVERLAY TAB -->
                 <StackPanel x:Name="PanelOverlay" Visibility="Collapsed">
-                    <CheckBox x:Name="ChkShowOverlayRow" Content="{DynamicResource Settings_ShowOverlayRow}" Checked="SettingChanged" Unchecked="SettingChanged" Margin="0,0,0,12"/>
-                    <Rectangle Height="1" Fill="{DynamicResource DividerBrush}" Margin="0,0,0,14"/>
+                    <Grid Margin="0,0,0,12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <CheckBox x:Name="ChkShowOverlayRow" Content="{DynamicResource Settings_ShowOverlayRow}" Checked="SettingChanged" Unchecked="SettingChanged" VerticalAlignment="Center"/>
+                        <Button x:Name="BtnToggleOverlayFromSettings"
+                                Grid.Column="1"
+                                Content="{DynamicResource Settings_OverlayShowBtn}"
+                                Click="BtnToggleOverlayFromSettings_Click"
+                                Style="{StaticResource SettingsFooterButton}"
+                                Padding="12,5"/>
+                    </Grid>
+                    <Rectangle Height="1" Fill="{DynamicResource DividerBrush}" Margin="0,0,0,12"/>
 
-                    <CheckBox x:Name="ChkOverlayClickThrough" Content="{DynamicResource Settings_OverlayClickThrough}" Checked="SettingChanged" Unchecked="SettingChanged" Margin="0,2,0,2"/>
-                    <TextBlock Text="{DynamicResource Settings_OverlayClickThroughHint}" Foreground="{DynamicResource TextMutedBrush}" FontSize="11" TextWrapping="Wrap" Margin="28,0,0,10"/>
+                    <Grid Margin="0,0,0,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="130"/>
+                            <ColumnDefinition Width="168"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="{DynamicResource Settings_OverlayStyle}"
+                                   Foreground="{DynamicResource TextPrimaryBrush}"
+                                   FontSize="13"
+                                   VerticalAlignment="Center"/>
+                        <ComboBox x:Name="CmbOverlayStyle"
+                                  Grid.Column="1"
+                                  Width="168"
+                                  HorizontalAlignment="Left"
+                                  SelectionChanged="CmbOverlayStyle_SelectionChanged"
+                                  AutomationProperties.Name="{DynamicResource Settings_OverlayStyle}">
+                            <ComboBoxItem Content="{DynamicResource Overlay_StyleCompact}" Tag="Compact"/>
+                            <ComboBoxItem Content="{DynamicResource Overlay_StyleDetailed}" Tag="Detailed"/>
+                        </ComboBox>
+                    </Grid>
+
+                    <Grid Margin="0,0,0,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="130"/>
+                            <ColumnDefinition Width="168"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="{DynamicResource Settings_OverlayPosition}"
+                                   Foreground="{DynamicResource TextPrimaryBrush}"
+                                   FontSize="13"
+                                   VerticalAlignment="Center"/>
+                        <ComboBox x:Name="CmbOverlayPosition"
+                                  Grid.Column="1"
+                                  Width="168"
+                                  HorizontalAlignment="Left"
+                                  SelectionChanged="CmbOverlayPosition_SelectionChanged"
+                                  AutomationProperties.Name="{DynamicResource Settings_OverlayPosition}">
+                            <ComboBoxItem Content="{DynamicResource Overlay_PosTopRight}" Tag="TopRight"/>
+                            <ComboBoxItem Content="{DynamicResource Overlay_PosTopLeft}" Tag="TopLeft"/>
+                            <ComboBoxItem Content="{DynamicResource Overlay_PosTopCenter}" Tag="TopCenter"/>
+                            <ComboBoxItem Content="{DynamicResource Overlay_PosBottomRight}" Tag="BottomRight"/>
+                            <ComboBoxItem Content="{DynamicResource Overlay_PosBottomLeft}" Tag="BottomLeft"/>
+                            <ComboBoxItem Content="{DynamicResource Overlay_PosBottomCenter}" Tag="BottomCenter"/>
+                            <ComboBoxItem Content="{DynamicResource Overlay_PosCustom}" Tag="Custom"/>
+                        </ComboBox>
+                        <Button x:Name="BtnOverlayPosReset"
+                                Grid.Column="2"
+                                Content="{DynamicResource Settings_OverlayResetPos}"
+                                Click="BtnOverlayPosReset_Click"
+                                Style="{StaticResource SettingsFooterButton}"
+                                Margin="8,0,0,0"
+                                Padding="10,4"/>
+                    </Grid>
+
+                    <CheckBox x:Name="ChkOverlayClickThrough" Content="{DynamicResource Settings_OverlayClickThrough}" Checked="SettingChanged" Unchecked="SettingChanged" Margin="0,0,0,2"/>
+                    <TextBlock Text="{DynamicResource Settings_OverlayClickThroughHint}" Foreground="{DynamicResource TextMutedBrush}" FontSize="11" TextWrapping="Wrap" Margin="28,0,0,8"/>
+                    <CheckBox x:Name="ChkOverlayShowBorder" Content="{DynamicResource Settings_OverlayShowBorder}" Checked="SettingChanged" Unchecked="SettingChanged" Margin="0,0,0,10"/>
+
                     <TextBlock Text="{DynamicResource Settings_OverlayOpacity}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" Margin="0,0,0,4"/>
                     <Grid Margin="0,0,0,4">
                         <Grid.ColumnDefinitions>
@@ -1485,7 +1568,39 @@
                         <TextBlock Grid.Column="1" x:Name="TxtOverlayOpacity" Text="90%" Foreground="{DynamicResource AccentTextBrush}" FontWeight="Bold" HorizontalAlignment="Right" VerticalAlignment="Center" FlowDirection="LeftToRight"/>
                     </Grid>
                     <TextBlock Text="{DynamicResource Settings_OverlayOpacityDesc}" Foreground="{DynamicResource TextMutedBrush}" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,8"/>
-                    <TextBlock Text="{DynamicResource Settings_OverlayReadouts}" Foreground="{DynamicResource TextPrimaryBrush}" FontWeight="SemiBold" FontSize="13" Margin="0,8,0,4"/>
+
+                    <!-- Overlay Hotkey (Off by default, with Default reset button) -->
+                    <Rectangle Height="1" Fill="{DynamicResource DividerBrush}" Margin="0,2,0,10"/>
+                    <CheckBox x:Name="ChkUseOverlayHotkey" Content="{DynamicResource Settings_OverlayUseHotkey}" Checked="ChkUseOverlayHotkey_Changed" Unchecked="ChkUseOverlayHotkey_Changed" Margin="0,0,0,6"/>
+                    <Grid Margin="28,0,0,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBox x:Name="TxtOverlayHotkeyShortcut"
+                                 IsReadOnly="True"
+                                 Cursor="Hand"
+                                 Height="28"
+                                 VerticalContentAlignment="Center"
+                                 Padding="8,0"
+                                 GotKeyboardFocus="TxtOverlayHotkeyShortcut_GotKeyboardFocus"
+                                 LostKeyboardFocus="TxtOverlayHotkeyShortcut_LostKeyboardFocus"
+                                 PreviewKeyDown="TxtOverlayHotkeyShortcut_PreviewKeyDown"/>
+                        <Button x:Name="BtnOverlayHotkeyDefault"
+                                Grid.Column="1"
+                                Content="{DynamicResource Settings_OverlayHotkeyDefault}"
+                                Click="BtnOverlayHotkeyDefault_Click"
+                                Style="{StaticResource SettingsFooterButton}"
+                                Margin="8,0,0,0"
+                                Padding="10,4"/>
+                    </Grid>
+                    <TextBlock x:Name="TxtOverlayHotkeyFeedback"
+                               Margin="28,-6,0,8"
+                               FontSize="11"
+                               Foreground="{DynamicResource TextMutedBrush}"
+                               Visibility="Collapsed"/>
+
+                    <TextBlock Text="{DynamicResource Settings_OverlayReadouts}" Foreground="{DynamicResource TextPrimaryBrush}" FontWeight="SemiBold" FontSize="13" Margin="0,2,0,4"/>
                     <TextBlock Text="{DynamicResource Settings_OverlayReadoutsDesc}" Foreground="{DynamicResource TextMutedBrush}" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,8"/>
                     <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
                         <Button x:Name="BtnOverlayPresetMinimal"
@@ -1506,15 +1621,23 @@
                                 Tag="Full"
                                 Style="{StaticResource SettingsFooterButton}"/>
                     </StackPanel>
-                    <CheckBox x:Name="ChkOverlayCpuTemp" Content="{DynamicResource Settings_OverlayCpuTemp}" Checked="SettingChanged" Unchecked="SettingChanged"/>
-                    <CheckBox x:Name="ChkOverlayCpuLoad" Content="{DynamicResource Settings_OverlayCpuLoad}" Checked="SettingChanged" Unchecked="SettingChanged"/>
-                    <CheckBox x:Name="ChkOverlayCpuPower" Content="{DynamicResource Settings_OverlayCpuPower}" Checked="SettingChanged" Unchecked="SettingChanged"/>
-                    <CheckBox x:Name="ChkOverlayCpuClock" Content="{DynamicResource Settings_OverlayCpuClock}" Checked="SettingChanged" Unchecked="SettingChanged"/>
-                    <CheckBox x:Name="ChkOverlayGpuTemp" Content="{DynamicResource Settings_OverlayGpuTemp}" Checked="SettingChanged" Unchecked="SettingChanged" Margin="0,4,0,0"/>
-                    <CheckBox x:Name="ChkOverlayGpuLoad" Content="{DynamicResource Settings_OverlayGpuLoad}" Checked="SettingChanged" Unchecked="SettingChanged"/>
-                    <CheckBox x:Name="ChkOverlayGpuPower" Content="{DynamicResource Settings_OverlayGpuPower}" Checked="SettingChanged" Unchecked="SettingChanged"/>
-                    <CheckBox x:Name="ChkOverlayShowRam" Content="{DynamicResource Settings_OverlayShowRam}" Checked="SettingChanged" Unchecked="SettingChanged"/>
-                    <CheckBox x:Name="ChkOverlayShowBottleneckAlert" Content="{DynamicResource Settings_OverlayShowBottleneckAlert}" Checked="SettingChanged" Unchecked="SettingChanged" Margin="0,6,0,0"/>
+                    <UniformGrid Columns="2" Margin="0,0,0,6">
+                        <CheckBox x:Name="ChkOverlayCpuTemp" Content="{DynamicResource Settings_OverlayCpuTemp}" Checked="SettingChanged" Unchecked="SettingChanged" Margin="0,2,8,2"/>
+                        <CheckBox x:Name="ChkOverlayGpuTemp" Content="{DynamicResource Settings_OverlayGpuTemp}" Checked="SettingChanged" Unchecked="SettingChanged" Margin="0,2,0,2"/>
+                        <CheckBox x:Name="ChkOverlayCpuLoad" Content="{DynamicResource Settings_OverlayCpuLoad}" Checked="SettingChanged" Unchecked="SettingChanged" Margin="0,2,8,2"/>
+                        <CheckBox x:Name="ChkOverlayGpuLoad" Content="{DynamicResource Settings_OverlayGpuLoad}" Checked="SettingChanged" Unchecked="SettingChanged" Margin="0,2,0,2"/>
+                        <CheckBox x:Name="ChkOverlayCpuPower" Content="{DynamicResource Settings_OverlayCpuPower}" Checked="SettingChanged" Unchecked="SettingChanged" Margin="0,2,8,2"/>
+                        <CheckBox x:Name="ChkOverlayGpuPower" Content="{DynamicResource Settings_OverlayGpuPower}" Checked="SettingChanged" Unchecked="SettingChanged" Margin="0,2,0,2"/>
+                        <CheckBox x:Name="ChkOverlayCpuClock" Content="{DynamicResource Settings_OverlayCpuClock}" Checked="SettingChanged" Unchecked="SettingChanged" Margin="0,2,8,2"/>
+                        <CheckBox x:Name="ChkOverlayShowRam" Content="{DynamicResource Settings_OverlayShowRam}" Checked="SettingChanged" Unchecked="SettingChanged" Margin="0,2,0,2"/>
+                        <CheckBox x:Name="ChkOverlayShowVram" Content="{DynamicResource Settings_OverlayShowVram}" Checked="SettingChanged" Unchecked="SettingChanged" Margin="0,2,8,2"/>
+                        <CheckBox x:Name="ChkOverlayShowPagefile" Content="{DynamicResource Settings_OverlayShowPagefile}" Checked="SettingChanged" Unchecked="SettingChanged" Margin="0,2,0,2"/>
+                        <CheckBox x:Name="ChkOverlayShowNet" Content="{DynamicResource Settings_OverlayShowNet}" Checked="SettingChanged" Unchecked="SettingChanged" Margin="0,2,8,2"/>
+                        <CheckBox x:Name="ChkOverlayShowSsd" Content="{DynamicResource Settings_OverlayShowSsd}" Checked="SettingChanged" Unchecked="SettingChanged" Margin="0,2,0,2"/>
+                        <CheckBox x:Name="ChkOverlayShowCores" Content="{DynamicResource Settings_OverlayShowCores}" Checked="SettingChanged" Unchecked="SettingChanged" Margin="0,2,8,2"/>
+                        <CheckBox x:Name="ChkOverlayShowFreed" Content="{DynamicResource Settings_OverlayShowFreed}" Checked="SettingChanged" Unchecked="SettingChanged" Margin="0,2,0,2"/>
+                    </UniformGrid>
+                    <CheckBox x:Name="ChkOverlayShowBottleneckAlert" Content="{DynamicResource Settings_OverlayShowBottleneckAlert}" Checked="SettingChanged" Unchecked="SettingChanged" Margin="0,2,0,0"/>
                     <StackPanel x:Name="PnlBatterySetting" Margin="0,10,0,0">
                         <CheckBox x:Name="ChkShowBatteryStatus" Content="{DynamicResource Settings_ShowBatteryStatus}" Checked="SettingChanged" Unchecked="SettingChanged"/>
                         <TextBlock Text="{DynamicResource Settings_ShowBatteryStatusDesc}" Foreground="{DynamicResource TextMutedBrush}" FontSize="11" TextWrapping="Wrap" Margin="28,2,0,6"/>
@@ -2051,10 +2174,12 @@
 
                     <TextBlock Text="{DynamicResource Settings_RamCleaningOptions}" Foreground="{DynamicResource TextPrimaryBrush}" FontWeight="SemiBold" FontSize="13.5" Margin="0,0,0,4"/>
                     <TextBlock Text="{DynamicResource Settings_RamCleaningDesc}" Foreground="{DynamicResource TextTertiaryBrush}" FontSize="11.5" TextWrapping="Wrap" Margin="0,0,0,6"/>
-                    <CheckBox x:Name="ChkRamFreeWorkingSets" Content="{DynamicResource Settings_RamFreeWorkingSets}" Checked="SettingChanged" Unchecked="SettingChanged" Margin="0,8,0,8"/>
-                    <CheckBox x:Name="ChkRamClearStandby" Content="{DynamicResource Settings_RamClearStandby}" Checked="SettingChanged" Unchecked="SettingChanged" Margin="0,8,0,8"/>
-                    <CheckBox x:Name="ChkRamClearClipboard" Content="{DynamicResource Settings_RamClearClipboard}" Checked="SettingChanged" Unchecked="SettingChanged" Margin="0,8,0,8"/>
-                    <CheckBox x:Name="ChkRamShowNotification" Content="{DynamicResource Settings_RamShowNotification}" Checked="SettingChanged" Unchecked="SettingChanged" Margin="0,8,0,8"/>
+                    <UniformGrid Columns="2" Margin="0,4,0,6">
+                        <CheckBox x:Name="ChkRamFreeWorkingSets" Content="{DynamicResource Settings_RamFreeWorkingSets}" Checked="SettingChanged" Unchecked="SettingChanged" Margin="0,4,8,4"/>
+                        <CheckBox x:Name="ChkRamClearStandby" Content="{DynamicResource Settings_RamClearStandby}" Checked="SettingChanged" Unchecked="SettingChanged" Margin="0,4,0,4"/>
+                        <CheckBox x:Name="ChkRamClearClipboard" Content="{DynamicResource Settings_RamClearClipboard}" Checked="SettingChanged" Unchecked="SettingChanged" Margin="0,4,8,4"/>
+                        <CheckBox x:Name="ChkRamShowNotification" Content="{DynamicResource Settings_RamShowNotification}" Checked="SettingChanged" Unchecked="SettingChanged" Margin="0,4,0,4"/>
+                    </UniformGrid>
 
                     <Rectangle Height="1" Fill="{DynamicResource DividerBrush}" Margin="0,12,0,16"/>
 
@@ -2222,7 +2347,7 @@
                                                FontSize="11"
                                                Margin="6,5"
                                                IsHitTestVisible="False"/>
-                                    <ScrollViewer MaxHeight="96" VerticalScrollBarVisibility="Auto">
+                                    <ScrollViewer MaxHeight="96" VerticalScrollBarVisibility="Auto" PreviewMouseWheel="NestedScroll_PreviewMouseWheel">
                                         <StackPanel x:Name="PnlBgTrimExclusions"/>
                                     </ScrollViewer>
                                 </Grid>
@@ -2493,16 +2618,18 @@
 
                     <Rectangle Height="1" Fill="{DynamicResource DividerBrush}" Margin="0,2,0,14"/>
 
-                    <TextBlock Text="{DynamicResource Settings_DashboardReadouts}" Foreground="{DynamicResource TextPrimaryBrush}" FontWeight="SemiBold" FontSize="13" Margin="0,0,0,10"/>
-                    <CheckBox x:Name="ChkShowGpuPower" Content="{DynamicResource Settings_ShowGpuPower}" Checked="SettingChanged" Unchecked="SettingChanged"/>
-                    <CheckBox x:Name="ChkShowGpuLoad" Content="{DynamicResource Settings_ShowGpuLoad}" Checked="SettingChanged" Unchecked="SettingChanged"/>
-                    <CheckBox x:Name="ChkShowGpuTemp" Content="{DynamicResource Settings_ShowGpuTemp}" Checked="SettingChanged" Unchecked="SettingChanged"/>
-                    <CheckBox x:Name="ChkShowGpuName" Content="{DynamicResource Settings_ShowGpuName}" Checked="SettingChanged" Unchecked="SettingChanged"/>
-                    <CheckBox x:Name="ChkShowGpuHotspot" Content="{DynamicResource Settings_ShowGpuHotspot}" Checked="SettingChanged" Unchecked="SettingChanged"/>
-                    <CheckBox x:Name="ChkShowGpuVram" Content="{DynamicResource Settings_ShowGpuVram}" Checked="SettingChanged" Unchecked="SettingChanged"/>
-                    <CheckBox x:Name="ChkShowGpuFan" Content="{DynamicResource Settings_ShowGpuFan}" Checked="SettingChanged" Unchecked="SettingChanged"/>
-                    <CheckBox x:Name="ChkShowGpuDetails" Content="{DynamicResource Settings_ShowGpuDetails}" Checked="SettingChanged" Unchecked="SettingChanged"/>
-                    <TextBlock Text="{DynamicResource Settings_ShowGpuDetailsDesc}" Foreground="{DynamicResource TextMutedBrush}" FontSize="11" TextWrapping="Wrap" Margin="28,2,0,8"/>
+                    <TextBlock Text="{DynamicResource Settings_DashboardReadouts}" Foreground="{DynamicResource TextPrimaryBrush}" FontWeight="SemiBold" FontSize="13" Margin="0,0,0,8"/>
+                    <UniformGrid Columns="2" Margin="0,0,0,4">
+                        <CheckBox x:Name="ChkShowGpuPower" Content="{DynamicResource Settings_ShowGpuPower}" Checked="SettingChanged" Unchecked="SettingChanged" Margin="0,2,8,2"/>
+                        <CheckBox x:Name="ChkShowGpuLoad" Content="{DynamicResource Settings_ShowGpuLoad}" Checked="SettingChanged" Unchecked="SettingChanged" Margin="0,2,0,2"/>
+                        <CheckBox x:Name="ChkShowGpuTemp" Content="{DynamicResource Settings_ShowGpuTemp}" Checked="SettingChanged" Unchecked="SettingChanged" Margin="0,2,8,2"/>
+                        <CheckBox x:Name="ChkShowGpuName" Content="{DynamicResource Settings_ShowGpuName}" Checked="SettingChanged" Unchecked="SettingChanged" Margin="0,2,0,2"/>
+                        <CheckBox x:Name="ChkShowGpuHotspot" Content="{DynamicResource Settings_ShowGpuHotspot}" Checked="SettingChanged" Unchecked="SettingChanged" Margin="0,2,8,2"/>
+                        <CheckBox x:Name="ChkShowGpuVram" Content="{DynamicResource Settings_ShowGpuVram}" Checked="SettingChanged" Unchecked="SettingChanged" Margin="0,2,0,2"/>
+                        <CheckBox x:Name="ChkShowGpuFan" Content="{DynamicResource Settings_ShowGpuFan}" Checked="SettingChanged" Unchecked="SettingChanged" Margin="0,2,8,2"/>
+                        <CheckBox x:Name="ChkShowGpuDetails" Content="{DynamicResource Settings_ShowGpuDetails}" Checked="SettingChanged" Unchecked="SettingChanged" Margin="0,2,0,2"/>
+                    </UniformGrid>
+                    <TextBlock Text="{DynamicResource Settings_ShowGpuDetailsDesc}" Foreground="{DynamicResource TextMutedBrush}" FontSize="11" TextWrapping="Wrap" Margin="0,2,0,8"/>
                     <Grid Margin="0,0,0,8">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
@@ -2731,7 +2858,7 @@
                                        TextWrapping="Wrap"
                                        Margin="8,9"
                                        IsHitTestVisible="False"/>
-                            <ScrollViewer MaxHeight="168" VerticalScrollBarVisibility="Auto">
+                            <ScrollViewer MaxHeight="168" VerticalScrollBarVisibility="Auto" PreviewMouseWheel="NestedScroll_PreviewMouseWheel">
                                 <StackPanel x:Name="PnlAutopilotWhitelist"/>
                             </ScrollViewer>
                         </Grid>
@@ -3132,7 +3259,7 @@
                                        FontSize="11"
                                        FontWeight="SemiBold"
                                        Margin="0,0,0,4"/>
-                            <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="110">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="110" PreviewMouseWheel="NestedScroll_PreviewMouseWheel">
                                 <TextBlock x:Name="TxtUpdateNotes"
                                            Foreground="{DynamicResource TextTertiaryBrush}"
                                            FontSize="11"
@@ -3263,7 +3390,7 @@
                                            FontSize="11.5"
                                            TextWrapping="Wrap"
                                            Margin="0,6"/>
-                                <ScrollViewer MaxHeight="180" VerticalScrollBarVisibility="Auto">
+                                <ScrollViewer MaxHeight="180" VerticalScrollBarVisibility="Auto" PreviewMouseWheel="NestedScroll_PreviewMouseWheel">
                                     <StackPanel x:Name="PnlActivity"/>
                                 </ScrollViewer>
                             </Grid>

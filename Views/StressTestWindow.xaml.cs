@@ -40,6 +40,7 @@ namespace CryoTray.Views
         private Stopwatch _stopwatch = new();
         private readonly List<double> _testTemps = new();
         private readonly List<bool> _testCoolingStates = new();
+        private readonly List<TelemetrySample> _testChartSamples = new();
         private readonly List<TelemetrySample> _recordedSamples = new();
         private long[] _workerIterations = Array.Empty<long>();
         private long _lastIterationTotal;
@@ -54,6 +55,7 @@ namespace CryoTray.Views
         private Task _planSwitchChain = Task.CompletedTask;
         private int _pendingToggleSwitchCount;
         private int _pauseWorkersCount;
+        private int _lastHoverDataIndex = -1;
 
         internal readonly record struct StressCoolingComparison(
             bool HasOffPhase,
@@ -66,12 +68,14 @@ namespace CryoTray.Views
             double DeltaWatts,
             double OffIterationsPerSecond,
             double OnIterationsPerSecond,
-            double PerformanceRetainedPercent);
+            double PerformanceRetainedPercent,
+            double OffGhz = double.NaN,
+            double OnGhz = double.NaN,
+            double DeltaGhz = double.NaN);
 
         private const int DefaultFpsReference = 100;
         internal static readonly int[] FpsPresets = { 60, 100, 120, 144, 165, 240 };
-        private int _fpsReference = DefaultFpsReference;
-        private bool _isRestoringFpsReference;
+        private readonly int _fpsReference = DefaultFpsReference;
 
         private static Brush PhaseOffChartBrush => ThemeService.GetBrush("CoolingOffTextBrush");
         private static Brush PhaseOnChartBrush => ThemeService.GetBrush("AccentBrush");
@@ -90,13 +94,6 @@ namespace CryoTray.Views
         {
             InitializeComponent();
             LocalizationService.Instance.ApplyWindow(this);
-
-            int savedFpsReference = NormalizeFpsReference(
-                SettingsService.Instance.Current.StressFpsReference);
-            _fpsReference = savedFpsReference;
-            _isRestoringFpsReference = true;
-            CmbFpsReference.SelectedIndex = Array.IndexOf(FpsPresets, savedFpsReference);
-            _isRestoringFpsReference = false;
 
             _timer = new DispatcherTimer
             {
@@ -282,6 +279,7 @@ namespace CryoTray.Views
                 {
                     _testTemps.Add(snapshot.CpuTemp);
                     _testCoolingStates.Add(snapshot.CoolingModeActive);
+                    _testChartSamples.Add(sample);
                     DrawChart();
                 }
                 UpdateComparisonDisplay();
@@ -347,14 +345,17 @@ namespace CryoTray.Views
                 }
             }
 
-            (bool hasOff, double offTemp, double offWatts, double offIterations) =
+            (bool hasOff, double offTemp, double offWatts, double offIterations, double offGhz) =
                 SummarizePhase(offSamples, trailingWindow, isFahrenheit);
-            (bool hasOn, double onTemp, double onWatts, double onIterations) =
+            (bool hasOn, double onTemp, double onWatts, double onIterations, double onGhz) =
                 SummarizePhase(onSamples, trailingWindow, isFahrenheit);
 
             double deltaTemp = hasOff && hasOn ? onTemp - offTemp : double.NaN;
             double deltaWatts = hasOff && hasOn && double.IsFinite(offWatts) && double.IsFinite(onWatts)
                 ? onWatts - offWatts
+                : double.NaN;
+            double deltaGhz = hasOff && hasOn && double.IsFinite(offGhz) && double.IsFinite(onGhz)
+                ? onGhz - offGhz
                 : double.NaN;
             double performanceRetained = hasOff && hasOn &&
                                          double.IsFinite(offIterations) && offIterations > 0 &&
@@ -366,17 +367,18 @@ namespace CryoTray.Views
                 hasOff, offTemp, offWatts,
                 hasOn, onTemp, onWatts,
                 deltaTemp, deltaWatts,
-                offIterations, onIterations, performanceRetained);
+                offIterations, onIterations, performanceRetained,
+                offGhz, onGhz, deltaGhz);
         }
 
-        private static (bool HasSamples, double AvgTemp, double AvgWatts, double AvgIterations) SummarizePhase(
+        private static (bool HasSamples, double AvgTemp, double AvgWatts, double AvgIterations, double AvgGhz) SummarizePhase(
             List<TelemetrySample> samples,
             int trailingWindow,
             bool isFahrenheit)
         {
             if (samples.Count == 0)
             {
-                return (false, double.NaN, double.NaN, double.NaN);
+                return (false, double.NaN, double.NaN, double.NaN, double.NaN);
             }
 
             int start = Math.Max(0, samples.Count - trailingWindow);
@@ -386,6 +388,8 @@ namespace CryoTray.Views
             int wattsCount = 0;
             double iterationsSum = 0;
             int iterationsCount = 0;
+            double ghzSum = 0;
+            int ghzCount = 0;
 
             for (int i = start; i < samples.Count; i++)
             {
@@ -405,12 +409,20 @@ namespace CryoTray.Views
                     iterationsSum += iterations;
                     iterationsCount++;
                 }
+
+                double ghz = samples[i].CpuGhz;
+                if (double.IsFinite(ghz) && ghz > 0)
+                {
+                    ghzSum += ghz;
+                    ghzCount++;
+                }
             }
 
             double avgTemp = tempSum / count;
             double avgWatts = wattsCount > 0 ? wattsSum / wattsCount : double.NaN;
             double avgIterations = iterationsCount > 0 ? iterationsSum / iterationsCount : double.NaN;
-            return (true, avgTemp, avgWatts, avgIterations);
+            double avgGhz = ghzCount > 0 ? ghzSum / ghzCount : double.NaN;
+            return (true, avgTemp, avgWatts, avgIterations, avgGhz);
         }
 
         private double TakeIterationRate(bool coolingModeActive)
@@ -452,6 +464,28 @@ namespace CryoTray.Views
                 ? FormatPhaseText(cmp.OnTemp, cmp.OnWatts, unit)
                 : "--";
 
+            if (cmp.HasOffPhase && double.IsFinite(cmp.OffGhz) && cmp.OffGhz > 0)
+            {
+                TxtPhaseOffGhz.Text = $"{cmp.OffGhz:0.00} GHz";
+                TxtPhaseOffGhz.Visibility = Visibility.Visible;
+            }
+            else
+            {
+                TxtPhaseOffGhz.Text = string.Empty;
+                TxtPhaseOffGhz.Visibility = Visibility.Collapsed;
+            }
+
+            if (cmp.HasOnPhase && double.IsFinite(cmp.OnGhz) && cmp.OnGhz > 0)
+            {
+                TxtPhaseOnGhz.Text = $"{cmp.OnGhz:0.00} GHz";
+                TxtPhaseOnGhz.Visibility = Visibility.Visible;
+            }
+            else
+            {
+                TxtPhaseOnGhz.Text = string.Empty;
+                TxtPhaseOnGhz.Visibility = Visibility.Collapsed;
+            }
+
             if (cmp.HasOffPhase && cmp.HasOnPhase)
             {
                 long deltaTempRounded = (long)Math.Round(cmp.DeltaTemp);
@@ -466,11 +500,25 @@ namespace CryoTray.Views
 
                 TxtPhaseDelta.Text = deltaText;
                 TxtPhaseDelta.Foreground = cmp.DeltaTemp <= 0 ? DeltaGoodBrush : DeltaWarmBrush;
+
+                if (double.IsFinite(cmp.DeltaGhz))
+                {
+                    string ghzSign = cmp.DeltaGhz > 0.005 ? "+" : "";
+                    TxtPhaseDeltaGhz.Text = $"Δ {ghzSign}{cmp.DeltaGhz:0.00} GHz";
+                    TxtPhaseDeltaGhz.Visibility = Visibility.Visible;
+                }
+                else
+                {
+                    TxtPhaseDeltaGhz.Text = string.Empty;
+                    TxtPhaseDeltaGhz.Visibility = Visibility.Collapsed;
+                }
             }
             else
             {
                 TxtPhaseDelta.Text = LocalizationService.Get("Stress_DeltaHint");
                 TxtPhaseDelta.Foreground = DeltaHintBrush;
+                TxtPhaseDeltaGhz.Text = string.Empty;
+                TxtPhaseDeltaGhz.Visibility = Visibility.Collapsed;
             }
 
             if (double.IsFinite(cmp.PerformanceRetainedPercent))
@@ -480,21 +528,11 @@ namespace CryoTray.Views
                     "Stress_PerformanceRetained",
                     retainedPercent);
                 TxtPerformanceRetained.Visibility = Visibility.Visible;
-
-                var fpsImpact = ComputeFpsImpact(cmp.PerformanceRetainedPercent, _fpsReference);
-                TxtFpsImpact.Text = LocalizationService.Format(
-                    "Stress_FpsImpact",
-                    _fpsReference,
-                    fpsImpact.ProjectedFps,
-                    fpsImpact.LostFps);
-                TxtFpsImpact.Visibility = Visibility.Visible;
             }
             else
             {
                 TxtPerformanceRetained.Text = string.Empty;
-                TxtFpsImpact.Text = string.Empty;
                 TxtPerformanceRetained.Visibility = Visibility.Collapsed;
-                TxtFpsImpact.Visibility = Visibility.Collapsed;
             }
         }
 
@@ -515,30 +553,6 @@ namespace CryoTray.Views
         internal static int NormalizeFpsReference(int fps)
         {
             return Array.IndexOf(FpsPresets, fps) >= 0 ? fps : DefaultFpsReference;
-        }
-
-        private void CmbFpsReference_SelectionChanged(object sender, SelectionChangedEventArgs e)
-        {
-            if (_isRestoringFpsReference)
-            {
-                return;
-            }
-
-            int index = CmbFpsReference.SelectedIndex;
-            if (index < 0 || index >= FpsPresets.Length)
-            {
-                return;
-            }
-
-            _fpsReference = FpsPresets[index];
-            var settings = SettingsService.Instance.Current;
-            if (settings.StressFpsReference != _fpsReference)
-            {
-                settings.StressFpsReference = _fpsReference;
-                SettingsService.Instance.Save();
-            }
-
-            UpdateComparisonDisplay();
         }
 
         private static string FormatPhaseText(double temp, double watts, string unit)
@@ -642,6 +656,11 @@ namespace CryoTray.Views
                     long deltaW = (long)Math.Round(cmp.DeltaWatts);
                     deltaText += $" · {(deltaW > 0 ? "+" : "")}{deltaW} W";
                 }
+                if (double.IsFinite(cmp.DeltaGhz))
+                {
+                    string ghzSign = cmp.DeltaGhz > 0.005 ? "+" : "";
+                    deltaText += $" · {ghzSign}{cmp.DeltaGhz:0.00} GHz";
+                }
                 sb.AppendLine($"{LocalizationService.Get("Stress_PhaseDelta")}: {deltaText}");
             }
 
@@ -649,8 +668,6 @@ namespace CryoTray.Views
             {
                 long retained = (long)Math.Round(cmp.PerformanceRetainedPercent);
                 sb.AppendLine(LocalizationService.Format("Stress_PerformanceRetained", retained));
-                var fpsImpact = ComputeFpsImpact(cmp.PerformanceRetainedPercent, fpsReference);
-                sb.AppendLine(LocalizationService.Format("Stress_FpsImpact", fpsReference, fpsImpact.ProjectedFps, fpsImpact.LostFps));
             }
 
             return sb.ToString().TrimEnd();
@@ -669,7 +686,7 @@ namespace CryoTray.Views
 
             bool isFahrenheit = SettingsService.Instance.Current.TemperatureUnit == "Fahrenheit";
             double minT = 30;
-            double maxT = 95;
+            double maxT = 100;
             double labelMax = isFahrenheit ? (maxT * 9.0 / 5.0) + 32.0 : maxT;
             double labelMin = isFahrenheit ? (minT * 9.0 / 5.0) + 32.0 : minT;
 
@@ -688,6 +705,39 @@ namespace CryoTray.Views
                 };
                 ChartCanvas.Children.Add(line);
             }
+
+            // Draw dashed 95°C safety cutoff line
+            double cutoffNorm = Math.Clamp((ThermalSafetyCutoffCelsius - minT) / (maxT - minT), 0, 1);
+            double cutoffY = h - (cutoffNorm * (h - 10) + 5);
+            double cutoffDisplay = isFahrenheit
+                ? (ThermalSafetyCutoffCelsius * 9.0 / 5.0) + 32.0
+                : ThermalSafetyCutoffCelsius;
+            var cutoffLine = new Line
+            {
+                X1 = 0,
+                X2 = w,
+                Y1 = cutoffY,
+                Y2 = cutoffY,
+                Stroke = ThemeService.GetBrush("DangerTextBrush"),
+                StrokeThickness = 1,
+                StrokeDashArray = new DoubleCollection { 4, 3 },
+                Opacity = 0.65,
+                IsHitTestVisible = false
+            };
+            ChartCanvas.Children.Add(cutoffLine);
+
+            var cutoffLabel = new TextBlock
+            {
+                Text = LocalizationService.Format("Stress_CutoffLabel", Math.Round(cutoffDisplay)),
+                Foreground = ThemeService.GetBrush("DangerTextBrush"),
+                FontSize = 8.5,
+                FontWeight = FontWeights.SemiBold,
+                Opacity = 0.8,
+                IsHitTestVisible = false
+            };
+            Canvas.SetLeft(cutoffLabel, 42);
+            Canvas.SetTop(cutoffLabel, Math.Max(1, cutoffY + 2));
+            ChartCanvas.Children.Add(cutoffLabel);
 
             void AddScaleLabel(double deg, double top)
             {
@@ -744,6 +794,111 @@ namespace CryoTray.Views
             }
         }
 
+        private void ChartCanvas_MouseMove(object sender, MouseEventArgs e)
+        {
+            if (_testTemps.Count < 2 || ChartCanvas.ActualWidth <= 0 || ChartCanvas.ActualHeight <= 0)
+            {
+                HideChartHover();
+                return;
+            }
+
+            double w = ChartCanvas.ActualWidth;
+            double h = ChartCanvas.ActualHeight;
+            int maxCount = 60;
+            int startIdx = Math.Max(0, _testTemps.Count - maxCount);
+            int count = _testTemps.Count - startIdx;
+            double stepX = w / Math.Max(1, count - 1);
+
+            Point pos = e.GetPosition(ChartCanvas);
+            int relIdx = Math.Clamp((int)Math.Round(pos.X / stepX), 0, count - 1);
+            int dataIdx = startIdx + relIdx;
+
+            if (dataIdx == _lastHoverDataIndex && ChartHoverTooltip.Visibility == Visibility.Visible)
+            {
+                return;
+            }
+            _lastHoverDataIndex = dataIdx;
+
+            const double minT = 30;
+            const double maxT = 100;
+            double tempC = _testTemps[dataIdx];
+            double norm = Math.Clamp((tempC - minT) / (maxT - minT), 0, 1);
+            double px = relIdx * stepX;
+            double py = h - (norm * (h - 10) + 5);
+            bool coolingOn = dataIdx < _testCoolingStates.Count && _testCoolingStates[dataIdx];
+
+            HoverCrosshairLine.X1 = px;
+            HoverCrosshairLine.X2 = px;
+            HoverCrosshairLine.Y1 = 0;
+            HoverCrosshairLine.Y2 = h;
+            HoverCrosshairLine.Visibility = Visibility.Visible;
+
+            HoverPointDot.Fill = coolingOn ? PhaseOnChartBrush : PhaseOffChartBrush;
+            Canvas.SetLeft(HoverPointDot, px - 3.5);
+            Canvas.SetTop(HoverPointDot, py - 3.5);
+            HoverPointDot.Visibility = Visibility.Visible;
+
+            bool isFahrenheit = SettingsService.Instance.Current.TemperatureUnit == "Fahrenheit";
+            string unit = isFahrenheit ? "°F" : "°C";
+            double displayTemp = isFahrenheit ? (tempC * 9.0 / 5.0) + 32.0 : tempC;
+            var parts = new List<string>();
+
+            if (dataIdx < _testChartSamples.Count)
+            {
+                var sample = _testChartSamples[dataIdx];
+                if (_testChartSamples.Count > 0)
+                {
+                    TimeSpan dt = sample.Timestamp - _testChartSamples[0].Timestamp;
+                    if (dt < TimeSpan.Zero) dt = TimeSpan.Zero;
+                    parts.Add($"{dt:mm\\:ss}");
+                }
+                parts.Add($"{Math.Round(displayTemp)} {unit}");
+                if (sample.CpuPowerWatts.HasValue && sample.CpuPowerWatts.Value > 0)
+                {
+                    parts.Add($"{sample.CpuPowerWatts.Value} W");
+                }
+                if (double.IsFinite(sample.CpuGhz) && sample.CpuGhz > 0)
+                {
+                    parts.Add($"{sample.CpuGhz:0.00} GHz");
+                }
+            }
+            else
+            {
+                parts.Add($"{Math.Round(displayTemp)} {unit}");
+            }
+
+            parts.Add(LocalizationService.Get(coolingOn ? "Common_On" : "Common_Off"));
+            TxtChartHoverTooltip.Text = string.Join(" · ", parts);
+            ChartHoverTooltip.Visibility = Visibility.Visible;
+            ChartHoverTooltip.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+
+            double tipW = ChartHoverTooltip.DesiredSize.Width;
+            double tipH = ChartHoverTooltip.DesiredSize.Height;
+            double tipLeft = px + 10;
+            if (tipLeft + tipW > w - 4)
+            {
+                tipLeft = px - tipW - 10;
+            }
+            tipLeft = Math.Clamp(tipLeft, 4, Math.Max(4, w - tipW - 4));
+            double tipTop = py >= tipH + 26 ? py - tipH - 8 : py + 10;
+            tipTop = Math.Clamp(tipTop, 22, Math.Max(22, h - tipH - 4));
+            ChartHoverTooltipTransform.X = tipLeft;
+            ChartHoverTooltipTransform.Y = tipTop;
+        }
+
+        private void ChartCanvas_MouseLeave(object sender, MouseEventArgs e)
+        {
+            HideChartHover();
+        }
+
+        private void HideChartHover()
+        {
+            _lastHoverDataIndex = -1;
+            if (HoverCrosshairLine != null) HoverCrosshairLine.Visibility = Visibility.Collapsed;
+            if (HoverPointDot != null) HoverPointDot.Visibility = Visibility.Collapsed;
+            if (ChartHoverTooltip != null) ChartHoverTooltip.Visibility = Visibility.Collapsed;
+        }
+
         private void BtnStartStop_Click(object sender, RoutedEventArgs e)
         {
             if (!_isRunning)
@@ -761,7 +916,9 @@ namespace CryoTray.Views
             _isRunning = true;
             _testTemps.Clear();
             _testCoolingStates.Clear();
+            _testChartSamples.Clear();
             _recordedSamples.Clear();
+            HideChartHover();
             _peakCpuTempCelsius = double.NaN;
             _lastIterationTotal = 0;
             _lastIterationSampleSeconds = 0;
@@ -921,8 +1078,18 @@ namespace CryoTray.Views
             {
                 TxtAutoPhaseStatus.Text = "";
                 TxtAutoPhaseStatus.Visibility = Visibility.Collapsed;
+                if (AutoCompareProgressGrid != null) AutoCompareProgressGrid.Visibility = Visibility.Collapsed;
+                if (AutoProgressOffScale != null) AutoProgressOffScale.ScaleX = 0;
+                if (AutoProgressOnScale != null) AutoProgressOnScale.ScaleX = 0;
                 return;
             }
+
+            if (AutoCompareProgressGrid != null) AutoCompareProgressGrid.Visibility = Visibility.Visible;
+            double offProgress = Math.Clamp(elapsedSeconds / AutoCompareSwitchSeconds, 0.0, 1.0);
+            double onSpan = Math.Max(1.0, AutoCompareTotalSeconds - AutoCompareSwitchSeconds);
+            double onProgress = Math.Clamp((elapsedSeconds - AutoCompareSwitchSeconds) / onSpan, 0.0, 1.0);
+            if (AutoProgressOffScale != null) AutoProgressOffScale.ScaleX = offProgress;
+            if (AutoProgressOnScale != null) AutoProgressOnScale.ScaleX = onProgress;
 
             if (!_autoPhaseSwitchedToOn)
             {

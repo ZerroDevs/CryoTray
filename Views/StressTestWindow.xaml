@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="{DynamicResource Stress_Title}"
-        Height="556" Width="480"
+        Height="526" Width="480"
         WindowStartupLocation="Manual"
         WindowStyle="None"
         AllowsTransparency="True"
@@ -189,8 +189,14 @@
         <!-- Header -->
         <Grid Grid.Row="0" Margin="0,0,0,14">
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                <Path x:Name="StressHeaderIcon" Data="M4,2 L12,2 L12,4 L14,4 L14,12 L12,12 L12,14 L4,14 L4,12 L2,12 L2,4 L4,4 Z M6,6 L10,6 L10,10 L6,10 Z"
-                      Fill="{DynamicResource WindowBorderBrush}" Width="18" Height="18" Stretch="Uniform" Margin="0,0,10,0"/>
+                <Path x:Name="StressHeaderIcon"
+                      Data="M6,5 L14,5 Q15,5 15,6 L15,14 Q15,15 14,15 L6,15 Q5,15 5,14 L5,6 Q5,5 6,5 Z M8,8 L12,8 L12,12 L8,12 Z M7.5,2.5 L7.5,5 M10,2.5 L10,5 M12.5,2.5 L12.5,5 M7.5,15 L7.5,17.5 M10,15 L10,17.5 M12.5,15 L12.5,17.5 M2.5,7.5 L5,7.5 M2.5,10 L5,10 M2.5,12.5 L5,12.5 M15,7.5 L17.5,7.5 M15,10 L17.5,10 M15,12.5 L17.5,12.5"
+                      Stroke="{DynamicResource WindowBorderBrush}"
+                      StrokeThickness="1.35"
+                      StrokeStartLineCap="Round"
+                      StrokeEndLineCap="Round"
+                      StrokeLineJoin="Round"
+                      Width="18" Height="18" Stretch="Uniform" Margin="0,0,10,0"/>
                 <TextBlock Text="{DynamicResource Stress_Header}" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="16" FontWeight="SemiBold"/>
             </StackPanel>
             <Button HorizontalAlignment="Right" Click="BtnClose_Click" Background="Transparent" BorderThickness="0" Cursor="Hand" Padding="5" AutomationProperties.Name="{DynamicResource Stress_CloseAutomation}">
@@ -235,76 +241,155 @@
                 <StackPanel Grid.Column="0">
                     <TextBlock Text="{DynamicResource Stress_PhaseOff}" Foreground="{DynamicResource CoolingOffTextBrush}" FontSize="10" FontWeight="Bold"/>
                     <TextBlock x:Name="TxtPhaseOff" Text="--" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="13.5" FontWeight="SemiBold" FlowDirection="LeftToRight" Margin="0,2,0,0"/>
+                    <TextBlock x:Name="TxtPhaseOffGhz" Text="" Foreground="{DynamicResource TextTertiaryBrush}" FontSize="10" FontWeight="SemiBold" FlowDirection="LeftToRight" Margin="0,1,0,0" Visibility="Collapsed"/>
                 </StackPanel>
                 <StackPanel Grid.Column="1">
                     <TextBlock Text="{DynamicResource Stress_PhaseOn}" Foreground="{DynamicResource CoolingOnTextBrush}" FontSize="10" FontWeight="Bold"/>
                     <TextBlock x:Name="TxtPhaseOn" Text="--" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="13.5" FontWeight="SemiBold" FlowDirection="LeftToRight" Margin="0,2,0,0"/>
+                    <TextBlock x:Name="TxtPhaseOnGhz" Text="" Foreground="{DynamicResource TextTertiaryBrush}" FontSize="10" FontWeight="SemiBold" FlowDirection="LeftToRight" Margin="0,1,0,0" Visibility="Collapsed"/>
                 </StackPanel>
                 <StackPanel Grid.Column="2">
                     <TextBlock Text="{DynamicResource Stress_PhaseDelta}" Foreground="{DynamicResource SuccessTextBrush}" FontSize="10" FontWeight="Bold"/>
                     <TextBlock x:Name="TxtPhaseDelta" Text="{DynamicResource Stress_DeltaHint}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12.5" FontWeight="Bold" FlowDirection="LeftToRight" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
-                    <TextBlock x:Name="TxtPerformanceRetained" Text="" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="10" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="0,3,0,0" Visibility="Collapsed"/>
-                    <TextBlock x:Name="TxtFpsImpact" Text="" Foreground="{DynamicResource TextTertiaryBrush}" FontSize="9.5" TextWrapping="Wrap" Cursor="Help" Margin="0,2,0,0" Visibility="Collapsed" ToolTipService.InitialShowDelay="250" ToolTipService.ShowDuration="15000">
-                        <TextBlock.ToolTip>
-                            <ToolTip Background="{DynamicResource TooltipBackgroundBrush}" Foreground="{DynamicResource TextPrimaryBrush}" BorderBrush="{DynamicResource TooltipBorderBrush}" BorderThickness="1" Padding="8,6" MaxWidth="320" FontFamily="{StaticResource SegoeUIVariableText}" FontSize="11">
-                                <TextBlock Text="{DynamicResource Stress_FpsImpactHint}" Foreground="{DynamicResource TextPrimaryBrush}" TextWrapping="Wrap"/>
-                            </ToolTip>
-                        </TextBlock.ToolTip>
-                    </TextBlock>
-                    <StackPanel Orientation="Horizontal" Margin="0,5,0,0" VerticalAlignment="Center">
-                        <TextBlock Text="{DynamicResource Stress_FpsRefLabel}" Foreground="{DynamicResource TextTertiaryBrush}" FontSize="9.5" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                        <ComboBox x:Name="CmbFpsReference"
-                                  Width="78"
-                                  HorizontalAlignment="Left"
-                                  Style="{StaticResource StressFpsComboStyle}"
-                                  SelectionChanged="CmbFpsReference_SelectionChanged"
-                                  AutomationProperties.Name="{DynamicResource Stress_FpsReferenceAutomation}">
-                            <ComboBoxItem Content="60 FPS"/>
-                            <ComboBoxItem Content="100 FPS"/>
-                            <ComboBoxItem Content="120 FPS"/>
-                            <ComboBoxItem Content="144 FPS"/>
-                            <ComboBoxItem Content="165 FPS"/>
-                            <ComboBoxItem Content="240 FPS"/>
-                        </ComboBox>
-                    </StackPanel>
+                    <TextBlock x:Name="TxtPhaseDeltaGhz" Text="" Foreground="{DynamicResource TextTertiaryBrush}" FontSize="10" FontWeight="SemiBold" FlowDirection="LeftToRight" Margin="0,1,0,0" Visibility="Collapsed"/>
+                    <TextBlock x:Name="TxtPerformanceRetained" Text="" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="10" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="0,2,0,0" Visibility="Collapsed"/>
                 </StackPanel>
             </Grid>
         </Border>
 
         <!-- Benchmark Options Row (Load Mode + Auto A/B) -->
         <Border Grid.Row="3" Background="{DynamicResource PanelAltBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Padding="14,6" Margin="0,0,0,10">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
-                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                    <TextBlock Text="{DynamicResource Stress_LoadLabel}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="10.5" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                    <ComboBox x:Name="CmbStressLoadMode"
-                              Width="140"
-                              Style="{StaticResource StressFpsComboStyle}"
-                              SelectionChanged="CmbStressLoadMode_SelectionChanged"
-                              AutomationProperties.Name="{DynamicResource Stress_LoadAutomation}">
-                        <ComboBoxItem Content="{DynamicResource Stress_LoadAllCores}" IsSelected="True"/>
-                        <ComboBoxItem Content="{DynamicResource Stress_LoadHalfCores}"/>
-                        <ComboBoxItem Content="{DynamicResource Stress_LoadSingleCore}"/>
-                    </ComboBox>
-                </StackPanel>
-                <CheckBox x:Name="ChkAutoCompare"
-                          Grid.Column="2"
-                          Style="{StaticResource StressCheckBoxStyle}"
-                          Content="{DynamicResource Stress_AutoCompare}"
-                          ToolTip="{DynamicResource Stress_AutoCompareTooltip}"
-                          AutomationProperties.Name="{DynamicResource Stress_AutoCompare}"
-                          VerticalAlignment="Center"/>
-            </Grid>
+            <StackPanel>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="{DynamicResource Stress_LoadLabel}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="10.5" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                        <ComboBox x:Name="CmbStressLoadMode"
+                                  Width="140"
+                                  Style="{StaticResource StressFpsComboStyle}"
+                                  SelectionChanged="CmbStressLoadMode_SelectionChanged"
+                                  AutomationProperties.Name="{DynamicResource Stress_LoadAutomation}">
+                            <ComboBoxItem Content="{DynamicResource Stress_LoadAllCores}" IsSelected="True"/>
+                            <ComboBoxItem Content="{DynamicResource Stress_LoadHalfCores}"/>
+                            <ComboBoxItem Content="{DynamicResource Stress_LoadSingleCore}"/>
+                        </ComboBox>
+                    </StackPanel>
+                    <CheckBox x:Name="ChkAutoCompare"
+                              Grid.Column="2"
+                              Style="{StaticResource StressCheckBoxStyle}"
+                              Content="{DynamicResource Stress_AutoCompare}"
+                              ToolTip="{DynamicResource Stress_AutoCompareTooltip}"
+                              AutomationProperties.Name="{DynamicResource Stress_AutoCompare}"
+                              VerticalAlignment="Center"/>
+                </Grid>
+
+                <!-- Split Auto A/B (30s OFF | 30s ON) thin progress bar -->
+                <Grid x:Name="AutoCompareProgressGrid"
+                      Height="4"
+                      Margin="0,7,0,1"
+                      FlowDirection="LeftToRight"
+                      Visibility="Collapsed">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="2"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <Border Grid.Column="0" Background="{DynamicResource BorderBrush}" CornerRadius="2" ClipToBounds="True">
+                        <Rectangle x:Name="AutoProgressOffFill"
+                                   Fill="{DynamicResource CoolingOffTextBrush}"
+                                   RenderTransformOrigin="0,0.5">
+                            <Rectangle.RenderTransform>
+                                <ScaleTransform x:Name="AutoProgressOffScale" ScaleX="0" ScaleY="1"/>
+                            </Rectangle.RenderTransform>
+                        </Rectangle>
+                    </Border>
+                    <Border Grid.Column="2" Background="{DynamicResource BorderBrush}" CornerRadius="2" ClipToBounds="True">
+                        <Rectangle x:Name="AutoProgressOnFill"
+                                   Fill="{DynamicResource AccentBrush}"
+                                   RenderTransformOrigin="0,0.5">
+                            <Rectangle.RenderTransform>
+                                <ScaleTransform x:Name="AutoProgressOnScale" ScaleX="0" ScaleY="1"/>
+                            </Rectangle.RenderTransform>
+                        </Rectangle>
+                    </Border>
+                </Grid>
+            </StackPanel>
         </Border>
 
         <!-- Chart Canvas -->
         <Border Grid.Row="4" Background="{DynamicResource ChartBackgroundBrush}" CornerRadius="0" BorderBrush="{DynamicResource BorderStrongBrush}" BorderThickness="1" Margin="0,0,0,10">
-            <Grid>
-                <Canvas x:Name="ChartCanvas" FlowDirection="LeftToRight" ClipToBounds="True" SizeChanged="ChartCanvas_SizeChanged"/>
+            <Grid Background="Transparent"
+                  FlowDirection="LeftToRight"
+                  ClipToBounds="True"
+                  MouseMove="ChartCanvas_MouseMove"
+                  MouseLeave="ChartCanvas_MouseLeave">
+                <Canvas x:Name="ChartCanvas"
+                        FlowDirection="LeftToRight"
+                        ClipToBounds="True"
+                        IsHitTestVisible="False"
+                        SizeChanged="ChartCanvas_SizeChanged"/>
+                <Canvas x:Name="ChartHoverCanvas"
+                        FlowDirection="LeftToRight"
+                        ClipToBounds="True"
+                        IsHitTestVisible="False">
+                    <Line x:Name="HoverCrosshairLine"
+                          Y1="0"
+                          Stroke="{DynamicResource TextTertiaryBrush}"
+                          StrokeThickness="1"
+                          StrokeDashArray="2,2"
+                          Opacity="0.55"
+                          Visibility="Collapsed"/>
+                    <Ellipse x:Name="HoverPointDot"
+                             Width="7"
+                             Height="7"
+                             Stroke="{DynamicResource ChartBackgroundBrush}"
+                             StrokeThickness="1.5"
+                             Visibility="Collapsed"/>
+                </Canvas>
+
+                <!-- Compact top-right Legend (placed below the dashed 95° cutoff line) -->
+                <Border Background="{DynamicResource ChartBackgroundBrush}"
+                        CornerRadius="2"
+                        Padding="5,1"
+                        HorizontalAlignment="Right"
+                        VerticalAlignment="Top"
+                        Margin="0,17,8,0"
+                        Opacity="0.92"
+                        IsHitTestVisible="False">
+                    <StackPanel Orientation="Horizontal" FlowDirection="LeftToRight">
+                        <Ellipse Width="6" Height="6" Fill="{DynamicResource CoolingOffTextBrush}" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                        <TextBlock Text="OFF" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="9" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,9,0"/>
+                        <Ellipse Width="6" Height="6" Fill="{DynamicResource AccentBrush}" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                        <TextBlock Text="ON" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="9" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- Hover Tooltip (positioned via TranslateTransform: zero layout flicker) -->
+                <Border x:Name="ChartHoverTooltip"
+                        Background="{DynamicResource TooltipBackgroundBrush}"
+                        BorderBrush="{DynamicResource TooltipBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="3"
+                        Padding="7,3"
+                        HorizontalAlignment="Left"
+                        VerticalAlignment="Top"
+                        FlowDirection="LeftToRight"
+                        IsHitTestVisible="False"
+                        Visibility="Collapsed">
+                    <Border.RenderTransform>
+                        <TranslateTransform x:Name="ChartHoverTooltipTransform" X="0" Y="0"/>
+                    </Border.RenderTransform>
+                    <TextBlock x:Name="TxtChartHoverTooltip"
+                               Text=""
+                               Foreground="{DynamicResource TextPrimaryBrush}"
+                               FontSize="10"
+                               FontWeight="SemiBold"/>
+                </Border>
+
                 <TextBlock x:Name="TxtChartEmptyHint"
                            Text="{DynamicResource Stress_ChartEmptyHint}"
                            Foreground="{DynamicResource TextTertiaryBrush}"

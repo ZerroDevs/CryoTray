@@ -78,6 +78,9 @@ namespace CryoTray.Tray
         private MenuItem? _itemDownloadTimer;
         private MenuItem? _itemStress;
         private MenuItem? _itemOverlayClickThrough;
+        private MenuItem? _itemOverlayToggle;
+        private MenuItem? _itemOverlayCompact;
+        private MenuItem? _itemOverlayDetailed;
         private MenuItem? _itemSettings;
         private MenuItem? _itemExit;
         private readonly Dictionary<string, MenuItem> _powerProfileItems = new(StringComparer.OrdinalIgnoreCase);
@@ -177,6 +180,8 @@ namespace CryoTray.Tray
         public event Action<bool>? OnKeepAwakeDisplayOffChanged;
         public event Action? OnOpenStressTestRequested;
         public event Action? OnToggleOverlayClickThroughRequested;
+        public event Action? OnToggleOverlayRequested;
+        public event Action<string>? OnSetOverlayStyleRequested;
         public event Action? OnOpenSettingsRequested;
         public event Action? OnExitRequested;
 
@@ -459,6 +464,9 @@ namespace CryoTray.Tray
             }, isCheckable: true);
             _itemDownloadTimer = CreateMenuItem("Smart Download Timer", () => OnToggleDownloadTimerRequested?.Invoke(), isCheckable: true);
             _itemStress = CreateMenuItem("CPU Temperature Test", () => OnOpenStressTestRequested?.Invoke());
+            _itemOverlayToggle = CreateMenuItem("Show Overlay", () => OnToggleOverlayRequested?.Invoke());
+            _itemOverlayCompact = CreateMenuItem("Overlay: Compact bar", () => OnSetOverlayStyleRequested?.Invoke("Compact"), isCheckable: true);
+            _itemOverlayDetailed = CreateMenuItem("Overlay: Detailed (Pro)", () => OnSetOverlayStyleRequested?.Invoke("Detailed"), isCheckable: true);
             _itemOverlayClickThrough = CreateMenuItem("Click-Through Overlay", () => OnToggleOverlayClickThroughRequested?.Invoke(), isCheckable: true);
             _itemSettings = CreateMenuItem("Settings", () => OnOpenSettingsRequested?.Invoke());
             _itemExit = CreateMenuItem("Exit", () => OnExitRequested?.Invoke());
@@ -473,6 +481,9 @@ namespace CryoTray.Tray
             menu.Items.Add(_itemKeepAwake);
             menu.Items.Add(_itemDownloadTimer);
             menu.Items.Add(_itemStress);
+            menu.Items.Add(_itemOverlayToggle);
+            menu.Items.Add(_itemOverlayCompact);
+            menu.Items.Add(_itemOverlayDetailed);
             menu.Items.Add(_itemOverlayClickThrough);
             menu.Items.Add(_itemSettings);
             menu.Items.Add(CreateSeparator());
@@ -574,6 +585,16 @@ namespace CryoTray.Tray
                 _itemAutoGame.IsChecked = s.AutoGameSuiteActive;
             }
             _itemOverlayClickThrough!.IsChecked = s.OverlayClickThrough;
+            if (_itemOverlayToggle != null && _itemOverlayCompact != null && _itemOverlayDetailed != null)
+            {
+                bool ovOn = s.OverlayEnabled;
+                bool ovCmp = string.Equals(s.OverlayStyle, "Compact", StringComparison.OrdinalIgnoreCase);
+                _itemOverlayToggle.Header = LocalizationService.Get(ovOn ? "Tray_OverlayToggleHide" : "Tray_OverlayToggleShow");
+                _itemOverlayCompact.Header = LocalizationService.Get("Overlay_StyleCompact");
+                _itemOverlayDetailed.Header = LocalizationService.Get("Overlay_StyleDetailed");
+                _itemOverlayCompact.IsChecked = ovCmp;
+                _itemOverlayDetailed.IsChecked = !ovCmp;
+            }
             _itemDownloadTimer!.IsChecked = s.DownloadTimerEnabled;
             RefreshPowerProfileChecks();
             RefreshPauseMenuText();
@@ -676,6 +697,16 @@ namespace CryoTray.Tray
                 _itemStress!.Header = LocalizationService.Get("Tray_CpuTest");
                 _itemOverlayClickThrough!.Header = LocalizationService.Get("Tray_OverlayClickThrough");
                 _itemOverlayClickThrough.IsChecked = SettingsService.Instance.Current.OverlayClickThrough;
+                if (_itemOverlayToggle != null && _itemOverlayCompact != null && _itemOverlayDetailed != null)
+                {
+                    bool ovOnLoc = SettingsService.Instance.Current.OverlayEnabled;
+                    bool ovCmpLoc = string.Equals(SettingsService.Instance.Current.OverlayStyle, "Compact", StringComparison.OrdinalIgnoreCase);
+                    _itemOverlayToggle.Header = LocalizationService.Get(ovOnLoc ? "Tray_OverlayToggleHide" : "Tray_OverlayToggleShow");
+                    _itemOverlayCompact.Header = LocalizationService.Get("Overlay_StyleCompact");
+                    _itemOverlayDetailed.Header = LocalizationService.Get("Overlay_StyleDetailed");
+                    _itemOverlayCompact.IsChecked = ovCmpLoc;
+                    _itemOverlayDetailed.IsChecked = !ovCmpLoc;
+                }
                 _itemKeepAwakeOff!.Header = LocalizationService.Get("Tray_KeepAwakeOff");
                 _itemKeepAwake15!.Header = LocalizationService.Get("Tray_KeepAwake15");
                 _itemKeepAwake30!.Header = LocalizationService.Get("Tray_KeepAwake30");
