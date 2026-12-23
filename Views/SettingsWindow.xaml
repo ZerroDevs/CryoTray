@@ -1251,7 +1251,7 @@
 
                 <!-- VIEW TAB -->
                 <StackPanel x:Name="PanelView" Visibility="Collapsed">
-                    <Grid Margin="0,0,0,18">
+                    <Grid Margin="0,0,0,12">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="130"/>
                             <ColumnDefinition Width="126"/>
@@ -1271,6 +1271,35 @@
                             <ComboBoxItem Content="{DynamicResource Theme_System}" Tag="System"/>
                         </ComboBox>
                     </Grid>
+                    <StackPanel Margin="0,0,0,18">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="130"/>
+                                <ColumnDefinition Width="156"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="{DynamicResource Settings_SeasonalThemes}"
+                                       Foreground="{DynamicResource TextPrimaryBrush}"
+                                       FontSize="13"
+                                       VerticalAlignment="Center"/>
+                            <ComboBox x:Name="CmbSeasonalTheme"
+                                      Grid.Column="1"
+                                      HorizontalAlignment="Left"
+                                      Width="156"
+                                      SelectionChanged="CmbSeasonalTheme_SelectionChanged"
+                                      ToolTip="{DynamicResource Settings_SeasonalThemesTip}"
+                                      AutomationProperties.Name="{DynamicResource Settings_SeasonalThemes}">
+                                <ComboBoxItem Content="{DynamicResource Seasonal_Auto}" Tag="Auto"/>
+                                <ComboBoxItem Content="{DynamicResource Seasonal_Off}" Tag="Off"/>
+                                <ComboBoxItem Content="{DynamicResource Seasonal_Christmas}" Tag="Christmas"/>
+                                <ComboBoxItem Content="{DynamicResource Seasonal_NewYear}" Tag="NewYear"/>
+                                <ComboBoxItem Content="{DynamicResource Seasonal_Halloween}" Tag="Halloween"/>
+                            </ComboBox>
+                        </Grid>
+                        <TextBlock x:Name="TxtSeasonalActiveHint"
+                                   Margin="130,4,0,0"
+                                   FontSize="11.5"
+                                   Foreground="{DynamicResource TextMutedBrush}"/>
+                    </StackPanel>
 
                     <TextBlock Text="{DynamicResource Settings_SystemTrayBadges}" Foreground="{DynamicResource TextPrimaryBrush}" FontWeight="SemiBold" FontSize="13" Margin="0,0,0,10"/>
                     <CheckBox x:Name="ChkShowGpuBadge" Content="{DynamicResource Settings_ShowGpuBadge}" Checked="ChkTrayBadge_Changed" Unchecked="ChkTrayBadge_Changed" Margin="0,6,0,6"/>

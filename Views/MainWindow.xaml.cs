@@ -60,6 +60,7 @@ namespace CryoTray.Views
         private double _gpuHoverX;
         private IDisposable? _telemetryLease;
         private DispatcherTimer? _chartRenderTimer;
+        private SeasonalOverlayController? _seasonalOverlay;
         private DateTime _lastChartRedrawUtc = DateTime.MinValue;
         private static readonly TimeSpan UnfocusedChartRedrawInterval = TimeSpan.FromSeconds(3);
         private static readonly Typeface ChartScaleTypeface = new("Segoe UI");
@@ -381,6 +382,8 @@ namespace CryoTray.Views
             CpuCoresPopup.Opened += CpuCoresPopup_Opened;
             RamBreakdownToolTip.PlacementTarget = BtnRamBreakdown;
             SetupFanAnimation();
+            _seasonalOverlay = new SeasonalOverlayController(SeasonalBannerCanvas, SantaHatOverlay);
+            _seasonalOverlay.Apply(SettingsService.Instance.Current.SeasonalThemeMode, IsVisible, IsActive, AutopilotService.Instance.IsPauseConditionActive);
 
             _chartRenderTimer = new DispatcherTimer
             {
@@ -420,6 +423,7 @@ namespace CryoTray.Views
         private void MainWindow_Activated(object? sender, EventArgs e)
         {
             StartFanAnimation();
+            _seasonalOverlay?.SetWindowState(IsVisible, true, AutopilotService.Instance.IsPauseConditionActive);
             MemoryTrimService.Instance.PauseForInteraction(TimeSpan.FromSeconds(1.5));
             _lastChartRedrawUtc = DateTime.MinValue;
             if (IsLoaded)
@@ -438,6 +442,7 @@ namespace CryoTray.Views
         private void MainWindow_Deactivated(object? sender, EventArgs e)
         {
             StopFanAnimation();
+            _seasonalOverlay?.SetWindowState(IsVisible, false, AutopilotService.Instance.IsPauseConditionActive);
             if (!_isClosing)
             {
                 MemoryTrimService.Instance.ScheduleTrim(TimeSpan.FromSeconds(2), skipIfRecentlyTrimmed: true);
@@ -453,6 +458,7 @@ namespace CryoTray.Views
             {
                 MemoryTrimService.Instance.ResumeIdleMonitor();
                 StartFanAnimation();
+                _seasonalOverlay?.SetWindowState(true, IsActive, AutopilotService.Instance.IsPauseConditionActive);
                 if (IsLoaded)
                 {
                     UpdateTelemetryUI(HardwareMonitorService.Instance.CurrentSnapshot);
@@ -461,6 +467,7 @@ namespace CryoTray.Views
             else
             {
                 StopFanAnimation();
+                _seasonalOverlay?.SetWindowState(false, false, AutopilotService.Instance.IsPauseConditionActive);
                 _miniChartSamples.Clear();
             }
         }
@@ -471,6 +478,7 @@ namespace CryoTray.Views
             if (WindowState == WindowState.Minimized)
             {
                 StopFanAnimation();
+                _seasonalOverlay?.SetWindowState(false, false, AutopilotService.Instance.IsPauseConditionActive);
                 if (!_isClosing)
                 {
                     MemoryTrimService.Instance.ScheduleTrim(TimeSpan.FromMilliseconds(400));
@@ -479,6 +487,7 @@ namespace CryoTray.Views
             }
 
             StartFanAnimation();
+            _seasonalOverlay?.SetWindowState(IsVisible, IsActive, AutopilotService.Instance.IsPauseConditionActive);
             if (IsLoaded)
             {
                 UpdateTelemetryUI(HardwareMonitorService.Instance.CurrentSnapshot);
@@ -614,6 +623,8 @@ namespace CryoTray.Views
             }
             UpdateStatusService.Instance.Changed -= OnUpdateStatusChanged;
             AutopilotService.Instance.StateChanged -= OnAutopilotStateChanged;
+            _seasonalOverlay?.Detach();
+            _seasonalOverlay = null;
             _updateSnoozeTimer?.Stop();
             _updateSnoozeTimer = null;
             if (UpdateSuccessBanner.Visibility == Visibility.Visible)
@@ -708,6 +719,7 @@ namespace CryoTray.Views
 
                 Topmost = s.AlwaysOnTop;
                 ShowInTaskbar = s.PinToTaskbar;
+                _seasonalOverlay?.Apply(s.SeasonalThemeMode, IsVisible, IsActive, AutopilotService.Instance.IsPauseConditionActive);
 
                 _timeframeSamples = TimeframeMinutesToSamples(s.CpuGraphTimeframeMinutes);
                 int targetIdx = TimeframeMinutesToIndex(s.CpuGraphTimeframeMinutes);
@@ -756,7 +768,11 @@ namespace CryoTray.Views
                 return;
             }
 
-            Dispatcher.BeginInvoke(new Action(RefreshAutopilotStatus));
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                RefreshAutopilotStatus();
+                _seasonalOverlay?.SetWindowState(IsVisible, IsActive, AutopilotService.Instance.IsPauseConditionActive);
+            }));
         }
 
         private void OnAutopilotActionsChanged()

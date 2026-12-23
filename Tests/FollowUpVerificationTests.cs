@@ -22,6 +22,7 @@ namespace CryoTray.Tests
             allPassed &= TestSettingsSearch();
             allPassed &= TestAutopilotTargetResolution();
             allPassed &= TestPowerUtilitySafety();
+            allPassed &= TestSeasonalThemeDates();
             return allPassed;
         }
 
@@ -644,6 +645,42 @@ namespace CryoTray.Tests
                 Assert(!KeepAwakeService.TryParseCustomDuration("abc", "Minutes", out _));
                 Assert(KeepAwakeService.FormatRemaining(TimeSpan.FromMinutes(42) + TimeSpan.FromSeconds(18)) == "00:42:18");
                 Assert(KeepAwakeService.FormatRemaining(TimeSpan.FromHours(72)) == "72:00:00");
+
+                Console.WriteLine("PASSED");
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"FAILED: {ex.Message}");
+                return false;
+            }
+        }
+
+        private static bool TestSeasonalThemeDates()
+        {
+            Console.Write("[TEST] Seasonal theme date boundaries... ");
+            try
+            {
+                Assert(SeasonalThemeService.ResolveForDate(new DateTime(2026, 10, 19)) == SeasonalThemeKind.None, "Oct 19");
+                Assert(SeasonalThemeService.ResolveForDate(new DateTime(2026, 10, 20)) == SeasonalThemeKind.Halloween, "Oct 20");
+                Assert(SeasonalThemeService.ResolveForDate(new DateTime(2026, 10, 31)) == SeasonalThemeKind.Halloween, "Oct 31");
+                Assert(SeasonalThemeService.ResolveForDate(new DateTime(2026, 11, 2)) == SeasonalThemeKind.Halloween, "Nov 2");
+                Assert(SeasonalThemeService.ResolveForDate(new DateTime(2026, 11, 3)) == SeasonalThemeKind.None, "Nov 3");
+
+                Assert(SeasonalThemeService.ResolveForDate(new DateTime(2026, 12, 14)) == SeasonalThemeKind.None, "Dec 14");
+                Assert(SeasonalThemeService.ResolveForDate(new DateTime(2026, 12, 15)) == SeasonalThemeKind.Christmas, "Dec 15");
+                Assert(SeasonalThemeService.ResolveForDate(new DateTime(2026, 12, 25)) == SeasonalThemeKind.Christmas, "Dec 25");
+                Assert(SeasonalThemeService.ResolveForDate(new DateTime(2026, 12, 30)) == SeasonalThemeKind.Christmas, "Dec 30");
+
+                Assert(SeasonalThemeService.ResolveForDate(new DateTime(2026, 12, 31)) == SeasonalThemeKind.NewYear, "Dec 31");
+                Assert(SeasonalThemeService.ResolveForDate(new DateTime(2027, 1, 1)) == SeasonalThemeKind.NewYear, "Jan 1");
+                Assert(SeasonalThemeService.ResolveForDate(new DateTime(2027, 1, 10)) == SeasonalThemeKind.NewYear, "Jan 10");
+                Assert(SeasonalThemeService.ResolveForDate(new DateTime(2027, 1, 11)) == SeasonalThemeKind.None, "Jan 11");
+
+                Assert(SeasonalThemeService.Resolve("Off", new DateTime(2026, 12, 25)) == SeasonalThemeKind.None, "Off override");
+                Assert(SeasonalThemeService.Resolve("Christmas", new DateTime(2026, 6, 1)) == SeasonalThemeKind.Christmas, "Christmas override");
+                Assert(SeasonalThemeService.Resolve("NewYear", new DateTime(2026, 6, 1)) == SeasonalThemeKind.NewYear, "NewYear override");
+                Assert(SeasonalThemeService.Resolve("Halloween", new DateTime(2026, 6, 1)) == SeasonalThemeKind.Halloween, "Halloween override");
 
                 Console.WriteLine("PASSED");
                 return true;

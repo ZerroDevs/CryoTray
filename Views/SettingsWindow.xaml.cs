@@ -415,6 +415,16 @@ namespace CryoTray.Views
 
             // Theme
             CmbTheme.SelectedIndex = s.Theme == "Light" ? 1 : s.Theme == "System" ? 2 : 0;
+            string seasonalMode = SeasonalThemeService.NormalizeMode(s.SeasonalThemeMode);
+            foreach (object obj in CmbSeasonalTheme.Items)
+            {
+                if (obj is ComboBoxItem item && string.Equals(item.Tag as string, seasonalMode, StringComparison.OrdinalIgnoreCase))
+                {
+                    CmbSeasonalTheme.SelectedItem = item;
+                    break;
+                }
+            }
+            UpdateSeasonalActiveHint(seasonalMode);
 
             // Temperature Units
             CmbTempUnits.SelectedIndex = s.TemperatureUnit == "Fahrenheit" ? 1 : 0;
@@ -2978,6 +2988,8 @@ namespace CryoTray.Views
 
             s.Language = CmbLanguage.SelectedIndex == 1 ? "العربية" : "English";
             s.Theme = CmbTheme.SelectedIndex == 1 ? "Light" : CmbTheme.SelectedIndex == 2 ? "System" : "Dark";
+            if (CmbSeasonalTheme?.SelectedItem is ComboBoxItem seasonalItem && seasonalItem.Tag is string seasonalTag)
+                s.SeasonalThemeMode = SeasonalThemeService.NormalizeMode(seasonalTag);
             s.TemperatureUnit = CmbTempUnits.SelectedIndex == 1 ? "Fahrenheit" : "Celsius";
 
             s.ShowComputerName = ChkShowComputerName.IsChecked == true;
@@ -3315,6 +3327,34 @@ namespace CryoTray.Views
         private void CmbTheme_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             if (!_isBinding) SaveUiIntoSettings();
+        }
+
+        private void CmbSeasonalTheme_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (!_isBinding)
+            {
+                SaveUiIntoSettings();
+            }
+
+            if (CmbSeasonalTheme?.SelectedItem is ComboBoxItem item && item.Tag is string tag)
+            {
+                UpdateSeasonalActiveHint(tag);
+            }
+        }
+
+        private void UpdateSeasonalActiveHint(string? mode)
+        {
+            if (TxtSeasonalActiveHint == null) return;
+            var active = SeasonalThemeService.Resolve(mode);
+            string labelKey = active switch
+            {
+                SeasonalThemeKind.Christmas => "Seasonal_Christmas",
+                SeasonalThemeKind.NewYear => "Seasonal_NewYear",
+                SeasonalThemeKind.Halloween => "Seasonal_Halloween",
+                _ => "Seasonal_None"
+            };
+            string seasonLabel = LocalizationService.Get(labelKey);
+            TxtSeasonalActiveHint.Text = LocalizationService.Format("Settings_SeasonalActiveNow", seasonLabel);
         }
 
         private void OnThemeChanged(object? sender, EventArgs e)

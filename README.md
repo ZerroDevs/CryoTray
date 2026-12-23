@@ -59,6 +59,13 @@ CryoTray does not control fans or voltages. Cooling Mode changes Windows process
 | Network use | GitHub Releases update checks and downloads only |
 | License | Apache License 2.0 |
 
+## What's New in v0.0.124
+- **Seasonal Themes (`Christmas` / `New Year` / `Halloween`)**:
+  - Subtle animated vector overlays layered **behind** CPU text and temperature while preserving **every Power Mode's signature color**.
+  - **Auto-pause on focus loss, hide, minimize, or gaming** (matching the fan behavior), with live **`Active now: ...`** status and `Auto (by date)` / `Off` / preview overrides in **Settings > View**.
+- **Release CI Reliability**:
+  - Automatic retry on `Publish GitHub release` to guard against transient GitHub `HTTP 408` upload timeouts.
+
 ## What's New in v0.0.123
 - **Dynamic Window Sizing & Arabic UI Polish**:
   - Fixed the vertical scrollbar appearing when the **Live Bottleneck** pill (`CPU Bound`, `GPU Bound`, `RAM Paging`, `VRAM Full`) is displayed.

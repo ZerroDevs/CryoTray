@@ -558,4 +558,21 @@ jobs:
           if ("${{ steps.version.outputs.prerelease }}" -eq "true") {
             $arguments += "--prerelease"
           }
-          gh @arguments
+
+          $maxAttempts = 3
+          $published = $false
+          for ($attempt = 1; $attempt -le $maxAttempts; $attempt++) {
+            gh @arguments
+            if ($LASTEXITCODE -eq 0) {
+              $published = $true
+              break
+            }
+            if ($attempt -lt $maxAttempts) {
+              Write-Warning "Release publish failed (attempt $attempt/$maxAttempts). Cleaning partial release and retrying in 15s..."
+              gh release delete $tag --yes --cleanup-tag=$false 2>$null | Out-Null
+              Start-Sleep -Seconds 15
+            }
+          }
+          if (-not $published) {
+            throw "Failed to publish GitHub release $tag after $maxAttempts attempts."
+          }

@@ -54,6 +54,7 @@ namespace CryoTray.Models
 
         public string Language { get; set; } = "English"; // "English" or "العربية"
         public string Theme { get; set; } = "Dark"; // "Dark", "Light", or "System"
+        public string SeasonalThemeMode { get; set; } = "Auto"; // "Auto", "Off", "Christmas", "NewYear", "Halloween"
         public string TemperatureUnit { get; set; } = "Celsius"; // "Celsius" or "Fahrenheit"
         public bool ShowComputerName { get; set; } = true;
         public bool LaunchOnStartup { get; set; } = false;

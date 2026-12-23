@@ -1301,6 +1301,12 @@
                         </Rectangle.Fill>
                     </Rectangle>
 
+                    <!-- Seasonal decorations layer (Christmas / New Year / Halloween), kept behind CPU text & temperature. -->
+                    <Canvas x:Name="SeasonalBannerCanvas"
+                            IsHitTestVisible="False"
+                            ClipToBounds="True"
+                            Visibility="Collapsed"/>
+
                     <!-- Content Layout -->
                     <Grid Margin="22,12,20,12">
                         <Grid.ColumnDefinitions>
@@ -1523,7 +1529,8 @@
                     <!-- Left: Fan Icon + Label -->
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <!-- Vector cooling fan, drawn at 80 px and scaled to 40 px. -->
-                        <Viewbox Width="40" Height="40" Margin="0,0,12,0">
+                        <Grid Width="40" Height="40" Margin="0,0,12,0" ClipToBounds="False">
+                        <Viewbox Width="40" Height="40">
                             <Grid Width="80" Height="80">
                                 <Border x:Name="FanTile"
                                         CornerRadius="40"
@@ -1700,6 +1707,53 @@
                                 </Canvas>
                             </Grid>
                         </Viewbox>
+                            <!-- Delicate curved mini Santa hat sitting cleanly on the upper-left curve of the fan ring -->
+                            <Canvas x:Name="SantaHatOverlay"
+                                    Width="26" Height="18"
+                                    HorizontalAlignment="Left"
+                                    VerticalAlignment="Top"
+                                    Margin="-3,-9,0,0"
+                                    IsHitTestVisible="False"
+                                    Visibility="Collapsed">
+                                <Canvas.Effect>
+                                    <DropShadowEffect BlurRadius="3" ShadowDepth="1" Direction="270" Opacity="0.45" Color="#000000"/>
+                                </Canvas.Effect>
+                                <Canvas.RenderTransform>
+                                    <RotateTransform Angle="-22" CenterX="13" CenterY="14"/>
+                                </Canvas.RenderTransform>
+                                <!-- Velvet curved red body -->
+                                <Path Data="M 4,13 C 6,3 14,0 21,6 C 22,7 22,9 21,10 C 17,8 14,9 14,13 Z">
+                                    <Path.Fill>
+                                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                            <GradientStop Color="#E63946" Offset="0.0"/>
+                                            <GradientStop Color="#B81D2B" Offset="0.75"/>
+                                            <GradientStop Color="#8F1420" Offset="1.0"/>
+                                        </LinearGradientBrush>
+                                    </Path.Fill>
+                                </Path>
+                                <!-- Soft highlight crease -->
+                                <Path Data="M 7,10 C 9,4.5 14,3 18.5,6.2"
+                                      Stroke="#FF8FA3" StrokeThickness="0.9" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Opacity="0.5"/>
+                                <!-- Curved plush fur brim following the ring arc -->
+                                <Path Data="M 1.5,14.2 Q 9,10.8 16.5,13.6 Q 17.5,15.2 15.8,16.4 Q 9,14.0 2.2,16.8 Q 0.6,15.8 1.5,14.2 Z">
+                                    <Path.Fill>
+                                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                            <GradientStop Color="#FFFFFF" Offset="0.0"/>
+                                            <GradientStop Color="#DCE4EC" Offset="1.0"/>
+                                        </LinearGradientBrush>
+                                    </Path.Fill>
+                                </Path>
+                                <!-- Soft shaded pom-pom -->
+                                <Ellipse Canvas.Left="19.5" Canvas.Top="7" Width="5.5" Height="5.5">
+                                    <Ellipse.Fill>
+                                        <RadialGradientBrush GradientOrigin="0.35,0.35" Center="0.5,0.5" RadiusX="0.55" RadiusY="0.55">
+                                            <GradientStop Color="#FFFFFF" Offset="0.0"/>
+                                            <GradientStop Color="#D0DAE4" Offset="1.0"/>
+                                        </RadialGradientBrush>
+                                    </Ellipse.Fill>
+                                </Ellipse>
+                            </Canvas>
+                        </Grid>
 
                         <StackPanel VerticalAlignment="Center">
                             <TextBlock Text="{DynamicResource Main_CoolingMode}" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="16" FontWeight="SemiBold"/>

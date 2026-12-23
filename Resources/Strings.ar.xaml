@@ -310,6 +310,15 @@ https://github.com/ZerroDevs/CryoTray</sys:String>
     <sys:String x:Key="Theme_Dark">داكن</sys:String>
     <sys:String x:Key="Theme_Light">فاتح</sys:String>
     <sys:String x:Key="Theme_System">النظام</sys:String>
+    <sys:String x:Key="Settings_SeasonalThemes">الثيمات الموسمية</sys:String>
+    <sys:String x:Key="Settings_SeasonalThemesTip">زينة وحركة خفيفة فوق لون المود النشط (كرسمس 15–30 ديسمبر، رأس السنة 31 ديسمبر–10 يناير، هالوين 20 أكتوبر–2 نوفمبر). تتوقف تلقائياً عند الإخفاء أو التصغير أو تشغيل لعبة.</sys:String>
+    <sys:String x:Key="Seasonal_Auto">تلقائي (بالتاريخ)</sys:String>
+    <sys:String x:Key="Seasonal_Off">إيقاف</sys:String>
+    <sys:String x:Key="Seasonal_Christmas">كرسمس</sys:String>
+    <sys:String x:Key="Seasonal_NewYear">رأس السنة</sys:String>
+    <sys:String x:Key="Seasonal_Halloween">هالوين</sys:String>
+    <sys:String x:Key="Seasonal_None">لا يوجد</sys:String>
+    <sys:String x:Key="Settings_SeasonalActiveNow">النشط الآن: {0}</sys:String>
     <sys:String x:Key="Settings_TemperatureUnits">وحدات الحرارة</sys:String>
     <sys:String x:Key="Settings_Celsius">مئوية (°C)</sys:String>
     <sys:String x:Key="Settings_Fahrenheit">فهرنهايت (°F)</sys:String>

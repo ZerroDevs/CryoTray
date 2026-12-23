@@ -310,6 +310,15 @@ https://github.com/ZerroDevs/CryoTray</sys:String>
     <sys:String x:Key="Theme_Dark">Dark</sys:String>
     <sys:String x:Key="Theme_Light">Light</sys:String>
     <sys:String x:Key="Theme_System">System</sys:String>
+    <sys:String x:Key="Settings_SeasonalThemes">Seasonal themes</sys:String>
+    <sys:String x:Key="Settings_SeasonalThemesTip">Subtle animated overlays on top of your active Power Mode color (Christmas Dec 15–30, New Year Dec 31–Jan 10, Halloween Oct 20–Nov 2). Auto-pauses when hidden, minimized, or gaming.</sys:String>
+    <sys:String x:Key="Seasonal_Auto">Auto (by date)</sys:String>
+    <sys:String x:Key="Seasonal_Off">Off</sys:String>
+    <sys:String x:Key="Seasonal_Christmas">Christmas</sys:String>
+    <sys:String x:Key="Seasonal_NewYear">New Year</sys:String>
+    <sys:String x:Key="Seasonal_Halloween">Halloween</sys:String>
+    <sys:String x:Key="Seasonal_None">None</sys:String>
+    <sys:String x:Key="Settings_SeasonalActiveNow">Active now: {0}</sys:String>
     <sys:String x:Key="Settings_TemperatureUnits">Temperature units</sys:String>
     <sys:String x:Key="Settings_Celsius">Celsius (°C)</sys:String>
     <sys:String x:Key="Settings_Fahrenheit">Fahrenheit (°F)</sys:String>
