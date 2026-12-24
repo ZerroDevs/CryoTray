@@ -171,6 +171,7 @@ namespace CryoTray.Models
 
         // Stress Test
         public int StressFpsReference { get; set; } = 100; // 60, 100, 120, 144, 165, or 240
+        public bool ShowAppBorder { get; set; } = true;
 
         // Autopilot
         public bool AutopilotEnabled { get; set; } = false;

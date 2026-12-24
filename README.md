@@ -60,10 +60,9 @@ CryoTray does not control fans or voltages. Cooling Mode changes Windows process
 | License | Apache License 2.0 |
 
 ## What's New in v0.0.126
-- **Dashboard Visual Polish**:
-  - Redrawn tilted Christmas **Santa hat** hugging the fan ring, layered **PCB hero banner** (traces stay cleanly behind chip/component boxes), compact bottom-right **`1 min ⌄`** timeframe dropdown, and a flat dot + text **Live Bottleneck** indicator (`● RAM Paging`).
-- **System Health Check Polish**:
-  - Right-aligned plain colored status labels (`Ready`), tight `SizeToContent="Height"` fit, new **`Copy`** report button, `ResizeMode="NoResize"`, and softened focus border on **`Close`**.
+- **Global App Border Toggle (`Settings → View`)**: Live toggle (`ShowAppBorder`) to hide outer window frames across all 14 windows, the Overlay, and the Compare modal via `WindowFrameBorderBrush` without hiding icons or header text.
+- **Main Dashboard Visual Polish**: Reordered PCB hero traces cleanly behind masked chip boxes, seated the `1 min ⌄` timeframe dropdown flush with a seamlessly merged popup (`VerticalOffset="-1"`, `CornerRadius="0,0,4,4"`), snapped the mini Santa hat snugly onto the fan ring arc, and replaced the bottleneck pill with a flat colored dot + label (`● RAM Paging`).
+- **System Health Check Polish**: Right-aligned plain colored `Ready` labels, `SizeToContent="Height"` removing bottom dead space, new `Copy` report button, `NoResize` (no grip dots), and softer `Close` focus border.
 
 ## What's New in v0.0.125
 - **Pro Telemetry Overlay Overhaul (`Detailed (Pro)` & `Compact bar`)**:

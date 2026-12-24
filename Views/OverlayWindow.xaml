@@ -17,7 +17,7 @@
     <Border x:Name="OverlaySurface"
             Background="{DynamicResource OverlayBackgroundBrush}"
             CornerRadius="10"
-            BorderBrush="{DynamicResource WindowBorderBrush}"
+            BorderBrush="{DynamicResource WindowFrameBorderBrush}"
             BorderThickness="1"
             Padding="10,8">
         <Border.Effect>

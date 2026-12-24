@@ -165,7 +165,7 @@
     </Window.Resources>
 
     <Border Background="{DynamicResource WindowBackgroundBrush}"
-            BorderBrush="{DynamicResource WindowBorderBrush}"
+            BorderBrush="{DynamicResource WindowFrameBorderBrush}"
             BorderThickness="1"
             CornerRadius="6"
             SnapsToDevicePixels="True">

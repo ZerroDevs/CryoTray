@@ -339,6 +339,7 @@ https://github.com/ZerroDevs/CryoTray</sys:String>
     <sys:String x:Key="Settings_OverlayShowCores">CPU core bars</sys:String>
     <sys:String x:Key="Settings_OverlayShowFreed">CryoTray freed RAM</sys:String>
     <sys:String x:Key="Settings_SeasonalThemes">Seasonal themes</sys:String>
+    <sys:String x:Key="Settings_ShowAppBorder">Show app border on all windows &amp; overlay</sys:String>
     <sys:String x:Key="Settings_SeasonalThemesTip">Subtle animated overlays on top of your active Power Mode color (Christmas Dec 15–30, New Year Dec 31–Jan 10, Halloween Oct 20–Nov 2). Auto-pauses when hidden, minimized, or gaming.</sys:String>
     <sys:String x:Key="Seasonal_Auto">Auto (by date)</sys:String>
     <sys:String x:Key="Seasonal_Off">Off</sys:String>

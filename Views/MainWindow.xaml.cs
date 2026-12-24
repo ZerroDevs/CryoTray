@@ -2253,7 +2253,10 @@ namespace CryoTray.Views
                         ? ThemeService.GetBrush("WarningTextBrush")
                         : ThemeService.GetBrush("AccentTextBrush");
                     TxtBottleneckPill.Foreground = pillBrush;
-                    if (DotBottleneck != null) DotBottleneck.Fill = pillBrush;
+                    if (DotBottleneckStatus != null)
+                    {
+                        DotBottleneckStatus.Fill = pillBrush;
+                    }
                     BdrBottleneckPill.BorderBrush = Brushes.Transparent;
                     BdrBottleneckPill.Background = Brushes.Transparent;
                     BdrBottleneckPill.Visibility = Visibility.Visible;

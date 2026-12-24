@@ -527,6 +527,7 @@ namespace CryoTray.Views
             ChkShowRamRow.IsChecked = s.ShowRamRow;
             ChkShowHeroCard.IsChecked = s.ShowHeroCard;
             ChkShowCoolingModeRow.IsChecked = s.ShowCoolingModeRow;
+            ChkShowAppBorder.IsChecked = s.ShowAppBorder;
             ChkShowQuickActionsRow.IsChecked = s.ShowQuickActionsRow;
             ChkShowGpuRow.IsChecked = s.ShowGpuRow;
             ChkShowActiveUtilityBar.IsChecked = s.ShowActiveUtilityBar;
@@ -2155,6 +2156,7 @@ namespace CryoTray.Views
                 SetChecked(ChkShowCpuGraph, s.ShowCpuGraph);
                 SetChecked(ChkShowCpuGraphView, s.ShowCpuGraph);
                 SetChecked(ChkShowCoolingModeRow, s.ShowCoolingModeRow);
+                SetChecked(ChkShowAppBorder, s.ShowAppBorder);
                 SetChecked(ChkShowQuickActionsRow, s.ShowQuickActionsRow);
 
                 SetChecked(ChkShowCpuClock, s.ShowCpuClock);
@@ -3108,6 +3110,7 @@ namespace CryoTray.Views
             s.ShowRamRow = ChkShowRamRow.IsChecked == true;
             s.ShowHeroCard = ChkShowHeroCard.IsChecked == true;
             s.ShowCoolingModeRow = ChkShowCoolingModeRow.IsChecked == true;
+            s.ShowAppBorder = ChkShowAppBorder.IsChecked == true;
             s.ShowQuickActionsRow = ChkShowQuickActionsRow.IsChecked == true;
             s.ShowGpuRow = ChkShowGpuRow.IsChecked == true;
             s.ShowActiveUtilityBar = ChkShowActiveUtilityBar.IsChecked == true;
@@ -3363,6 +3366,7 @@ namespace CryoTray.Views
                 ChkShowRamRow.IsChecked = s.ShowRamRow;
                 ChkShowHeroCard.IsChecked = s.ShowHeroCard;
                 ChkShowCoolingModeRow.IsChecked = s.ShowCoolingModeRow;
+            ChkShowAppBorder.IsChecked = s.ShowAppBorder;
                 ChkShowQuickActionsRow.IsChecked = s.ShowQuickActionsRow;
                 ChkShowGpuRow.IsChecked = s.ShowGpuRow;
                 ChkShowActiveUtilityBar.IsChecked = s.ShowActiveUtilityBar;

@@ -525,7 +525,7 @@ namespace CryoTray.Views
             var shell = new Border
             {
                 Background = ThemeService.GetBrush("WindowBackgroundBrush"),
-                BorderBrush = ThemeService.GetBrush("WindowBorderBrush"),
+                BorderBrush = ThemeService.GetBrush("WindowFrameBorderBrush"),
                 BorderThickness = new Thickness(1.2),
                 CornerRadius = new CornerRadius(10),
                 Padding = new Thickness(20, 18, 20, 16)

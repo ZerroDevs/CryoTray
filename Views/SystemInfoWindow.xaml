@@ -8,7 +8,7 @@
         AllowsTransparency="True"
         Background="{DynamicResource WindowBackgroundBrush}"
         Icon="pack://application:,,,/Images/CryoTray.ico"
-        BorderBrush="{DynamicResource WindowBorderBrush}"
+        BorderBrush="{DynamicResource WindowFrameBorderBrush}"
         BorderThickness="0"
         ResizeMode="NoResize"
         FontFamily="{StaticResource SegoeUIVariableText}"
@@ -106,7 +106,7 @@
     </Window.Resources>
 
     <Border Background="{DynamicResource WindowBackgroundBrush}"
-            BorderBrush="{DynamicResource WindowBorderBrush}"
+            BorderBrush="{DynamicResource WindowFrameBorderBrush}"
             BorderThickness="1"
             SnapsToDevicePixels="True">
     <Grid>

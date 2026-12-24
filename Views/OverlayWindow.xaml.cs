@@ -411,10 +411,10 @@ namespace CryoTray.Views
             Color baseColor = ThemeService.GetColor("OverlayBackgroundBrush");
             OverlaySurface.Background = FrozenColorBrush(Color.FromArgb(alpha, baseColor.R, baseColor.G, baseColor.B));
 
-            bool showBorder = settings.OverlayShowBorder && percent > 0;
+            bool showBorder = settings.ShowAppBorder && settings.OverlayShowBorder && percent > 0;
             if (showBorder)
             {
-                OverlaySurface.SetResourceReference(System.Windows.Controls.Border.BorderBrushProperty, "WindowBorderBrush");
+                OverlaySurface.SetResourceReference(System.Windows.Controls.Border.BorderBrushProperty, "WindowFrameBorderBrush");
                 OverlaySurface.BorderThickness = new Thickness(1);
             }
             else

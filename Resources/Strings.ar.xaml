@@ -339,6 +339,7 @@ https://github.com/ZerroDevs/CryoTray</sys:String>
     <sys:String x:Key="Settings_OverlayShowCores">أعمدة أنوية المعالج</sys:String>
     <sys:String x:Key="Settings_OverlayShowFreed">رام محرّر CryoTray</sys:String>
     <sys:String x:Key="Settings_SeasonalThemes">الثيمات الموسمية</sys:String>
+    <sys:String x:Key="Settings_ShowAppBorder">إظهار إطار التطبيق في كل النوافذ والأوفرلاي</sys:String>
     <sys:String x:Key="Settings_SeasonalThemesTip">زينة وحركة خفيفة فوق لون المود النشط (كرسمس 15–30 ديسمبر، رأس السنة 31 ديسمبر–10 يناير، هالوين 20 أكتوبر–2 نوفمبر). تتوقف تلقائياً عند الإخفاء أو التصغير أو تشغيل لعبة.</sys:String>
     <sys:String x:Key="Seasonal_Auto">تلقائي (بالتاريخ)</sys:String>
     <sys:String x:Key="Seasonal_Off">إيقاف</sys:String>

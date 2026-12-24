@@ -8,7 +8,7 @@
         AllowsTransparency="True"
         Background="{DynamicResource WindowBackgroundBrush}"
         Icon="pack://application:,,,/Images/CryoTray.ico"
-        BorderBrush="{DynamicResource WindowBorderBrush}"
+        BorderBrush="{DynamicResource WindowFrameBorderBrush}"
         BorderThickness="0"
         ResizeMode="NoResize"
         FontFamily="{StaticResource SegoeUIVariableText}"
@@ -171,7 +171,7 @@
     </Window.Resources>
 
     <Border Background="{DynamicResource WindowBackgroundBrush}"
-            BorderBrush="{DynamicResource WindowBorderBrush}"
+            BorderBrush="{DynamicResource WindowFrameBorderBrush}"
             BorderThickness="1"
             SnapsToDevicePixels="True">
     <Grid Margin="20">
@@ -511,7 +511,7 @@
                 <ControlTemplate TargetType="Button">
                     <Border x:Name="PrimaryBorder"
                             Background="{TemplateBinding Background}"
-                            BorderBrush="{DynamicResource WindowBorderBrush}"
+                            BorderBrush="{DynamicResource WindowFrameBorderBrush}"
                             BorderThickness="0"
                             CornerRadius="2">
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>

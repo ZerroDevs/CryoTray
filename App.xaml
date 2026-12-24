@@ -10,6 +10,7 @@
             <FontFamily x:Key="SegoeUIVariable">Segoe UI Variable Display, Segoe UI, Tahoma, Arial</FontFamily>
             <FontFamily x:Key="SegoeUIVariableText">Segoe UI Variable Text, Segoe UI, Tahoma, Arial</FontFamily>
             <SolidColorBrush x:Key="WindowBorderBrush" Color="#C26A47"/>
+            <SolidColorBrush x:Key="WindowFrameBorderBrush" Color="#C26A47"/>
 
             <!-- Theme palette: replaced at runtime by ThemeService. -->
             <SolidColorBrush x:Key="WindowBackgroundBrush" Color="#141414"/>

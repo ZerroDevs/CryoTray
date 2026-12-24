@@ -2398,18 +2398,22 @@ namespace CryoTray
 
         private void ApplyWindowAccent()
         {
+            var settings = SettingsService.Instance.Current;
             if (ThemeService.IsHighContrast)
             {
+                Resources["WindowFrameBorderBrush"] = settings.ShowAppBorder
+                    ? (Resources["WindowBorderBrush"] ?? Brushes.Transparent)
+                    : Brushes.Transparent;
                 return;
             }
 
-            var settings = SettingsService.Instance.Current;
             var profile = PowerPlanService.Instance.ActiveProfile;
             Color color = ResolveWindowAccentColor(profile, settings);
 
             var brush = new SolidColorBrush(color);
             brush.Freeze();
             Resources["WindowBorderBrush"] = brush;
+            Resources["WindowFrameBorderBrush"] = settings.ShowAppBorder ? brush : Brushes.Transparent;
         }
 
         protected override void OnExit(ExitEventArgs e)

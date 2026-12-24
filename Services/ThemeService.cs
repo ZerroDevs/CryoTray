@@ -15,6 +15,7 @@ namespace CryoTray.Services
         private static readonly Dictionary<string, string> DarkPalette = new()
         {
             ["WindowBorderBrush"] = "#C26A47",
+            ["WindowFrameBorderBrush"] = "#C26A47",
             ["WindowBackgroundBrush"] = "#141414",
             ["TitleBarBackgroundBrush"] = "#141414",
             ["HeaderBackgroundBrush"] = "#1B1B1B",
@@ -96,6 +97,7 @@ namespace CryoTray.Services
         private static readonly Dictionary<string, string> LightPalette = new()
         {
             ["WindowBorderBrush"] = "#C26A47",
+            ["WindowFrameBorderBrush"] = "#C26A47",
             ["WindowBackgroundBrush"] = "#F5F3EF",
             ["TitleBarBackgroundBrush"] = "#F5F3EF",
             ["HeaderBackgroundBrush"] = "#EDEAE4",
@@ -352,6 +354,7 @@ namespace CryoTray.Services
             resources["TooltipBorderBrush"] = windowText;
             resources["CheckboxBorderBrush"] = windowText;
             resources["WindowBorderBrush"] = windowText;
+            resources["WindowFrameBorderBrush"] = SettingsService.Instance.Current.ShowAppBorder ? windowText : Brushes.Transparent;
             resources["HoverBackgroundBrush"] = control;
             resources["ActiveBackgroundBrush"] = control;
             resources["DangerSoftHoverBrush"] = control;
