@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Text;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Automation;
@@ -9,6 +10,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
+using System.Windows.Threading;
 using CryoTray.Services;
 
 namespace CryoTray.Views
@@ -20,6 +22,7 @@ namespace CryoTray.Views
         private bool _isChecking;
         private bool _isClosed;
         private HealthCheckReport? _report;
+        private DispatcherTimer? _copyFeedbackTimer;
 
         public event Action? OpenSettingsRequested;
         public event Action? OpenSystemInformationRequested;
@@ -62,6 +65,8 @@ namespace CryoTray.Views
         private void HealthCheckWindow_Closed(object? sender, EventArgs e)
         {
             _isClosed = true;
+            _copyFeedbackTimer?.Stop();
+            _copyFeedbackTimer = null;
             LocalizationService.Instance.LanguageChanged -= OnLanguageChanged;
             ThemeService.ThemeChanged -= OnThemeChanged;
             Loaded -= HealthCheckWindow_Loaded;
@@ -111,6 +116,7 @@ namespace CryoTray.Views
 
             _isChecking = true;
             BtnRecheck.IsEnabled = false;
+            BtnCopyReport.IsEnabled = false;
             TxtSummary.Text = LocalizationService.Get("Health_Checking");
             TxtSummaryDetail.Text = "";
             TxtActionStatus.Text = "";
@@ -143,6 +149,7 @@ namespace CryoTray.Views
                 if (!_isClosed)
                 {
                     BtnRecheck.IsEnabled = true;
+                    BtnCopyReport.IsEnabled = _report != null;
                 }
             }
         }
@@ -230,12 +237,7 @@ namespace CryoTray.Views
             Grid.SetColumn(statusGlyph, 0);
             grid.Children.Add(statusGlyph);
 
-            var textStack = new StackPanel();
-            var titleRow = new StackPanel
-            {
-                Orientation = Orientation.Horizontal,
-                VerticalAlignment = VerticalAlignment.Center
-            };
+            var textStack = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             var title = new TextBlock
             {
                 Text = LocalizationService.Get(item.TitleKey),
@@ -244,18 +246,7 @@ namespace CryoTray.Views
                 FontWeight = FontWeights.SemiBold,
                 TextWrapping = TextWrapping.Wrap
             };
-            titleRow.Children.Add(title);
-            var statusLabel = new TextBlock
-            {
-                Text = LocalizationService.Get(StatusLabelKey(item.Level)),
-                Foreground = StatusBrush(item.Level),
-                FontSize = 10,
-                FontWeight = FontWeights.SemiBold,
-                Margin = new Thickness(8, 2, 0, 0),
-                VerticalAlignment = VerticalAlignment.Center
-            };
-            titleRow.Children.Add(statusLabel);
-            textStack.Children.Add(titleRow);
+            textStack.Children.Add(title);
 
             string detailText = LocalizationService.Format(item.DetailKey, item.DetailArgs);
             var detail = new TextBlock
@@ -274,6 +265,23 @@ namespace CryoTray.Views
             Grid.SetColumn(textStack, 1);
             grid.Children.Add(textStack);
 
+            var rightPanel = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(12, 0, 0, 0)
+            };
+            var statusBrush = StatusBrush(item.Level);
+            var statusLabel = new TextBlock
+            {
+                Text = LocalizationService.Get(StatusLabelKey(item.Level)),
+                Foreground = statusBrush,
+                FontSize = 11,
+                FontWeight = FontWeights.SemiBold,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            rightPanel.Children.Add(statusLabel);
+
             if (item.Action != HealthCheckActionKind.None)
             {
                 var action = new Button
@@ -281,15 +289,17 @@ namespace CryoTray.Views
                     Content = LocalizationService.Get(item.ActionKey),
                     Style = (Style)FindResource("HealthRowActionButton"),
                     Tag = item,
-                    Margin = new Thickness(12, 0, 0, 0),
+                    Margin = new Thickness(8, 0, 0, 0),
                     VerticalAlignment = VerticalAlignment.Center,
                     TabIndex = 10 + index
                 };
                 AutomationProperties.SetName(action, LocalizationService.Get(item.ActionKey));
                 action.Click += Action_Click;
-                Grid.SetColumn(action, 2);
-                grid.Children.Add(action);
+                rightPanel.Children.Add(action);
             }
+
+            Grid.SetColumn(rightPanel, 2);
+            grid.Children.Add(rightPanel);
 
             row.Child = grid;
             return row;
@@ -456,6 +466,62 @@ namespace CryoTray.Views
             HealthCheckLevel.Unavailable => "Health_StatusUnavailable",
             _ => "Health_StatusReady"
         };
+
+        private void BtnCopyReport_Click(object sender, RoutedEventArgs e)
+        {
+            if (_report == null)
+            {
+                return;
+            }
+
+            var sb = new StringBuilder();
+            sb.AppendLine($"{LocalizationService.Get("Health_Title")} — {TxtSummary.Text}");
+            if (!string.IsNullOrWhiteSpace(TxtSummaryDetail.Text))
+            {
+                sb.AppendLine(TxtSummaryDetail.Text);
+            }
+            sb.AppendLine();
+
+            foreach (HealthCheckItem item in _report.Items.OrderBy(i => LevelRank(i.Level)))
+            {
+                string status = LocalizationService.Get(StatusLabelKey(item.Level));
+                string title = LocalizationService.Get(item.TitleKey);
+                string detail = LocalizationService.Format(item.DetailKey, item.DetailArgs);
+                sb.AppendLine($"[{status}] {title}: {detail}");
+            }
+
+            try
+            {
+                Clipboard.SetText(sb.ToString().TrimEnd());
+                FlashCopyButtonLabel("System_Copied");
+            }
+            catch
+            {
+                FlashCopyButtonLabel("System_CopyFailed");
+            }
+        }
+
+        private void FlashCopyButtonLabel(string resourceKey)
+        {
+            _copyFeedbackTimer?.Stop();
+            BtnCopyReport.Content = LocalizationService.Get(resourceKey);
+            if (_copyFeedbackTimer == null)
+            {
+                _copyFeedbackTimer = new DispatcherTimer
+                {
+                    Interval = TimeSpan.FromMilliseconds(1600)
+                };
+                _copyFeedbackTimer.Tick += (_, _) =>
+                {
+                    _copyFeedbackTimer?.Stop();
+                    if (!_isClosed && BtnCopyReport != null)
+                    {
+                        BtnCopyReport.Content = LocalizationService.Get("Stress_CopySummary");
+                    }
+                };
+            }
+            _copyFeedbackTimer.Start();
+        }
 
         private void BtnRecheck_Click(object sender, RoutedEventArgs e)
         {

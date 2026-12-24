@@ -2253,10 +2253,9 @@ namespace CryoTray.Views
                         ? ThemeService.GetBrush("WarningTextBrush")
                         : ThemeService.GetBrush("AccentTextBrush");
                     TxtBottleneckPill.Foreground = pillBrush;
-                    BdrBottleneckPill.BorderBrush = pillBrush;
-                    BdrBottleneckPill.Background = bottleneck.IsWarning
-                        ? new SolidColorBrush(Color.FromArgb(0x24, 0xF5, 0x9E, 0x0B))
-                        : new SolidColorBrush(Color.FromArgb(0x1F, 0x38, 0xBD, 0xF8));
+                    if (DotBottleneck != null) DotBottleneck.Fill = pillBrush;
+                    BdrBottleneckPill.BorderBrush = Brushes.Transparent;
+                    BdrBottleneckPill.Background = Brushes.Transparent;
                     BdrBottleneckPill.Visibility = Visibility.Visible;
                 }
 

@@ -59,6 +59,12 @@ CryoTray does not control fans or voltages. Cooling Mode changes Windows process
 | Network use | GitHub Releases update checks and downloads only |
 | License | Apache License 2.0 |
 
+## What's New in v0.0.126
+- **Dashboard Visual Polish**:
+  - Redrawn tilted Christmas **Santa hat** hugging the fan ring, layered **PCB hero banner** (traces stay cleanly behind chip/component boxes), compact bottom-right **`1 min ⌄`** timeframe dropdown, and a flat dot + text **Live Bottleneck** indicator (`● RAM Paging`).
+- **System Health Check Polish**:
+  - Right-aligned plain colored status labels (`Ready`), tight `SizeToContent="Height"` fit, new **`Copy`** report button, `ResizeMode="NoResize"`, and softened focus border on **`Close`**.
+
 ## What's New in v0.0.125
 - **Pro Telemetry Overlay Overhaul (`Detailed (Pro)` & `Compact bar`)**:
   - Retired the legacy `Standard pill`; `Detailed (Pro)` adds 3 half-arc gauges with Peak Ticks, rolling sparklines, **VRAM & Shared**, **W | MHz | RPM**, **Pagefile**, live **NET/SSD**, **CryoTray freed RAM**, **OK / Bottleneck** pill, and a CPU core strip.

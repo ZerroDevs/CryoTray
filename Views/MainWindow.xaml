@@ -1178,49 +1178,12 @@
                             <TranslateTransform X="65"/>
                         </Canvas.RenderTransform>
 
-                        <!-- Fine board grid and copper buses. -->
+                        <!-- Layer 1: Fine board grid and copper traces (drawn under all IC/component boxes). -->
                         <Path Data="M-65,8 L379,8 M-65,96 L379,96 M-65,112 L379,112
                                     M38,0 L38,124 M78,0 L78,124 M162,0 L162,124 M282,0 L282,124 M344,0 L344,124"
                               Stroke="#66F4FBFF" StrokeThickness="0.55" Fill="Transparent"/>
                         <Path Data="M-65,48 L18,48 L38,68 L38,94 M-65,52 L14,52 L34,72 L34,96"
                               Stroke="#8A000000" StrokeThickness="2.2" Fill="Transparent" Opacity="0.55"/>
-
-                        <!-- Small components and pads around the main chip. -->
-                        <Rectangle Canvas.Left="82" Canvas.Top="14" Width="22" Height="10"
-                                   Fill="#18FFFFFF" Stroke="#F4FBFF" StrokeThickness="0.8"/>
-                        <Rectangle Canvas.Left="92" Canvas.Top="48" Width="30" Height="14"
-                                   Fill="#12FFFFFF" Stroke="#F4FBFF" StrokeThickness="0.8"/>
-                        <Rectangle Canvas.Left="150" Canvas.Top="16" Width="14" Height="8"
-                                   Fill="#12FFFFFF" Stroke="#F4FBFF" StrokeThickness="0.8"/>
-                        <Rectangle Canvas.Left="170" Canvas.Top="88" Width="22" Height="10"
-                                   Fill="#12FFFFFF" Stroke="#F4FBFF" StrokeThickness="0.8"/>
-                        <Rectangle Canvas.Left="300" Canvas.Top="12" Width="18" Height="10"
-                                   Fill="#12FFFFFF" Stroke="#F4FBFF" StrokeThickness="0.8"/>
-                        <Rectangle Canvas.Left="300" Canvas.Top="78" Width="24" Height="16"
-                                   Fill="#12FFFFFF" Stroke="#F4FBFF" StrokeThickness="0.8"/>
-                        <Rectangle Canvas.Left="18" Canvas.Top="82" Width="28" Height="12"
-                                   Fill="#12FFFFFF" Stroke="#F4FBFF" StrokeThickness="0.8"/>
-
-                        <!-- Fine pads and vias. -->
-                        <Path Data="M86,26 L100,26 M86,29 L100,29 M96,54 L118,54 M96,57 L118,57
-                                    M154,27 L160,27 M174,92 L188,92 M304,25 L314,25 M304,84 L320,84"
-                              Stroke="#F4FBFF" StrokeThickness="0.7" Fill="Transparent"/>
-                        <Ellipse Canvas.Left="120" Canvas.Top="20" Width="2.5" Height="2.5" Fill="#F4FBFF"/>
-                        <Ellipse Canvas.Left="132" Canvas.Top="20" Width="2.5" Height="2.5" Fill="#F4FBFF"/>
-                        <Ellipse Canvas.Left="144" Canvas.Top="20" Width="2.5" Height="2.5" Fill="#F4FBFF"/>
-                        <Ellipse Canvas.Left="180" Canvas.Top="54" Width="2.5" Height="2.5" Fill="#F4FBFF"/>
-                        <Ellipse Canvas.Left="180" Canvas.Top="66" Width="2.5" Height="2.5" Fill="#F4FBFF"/>
-                        <Ellipse Canvas.Left="270" Canvas.Top="16" Width="2.5" Height="2.5" Fill="#F4FBFF"/>
-                        <Ellipse Canvas.Left="270" Canvas.Top="90" Width="2.5" Height="2.5" Fill="#F4FBFF"/>
-
-                        <Ellipse Canvas.Left="250" Canvas.Top="-35" Width="230" Height="190">
-                            <Ellipse.Fill>
-                                <RadialGradientBrush>
-                                    <GradientStop Color="#1EFFFFFF" Offset="0"/>
-                                    <GradientStop Color="#00FFFFFF" Offset="1"/>
-                                </RadialGradientBrush>
-                            </Ellipse.Fill>
-                        </Ellipse>
 
                         <!-- Denser copper traces through the right half of the board. -->
                         <Path Data="M255,0 L255,28 L274,28 L274,66 L246,66 L246,96
@@ -1234,38 +1197,13 @@
                         <Path Data="M0,70 L14,70 L28,58 L44,58 M0,88 L10,88 L22,100 L22,124
                                     M50,0 L50,20 L62,32 L62,54"
                               Stroke="#88F4FBFF" StrokeThickness="0.65" Fill="Transparent"/>
-                        <Rectangle Canvas.Left="252" Canvas.Top="16" Width="16" Height="8"
-                                   Fill="#12FFFFFF" Stroke="#F4FBFF" StrokeThickness="0.8"/>
-                        <Rectangle Canvas.Left="336" Canvas.Top="54" Width="20" Height="12"
-                                   Fill="#12FFFFFF" Stroke="#F4FBFF" StrokeThickness="0.8"/>
-                        <Rectangle Canvas.Left="374" Canvas.Top="92" Width="18" Height="10"
-                                   Fill="#12FFFFFF" Stroke="#F4FBFF" StrokeThickness="0.8"/>
-                        <Rectangle Canvas.Left="-58" Canvas.Top="38" Width="22" Height="10"
-                                   Fill="#12FFFFFF" Stroke="#F4FBFF" StrokeThickness="0.8"/>
-                        <Ellipse Canvas.Left="270" Canvas.Top="28" Width="2.5" Height="2.5" Fill="#F4FBFF"/>
-                        <Ellipse Canvas.Left="350" Canvas.Top="42" Width="2.5" Height="2.5" Fill="#F4FBFF"/>
-                        <Ellipse Canvas.Left="350" Canvas.Top="108" Width="2.5" Height="2.5" Fill="#F4FBFF"/>
 
                         <!-- Continue the left traces into the shifted chip area. -->
                         <Path Data="M-65,15 L0,15 M-65,35 L0,35 M-65,55 L0,55 M-65,85 L0,85"
                               Stroke="#FFFFFF" StrokeThickness="1.2" Fill="Transparent"/>
 
-                        <!-- IC Chip square with double boundary and contact pads -->
-                        <Rectangle Canvas.Left="205" Canvas.Top="26" Width="48" Height="48"
-                                   Stroke="#FFFFFF" StrokeThickness="1.4" Fill="Transparent"/>
-                        <Rectangle Canvas.Left="212" Canvas.Top="33" Width="34" Height="34"
-                                   Stroke="#FFFFFF" StrokeThickness="1" Fill="#20FFFFFF"/>
-
-                        <!-- Via dots around chip -->
-                        <Ellipse Canvas.Left="198" Canvas.Top="30" Width="3" Height="3" Fill="#FFFFFF"/>
-                        <Ellipse Canvas.Left="198" Canvas.Top="45" Width="3" Height="3" Fill="#FFFFFF"/>
-                        <Ellipse Canvas.Left="198" Canvas.Top="60" Width="3" Height="3" Fill="#FFFFFF"/>
-                        <Ellipse Canvas.Left="257" Canvas.Top="30" Width="3" Height="3" Fill="#FFFFFF"/>
-                        <Ellipse Canvas.Left="257" Canvas.Top="45" Width="3" Height="3" Fill="#FFFFFF"/>
-                        <Ellipse Canvas.Left="257" Canvas.Top="60" Width="3" Height="3" Fill="#FFFFFF"/>
-
                         <!-- Dense circuit trace lines radiating across card -->
-                        <Path Data="M0,15 L70,15 L95,40 L195,40
+                        <Path Data="M0,15 L70,15 L95,40 L205,40
                                     M0,35 L40,35 L65,60 L140,60 L160,80 L205,80
                                     M0,55 L30,55 L50,75 L120,75
                                     M0,85 L80,85 L105,60 L130,60
@@ -1281,6 +1219,69 @@
                                     M145,20 L165,20 L180,35
                                     M60,10 L80,10 L95,25"
                               Stroke="#FFFFFF" StrokeThickness="1.2" Fill="Transparent"/>
+
+                        <!-- Layer 2: Soft radial highlight -->
+                        <Ellipse Canvas.Left="250" Canvas.Top="-35" Width="230" Height="190">
+                            <Ellipse.Fill>
+                                <RadialGradientBrush>
+                                    <GradientStop Color="#1EFFFFFF" Offset="0"/>
+                                    <GradientStop Color="#00FFFFFF" Offset="1"/>
+                                </RadialGradientBrush>
+                            </Ellipse.Fill>
+                        </Ellipse>
+
+                        <!-- Layer 3: Component boxes and IC chip (subtle dark mask keeps traces cleanly outside boxes). -->
+                        <Rectangle Canvas.Left="82" Canvas.Top="14" Width="22" Height="10"
+                                   Fill="#48000000" Stroke="#F4FBFF" StrokeThickness="0.8"/>
+                        <Rectangle Canvas.Left="92" Canvas.Top="48" Width="30" Height="14"
+                                   Fill="#48000000" Stroke="#F4FBFF" StrokeThickness="0.8"/>
+                        <Rectangle Canvas.Left="150" Canvas.Top="16" Width="14" Height="8"
+                                   Fill="#48000000" Stroke="#F4FBFF" StrokeThickness="0.8"/>
+                        <Rectangle Canvas.Left="170" Canvas.Top="88" Width="22" Height="10"
+                                   Fill="#48000000" Stroke="#F4FBFF" StrokeThickness="0.8"/>
+                        <Rectangle Canvas.Left="300" Canvas.Top="12" Width="18" Height="10"
+                                   Fill="#48000000" Stroke="#F4FBFF" StrokeThickness="0.8"/>
+                        <Rectangle Canvas.Left="300" Canvas.Top="78" Width="24" Height="16"
+                                   Fill="#48000000" Stroke="#F4FBFF" StrokeThickness="0.8"/>
+                        <Rectangle Canvas.Left="18" Canvas.Top="82" Width="28" Height="12"
+                                   Fill="#48000000" Stroke="#F4FBFF" StrokeThickness="0.8"/>
+                        <Rectangle Canvas.Left="252" Canvas.Top="16" Width="16" Height="8"
+                                   Fill="#48000000" Stroke="#F4FBFF" StrokeThickness="0.8"/>
+                        <Rectangle Canvas.Left="336" Canvas.Top="54" Width="20" Height="12"
+                                   Fill="#48000000" Stroke="#F4FBFF" StrokeThickness="0.8"/>
+                        <Rectangle Canvas.Left="374" Canvas.Top="92" Width="18" Height="10"
+                                   Fill="#48000000" Stroke="#F4FBFF" StrokeThickness="0.8"/>
+                        <Rectangle Canvas.Left="-58" Canvas.Top="38" Width="22" Height="10"
+                                   Fill="#48000000" Stroke="#F4FBFF" StrokeThickness="0.8"/>
+
+                        <!-- IC Chip square with dark core mask and double boundary -->
+                        <Rectangle Canvas.Left="205" Canvas.Top="26" Width="48" Height="48"
+                                   Stroke="#FFFFFF" StrokeThickness="1.4" Fill="#58000000"/>
+                        <Rectangle Canvas.Left="212" Canvas.Top="33" Width="34" Height="34"
+                                   Stroke="#FFFFFF" StrokeThickness="1" Fill="#20FFFFFF"/>
+
+                        <!-- Fine pads and vias. -->
+                        <Path Data="M86,26 L100,26 M86,29 L100,29 M96,54 L118,54 M96,57 L118,57
+                                    M154,27 L160,27 M174,92 L188,92 M304,25 L314,25 M304,84 L320,84"
+                              Stroke="#F4FBFF" StrokeThickness="0.7" Fill="Transparent"/>
+                        <Ellipse Canvas.Left="120" Canvas.Top="20" Width="2.5" Height="2.5" Fill="#F4FBFF"/>
+                        <Ellipse Canvas.Left="132" Canvas.Top="20" Width="2.5" Height="2.5" Fill="#F4FBFF"/>
+                        <Ellipse Canvas.Left="144" Canvas.Top="20" Width="2.5" Height="2.5" Fill="#F4FBFF"/>
+                        <Ellipse Canvas.Left="180" Canvas.Top="54" Width="2.5" Height="2.5" Fill="#F4FBFF"/>
+                        <Ellipse Canvas.Left="180" Canvas.Top="66" Width="2.5" Height="2.5" Fill="#F4FBFF"/>
+                        <Ellipse Canvas.Left="270" Canvas.Top="16" Width="2.5" Height="2.5" Fill="#F4FBFF"/>
+                        <Ellipse Canvas.Left="270" Canvas.Top="90" Width="2.5" Height="2.5" Fill="#F4FBFF"/>
+                        <Ellipse Canvas.Left="270" Canvas.Top="28" Width="2.5" Height="2.5" Fill="#F4FBFF"/>
+                        <Ellipse Canvas.Left="350" Canvas.Top="42" Width="2.5" Height="2.5" Fill="#F4FBFF"/>
+                        <Ellipse Canvas.Left="350" Canvas.Top="108" Width="2.5" Height="2.5" Fill="#F4FBFF"/>
+
+                        <!-- Via dots around chip -->
+                        <Ellipse Canvas.Left="198" Canvas.Top="30" Width="3" Height="3" Fill="#FFFFFF"/>
+                        <Ellipse Canvas.Left="198" Canvas.Top="45" Width="3" Height="3" Fill="#FFFFFF"/>
+                        <Ellipse Canvas.Left="198" Canvas.Top="60" Width="3" Height="3" Fill="#FFFFFF"/>
+                        <Ellipse Canvas.Left="257" Canvas.Top="30" Width="3" Height="3" Fill="#FFFFFF"/>
+                        <Ellipse Canvas.Left="257" Canvas.Top="45" Width="3" Height="3" Fill="#FFFFFF"/>
+                        <Ellipse Canvas.Left="257" Canvas.Top="60" Width="3" Height="3" Fill="#FFFFFF"/>
 
                         <!-- Circular Via rings with hole -->
                         <Ellipse Canvas.Left="70" Canvas.Top="13" Width="5" Height="5" Stroke="#FFFFFF" StrokeThickness="1"/>
@@ -1501,14 +1502,17 @@
                                    Visibility="Collapsed"/>
 
                         <Grid Panel.ZIndex="3"
-                              Height="26"
+                              Height="20"
+                              Margin="0,0,10,5"
+                              HorizontalAlignment="Right"
                               VerticalAlignment="Bottom"
                               Background="Transparent"
                               SnapsToDevicePixels="True">
                             <ComboBox x:Name="CmbTimeframe"
                                       Style="{StaticResource TimeframeComboStyle}"
-                                      Width="74"
-                                      HorizontalAlignment="Center"
+                                      Width="70"
+                                      Height="20"
+                                      HorizontalAlignment="Right"
                                       VerticalAlignment="Center"
                                       AutomationProperties.Name="{DynamicResource Main_TimeframeAutomation}"
                                       SelectionChanged="CmbTimeframe_SelectionChanged">
@@ -1707,48 +1711,53 @@
                                 </Canvas>
                             </Grid>
                         </Viewbox>
-                            <!-- Delicate curved mini Santa hat sitting cleanly on the upper-left curve of the fan ring -->
+                            <!-- Tilted iconic Santa hat hugging the upper-left arc of the 40x40 fan ring -->
                             <Canvas x:Name="SantaHatOverlay"
-                                    Width="26" Height="18"
+                                    Width="32" Height="20"
                                     HorizontalAlignment="Left"
                                     VerticalAlignment="Top"
-                                    Margin="-3,-9,0,0"
+                                    Margin="1,-6,0,0"
                                     IsHitTestVisible="False"
                                     Visibility="Collapsed">
                                 <Canvas.Effect>
-                                    <DropShadowEffect BlurRadius="3" ShadowDepth="1" Direction="270" Opacity="0.45" Color="#000000"/>
+                                    <DropShadowEffect BlurRadius="2.8" ShadowDepth="0.8" Direction="270" Opacity="0.45" Color="#000000"/>
                                 </Canvas.Effect>
                                 <Canvas.RenderTransform>
-                                    <RotateTransform Angle="-22" CenterX="13" CenterY="14"/>
+                                    <RotateTransform Angle="-10" CenterX="12" CenterY="15"/>
                                 </Canvas.RenderTransform>
-                                <!-- Velvet curved red body -->
-                                <Path Data="M 4,13 C 6,3 14,0 21,6 C 22,7 22,9 21,10 C 17,8 14,9 14,13 Z">
+                                <!-- Tapered red cap: rises diagonally, folds cleanly over to the right, ends at pom-pom -->
+                                <Path Data="M 4,14 C 5.5,6.5 9.8,1.5 14.2,1.6 C 17.8,1.7 21.8,4.6 26.8,7.8 C 27.6,8.3 26.8,10.0 25.6,9.8 C 22.0,9.2 19.6,8.4 17.8,8.8 C 19.2,10.6 20.0,12.2 20.2,14.0 Z">
                                     <Path.Fill>
-                                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                            <GradientStop Color="#E63946" Offset="0.0"/>
-                                            <GradientStop Color="#B81D2B" Offset="0.75"/>
-                                            <GradientStop Color="#8F1420" Offset="1.0"/>
+                                        <LinearGradientBrush StartPoint="0.1,0" EndPoint="0.85,1">
+                                            <GradientStop Color="#F2434D" Offset="0.0"/>
+                                            <GradientStop Color="#C81E2B" Offset="0.58"/>
+                                            <GradientStop Color="#86101B" Offset="1.0"/>
                                         </LinearGradientBrush>
                                     </Path.Fill>
                                 </Path>
-                                <!-- Soft highlight crease -->
-                                <Path Data="M 7,10 C 9,4.5 14,3 18.5,6.2"
-                                      Stroke="#FF8FA3" StrokeThickness="0.9" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Opacity="0.5"/>
-                                <!-- Curved plush fur brim following the ring arc -->
-                                <Path Data="M 1.5,14.2 Q 9,10.8 16.5,13.6 Q 17.5,15.2 15.8,16.4 Q 9,14.0 2.2,16.8 Q 0.6,15.8 1.5,14.2 Z">
+                                <!-- Subtle fold crease where the tip turns right -->
+                                <Path Data="M 14.2,4.4 C 16.5,5.0 18.0,6.4 18.8,8.2"
+                                      Stroke="#600912" StrokeThickness="1.0" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Opacity="0.5"/>
+                                <!-- Crisp soft top highlight -->
+                                <Path Data="M 6.8,11.0 C 8.0,6.0 10.8,3.2 14.0,3.2"
+                                      Stroke="#FFB2B7" StrokeThickness="0.95" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Opacity="0.48"/>
+                                <!-- Fluffy slightly arched brim hugging the circular fan ring -->
+                                <Path Data="M 2.0,14.2 C 1.8,12.5 4.2,11.6 12.1,11.6 C 20.0,11.6 22.4,12.6 22.2,14.3 C 22.0,15.8 20.4,16.4 18.6,15.8 C 15.0,14.9 9.2,14.9 5.6,15.8 C 3.8,16.4 2.2,15.7 2.0,14.2 Z">
                                     <Path.Fill>
                                         <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
                                             <GradientStop Color="#FFFFFF" Offset="0.0"/>
-                                            <GradientStop Color="#DCE4EC" Offset="1.0"/>
+                                            <GradientStop Color="#E8EEF4" Offset="0.68"/>
+                                            <GradientStop Color="#C5D0DC" Offset="1.0"/>
                                         </LinearGradientBrush>
                                     </Path.Fill>
                                 </Path>
-                                <!-- Soft shaded pom-pom -->
-                                <Ellipse Canvas.Left="19.5" Canvas.Top="7" Width="5.5" Height="5.5">
+                                <!-- Small crisp pom-pom at the tapered tip -->
+                                <Ellipse Canvas.Left="24.8" Canvas.Top="6.8" Width="5.6" Height="5.6">
                                     <Ellipse.Fill>
-                                        <RadialGradientBrush GradientOrigin="0.35,0.35" Center="0.5,0.5" RadiusX="0.55" RadiusY="0.55">
+                                        <RadialGradientBrush GradientOrigin="0.35,0.32" Center="0.5,0.5" RadiusX="0.56" RadiusY="0.56">
                                             <GradientStop Color="#FFFFFF" Offset="0.0"/>
-                                            <GradientStop Color="#D0DAE4" Offset="1.0"/>
+                                            <GradientStop Color="#EDF2F7" Offset="0.62"/>
+                                            <GradientStop Color="#C0CBD7" Offset="1.0"/>
                                         </RadialGradientBrush>
                                     </Ellipse.Fill>
                                 </Ellipse>
@@ -2800,18 +2809,24 @@
                         </Border>
                     </Grid>
 
-                    <!-- Live Bottleneck pill placed on its own row so it never overlaps GPU vendor or chart -->
+                    <!-- Live Bottleneck status line (flat colored dot + text, no chunky pill) -->
                     <Border x:Name="BdrBottleneckPill"
-                            CornerRadius="4"
-                            Padding="7,2"
-                            Margin="36,-2,0,4"
-                            BorderThickness="1"
+                            Background="Transparent"
+                            BorderThickness="0"
+                            Padding="0"
+                            Margin="36,0,0,4"
                             HorizontalAlignment="Left"
                             Visibility="Collapsed">
-                        <TextBlock x:Name="TxtBottleneckPill"
-                                   FontSize="10"
-                                   FontWeight="SemiBold"
-                                   VerticalAlignment="Center"/>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Ellipse x:Name="DotBottleneck"
+                                     Width="6" Height="6"
+                                     Margin="0,0,6,0"
+                                     VerticalAlignment="Center"/>
+                            <TextBlock x:Name="TxtBottleneckPill"
+                                       FontSize="10.5"
+                                       FontWeight="SemiBold"
+                                       VerticalAlignment="Center"/>
+                        </StackPanel>
                     </Border>
 
                     <!-- GPU health details, visible only when a View-tab readout is enabled. -->
