@@ -4004,7 +4004,7 @@ namespace CryoTray.Tests
                                     }
                                 }
 
-                                if (itemCount != 13 || sepCount != 1 || ramMenu.Items.Count != 6)
+                                if (itemCount != 13 || sepCount != 1 || ramMenu.Items.Count != 7)
                                 {
                                     throw new Exception($"Unexpected menu structure: toolsItems={itemCount}, toolsSep={sepCount}, ramItems={ramMenu.Items.Count}");
                                 }
@@ -4022,13 +4022,16 @@ namespace CryoTray.Tests
                                     ramMenu.Items[2] is not System.Windows.Controls.MenuItem standbyItem ||
                                     !standbyItem.IsCheckable ||
                                     !ReferenceEquals(standbyItem.Style, ramRowStyle) ||
-                                    ramMenu.Items[3] is not System.Windows.Controls.Separator ramSeparator ||
+                                    ramMenu.Items[3] is not System.Windows.Controls.MenuItem pauseBgTrimItem ||
+                                    !pauseBgTrimItem.IsCheckable ||
+                                    !ReferenceEquals(pauseBgTrimItem.Style, ramRowStyle) ||
+                                    ramMenu.Items[4] is not System.Windows.Controls.Separator ramSeparator ||
                                     !ReferenceEquals(ramSeparator.Style, sepStyle) ||
-                                    ramMenu.Items[4] is not System.Windows.Controls.MenuItem cleanupItem ||
+                                    ramMenu.Items[5] is not System.Windows.Controls.MenuItem cleanupItem ||
                                     cleanupItem.IsCheckable ||
                                     !ReferenceEquals(cleanupItem.Style, ramRowStyle) ||
                                     cleanupItem.Header is not System.Windows.Controls.Grid ||
-                                    ramMenu.Items[5] is not System.Windows.Controls.MenuItem startupItem ||
+                                    ramMenu.Items[6] is not System.Windows.Controls.MenuItem startupItem ||
                                     startupItem.IsCheckable ||
                                     !ReferenceEquals(startupItem.Style, ramRowStyle) ||
                                     startupItem.Header is not System.Windows.Controls.Grid)
