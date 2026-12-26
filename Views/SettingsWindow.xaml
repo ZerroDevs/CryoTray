@@ -2267,6 +2267,18 @@
                                        TextWrapping="Wrap"
                                        Margin="0,0,0,8"/>
 
+                            <ToggleButton x:Name="ChkAutoPauseBgTrimInGameReady"
+                                          Style="{StaticResource AutopilotToggleStyle}"
+                                          Content="{DynamicResource Settings_AutoPauseBgTrimGameReady}"
+                                          Checked="ChkAutoBgTrimDuringGames_Changed"
+                                          Unchecked="ChkAutoBgTrimDuringGames_Changed"
+                                          Margin="0,2,0,2"/>
+                            <TextBlock Text="{DynamicResource Settings_AutoPauseBgTrimGameReadyDesc}"
+                                       Foreground="{DynamicResource TextMutedBrush}"
+                                       FontSize="10.5"
+                                       TextWrapping="Wrap"
+                                       Margin="0,0,0,8"/>
+
                             <TextBlock Text="{DynamicResource Settings_BgTrimExclusions}"
                                        Foreground="{DynamicResource TextSecondaryBrush}"
                                        FontSize="11.5"

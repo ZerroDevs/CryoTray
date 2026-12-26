@@ -6174,6 +6174,7 @@ namespace CryoTray.Views
             RamScopeMenu.FlowDirection = FlowDirection;
             MenuRamFreeWorkingSets.IsChecked = settings.RamFreeWorkingSets;
             MenuRamClearStandby.IsChecked = settings.RamClearStandby;
+            MenuRamPauseBgTrim.IsChecked = StandbyPurgeService.Instance.IsSessionTrimPaused;
         }
 
         internal (BitmapSource ToolsMenu, BitmapSource RamMenu) RenderWpfContextMenusForTest()
@@ -6233,6 +6234,12 @@ namespace CryoTray.Views
             settings.RamClearStandby = MenuRamClearStandby.IsChecked;
             SettingsService.Instance.Save();
             UpdateMemoryTooltipFooter();
+        }
+
+        private void MenuRamPauseBgTrim_Click(object sender, RoutedEventArgs e)
+        {
+            StandbyPurgeService.Instance.SetSessionTrimPaused(MenuRamPauseBgTrim.IsChecked);
+            UpdateRamSubstatusAndTooltip(HardwareMonitorService.Instance.CurrentSnapshot.Memory);
         }
 
         private void OnRamOptimizingStateChanged(bool isOptimizing)
@@ -6656,7 +6663,9 @@ namespace CryoTray.Views
         private void UpdateRamSubstatusAndTooltip(MemoryBreakdown? mem)
         {
             var bgStatus = StandbyPurgeService.Instance.GetBackgroundTrimStatus();
-            string stateWord = LocalizationService.Get(bgStatus.Enabled ? "Common_On" : "Common_Off");
+            string stateWord = bgStatus.Paused
+                ? LocalizationService.Get("Common_Paused")
+                : LocalizationService.Get(bgStatus.Enabled ? "Common_On" : "Common_Off");
 
             if (TxtRamStandbySub != null)
             {

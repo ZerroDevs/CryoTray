@@ -2436,6 +2436,38 @@
                                                 </Grid>
                                             </MenuItem.Header>
                                         </MenuItem>
+                                        <MenuItem x:Name="MenuRamPauseBgTrim"
+                                                  Style="{StaticResource RamScopeMenuItemStyle}"
+                                                  IsCheckable="True"
+                                                  Click="MenuRamPauseBgTrim_Click"
+                                                  AutomationProperties.Name="{DynamicResource Ram_MenuPauseBgTrim}"
+                                                  AutomationProperties.HelpText="{DynamicResource Ram_MenuPauseBgTrim}">
+                                            <MenuItem.Header>
+                                                <Grid VerticalAlignment="Center">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <Ellipse Width="8" Height="8"
+                                                             Fill="#FBBF24"
+                                                             Margin="0,0,8,0"
+                                                             VerticalAlignment="Center"/>
+                                                    <TextBlock Grid.Column="1"
+                                                               Text="{DynamicResource Ram_MenuPauseBgTrimShort}"
+                                                               FontSize="12.5"
+                                                               FontWeight="SemiBold"
+                                                               Margin="0,0,12,0"
+                                                               VerticalAlignment="Center"/>
+                                                    <TextBlock Grid.Column="2"
+                                                               Text="{DynamicResource Ram_MenuPauseBgTrimBadge}"
+                                                               Foreground="{DynamicResource TextSecondaryBrush}"
+                                                               FontSize="11"
+                                                               HorizontalAlignment="Right"
+                                                               VerticalAlignment="Center"/>
+                                                </Grid>
+                                            </MenuItem.Header>
+                                        </MenuItem>
                                         <Separator Style="{StaticResource DarkMenuSeparatorStyle}"/>
                                         <MenuItem x:Name="MenuRamStorageCleanup"
                                                   Style="{StaticResource RamScopeMenuItemStyle}"

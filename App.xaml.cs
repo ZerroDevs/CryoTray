@@ -270,6 +270,8 @@ namespace CryoTray
             _trayManager.OnOpenDashboardRequested += ToggleDashboard;
             _trayManager.OnToggleCoolingRequested += () => PowerPlanService.Instance.ToggleCoolingMode();
             _trayManager.OnToggleGameReadyRequested += () => GameReadyService.Instance.Toggle();
+            _trayManager.OnTogglePauseBgTrimRequested += () => StandbyPurgeService.Instance.ToggleSessionTrimPaused();
+            StandbyPurgeService.Instance.SessionTrimPausedChanged += _ => _trayManager?.RefreshPauseBgTrimCheck();
             GameReadyService.Instance.StateChanged += OnGameReadyStateChanged;
             _trayManager.OnPowerProfileRequested += key =>
             {

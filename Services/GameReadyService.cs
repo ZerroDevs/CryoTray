@@ -17,6 +17,7 @@ namespace CryoTray.Services
 
         private readonly object _sync = new();
         private bool _isActive;
+        private bool _pausedTrimByGameReady;
         private string? _previousProfileKey;
 
         public event Action<bool>? StateChanged;
@@ -69,6 +70,11 @@ namespace CryoTray.Services
                     _isActive = true;
                     stateChanged = true;
                     switchTarget = ResolveTargetProfile(settings);
+                    if (settings.AutoPauseBgTrimInGameReady && !StandbyPurgeService.Instance.IsSessionTrimPaused)
+                    {
+                        _pausedTrimByGameReady = true;
+                        StandbyPurgeService.Instance.SetSessionTrimPaused(true);
+                    }
                 }
                 else
                 {
@@ -79,6 +85,11 @@ namespace CryoTray.Services
                         _previousProfileKey,
                         settings);
                     _previousProfileKey = null;
+                    if (_pausedTrimByGameReady)
+                    {
+                        _pausedTrimByGameReady = false;
+                        StandbyPurgeService.Instance.SetSessionTrimPaused(false);
+                    }
                 }
             }
 
@@ -168,6 +179,11 @@ namespace CryoTray.Services
                         SettingsService.Instance.Current);
                 }
                 _previousProfileKey = null;
+                if (_pausedTrimByGameReady)
+                {
+                    _pausedTrimByGameReady = false;
+                    StandbyPurgeService.Instance.SetSessionTrimPaused(false);
+                }
             }
 
             if (!wasActive)

@@ -27,15 +27,18 @@ namespace CryoTray.Views
         private double _peakGpu;
         private const int HistMax = 24;
 
-        // Live NET delta tracker
+        // Live NET/SSD background sampler (never blocks UI thread)
         private long _lastNetRx;
         private long _lastNetTx;
         private DateTime _lastNetTime = DateTime.MinValue;
-
-        // Optional lightweight SSD read/write counters
         private PerformanceCounter? _diskReadCounter;
         private PerformanceCounter? _diskWriteCounter;
         private bool _diskCountersInit;
+        private int _ioSampleInFlight;
+        private double _cachedNetRxBps;
+        private double _cachedNetTxBps;
+        private double _cachedDiskReadBps;
+        private double _cachedDiskWriteBps;
 
         public OverlayWindow()
         {
@@ -120,8 +123,12 @@ namespace CryoTray.Views
 
             if (string.Equals(pos, "Custom", StringComparison.OrdinalIgnoreCase) && s.OverlayLeft.HasValue && s.OverlayTop.HasValue)
             {
-                Left = Math.Max(wa.Left, Math.Min(s.OverlayLeft.Value, wa.Right - w));
-                Top = Math.Max(wa.Top, Math.Min(s.OverlayTop.Value, wa.Bottom - h));
+                double vLeft = SystemParameters.VirtualScreenLeft;
+                double vTop = SystemParameters.VirtualScreenTop;
+                double vRight = vLeft + SystemParameters.VirtualScreenWidth;
+                double vBottom = vTop + SystemParameters.VirtualScreenHeight;
+                Left = Math.Max(vLeft, Math.Min(s.OverlayLeft.Value, vRight - Math.Min(w, 80)));
+                Top = Math.Max(vTop, Math.Min(s.OverlayTop.Value, vBottom - Math.Min(h, 40)));
                 return;
             }
 
@@ -206,6 +213,20 @@ namespace CryoTray.Views
             TxtCmpCpu.Text = $"{Math.Round(cpuLoad)}% {ct}";
             TxtCmpRam.Text = $"{Math.Round(ramPct)}%";
             TxtCmpGpu.Text = $"{Math.Round(gpuLoad)}% {gt}";
+            if (snapshot.GpuVramSharedUsedMb.HasValue && snapshot.GpuVramSharedUsedMb.Value >= 1536.0)
+            {
+                double cmpShMb = snapshot.GpuVramSharedUsedMb.Value;
+                TxtCmpShared.Text = $"+{cmpShMb / 1024.0:0.0}G";
+                TxtCmpShared.Foreground = FrozenColorBrush(cmpShMb >= 2560.0
+                    ? Color.FromRgb(0xF8, 0x71, 0x71)
+                    : Color.FromRgb(0xFB, 0xBF, 0x24));
+                TxtCmpShared.Visibility = Visibility.Visible;
+            }
+            else
+            {
+                TxtCmpShared.Text = "";
+                TxtCmpShared.Visibility = Visibility.Collapsed;
+            }
             TxtCmpPill.Text = pillText;
             TxtCmpPill.Foreground = pillBrush;
             BdrCmpPill.BorderBrush = pillBrush;
@@ -247,9 +268,23 @@ namespace CryoTray.Views
             {
                 TxtDetVram.Text = "--";
             }
-            TxtDetShared.Text = snapshot.GpuVramSharedUsedMb.HasValue && snapshot.GpuVramSharedUsedMb.Value >= 64
-                ? $"+{Math.Round(snapshot.GpuVramSharedUsedMb.Value)}M"
-                : "";
+            if (snapshot.GpuVramSharedUsedMb.HasValue && snapshot.GpuVramSharedUsedMb.Value >= 64)
+            {
+                double shMb = snapshot.GpuVramSharedUsedMb.Value;
+                TxtDetShared.Text = shMb >= 1024.0
+                    ? $"+{shMb / 1024.0:0.0}G"
+                    : $"+{Math.Round(shMb)}M";
+                Color shCol = shMb >= 2560.0
+                    ? Color.FromRgb(0xF8, 0x71, 0x71)
+                    : shMb >= 1536.0
+                        ? Color.FromRgb(0xFB, 0xBF, 0x24)
+                        : Color.FromRgb(0x94, 0xA3, 0xB8);
+                TxtDetShared.Foreground = FrozenColorBrush(shCol);
+            }
+            else
+            {
+                TxtDetShared.Text = "";
+            }
 
             string gw = snapshot.GpuPowerWatts.HasValue ? $"{snapshot.GpuPowerWatts.Value}W" : "--W";
             string gclk = snapshot.GpuCoreClockMhz.HasValue ? $"{Math.Round(snapshot.GpuCoreClockMhz.Value)}MHz" : "--MHz";
@@ -271,19 +306,21 @@ namespace CryoTray.Views
                 ? "GPU"
                 : snapshot.GpuName.Replace("NVIDIA GeForce ", "");
 
-            // Live NET throughput
+            // Live NET/SSD throughput (cached — sampled off UI thread so opening never freezes)
+            if (s.OverlayShowNet || s.OverlayShowSsd)
+            {
+                ScheduleIoSample(s.OverlayShowNet, s.OverlayShowSsd);
+            }
             if (s.OverlayShowNet)
             {
-                var (dnBps, upBps) = ReadNetThroughput();
-                TxtDetNetDn.Text = $"DN {FormatRate(dnBps)}";
-                TxtDetNetUp.Text = $"UP {FormatRate(upBps)}";
+                TxtDetNetDn.Text = $"DN {FormatRate(System.Threading.Volatile.Read(ref _cachedNetRxBps))}";
+                TxtDetNetUp.Text = $"UP {FormatRate(System.Threading.Volatile.Read(ref _cachedNetTxBps))}";
             }
 
             // Live SSD throughput + free space
             if (s.OverlayShowSsd)
             {
-                var (rBps, wBps) = ReadDiskThroughput();
-                TxtDetSsdIo.Text = $"R {FormatRate(rBps)} | W {FormatRate(wBps)}";
+                TxtDetSsdIo.Text = $"R {FormatRate(System.Threading.Volatile.Read(ref _cachedDiskReadBps))} | W {FormatRate(System.Threading.Volatile.Read(ref _cachedDiskWriteBps))}";
                 var sb = new StringBuilder();
                 foreach (var d in snapshot.StorageDrives)
                 {
@@ -316,6 +353,39 @@ namespace CryoTray.Views
             {
                 DrawCoreBars(CnvDetCores, snapshot);
             }
+        }
+
+        private void ScheduleIoSample(bool wantNet, bool wantSsd)
+        {
+            if (_isClosing || System.Threading.Interlocked.CompareExchange(ref _ioSampleInFlight, 1, 0) != 0)
+            {
+                return;
+            }
+
+            _ = System.Threading.Tasks.Task.Run(() =>
+            {
+                try
+                {
+                    if (_isClosing) return;
+                    if (wantNet)
+                    {
+                        var (rx, tx) = ReadNetThroughput();
+                        System.Threading.Volatile.Write(ref _cachedNetRxBps, rx);
+                        System.Threading.Volatile.Write(ref _cachedNetTxBps, tx);
+                    }
+                    if (wantSsd && !_isClosing)
+                    {
+                        var (r, w) = ReadDiskThroughput();
+                        System.Threading.Volatile.Write(ref _cachedDiskReadBps, r);
+                        System.Threading.Volatile.Write(ref _cachedDiskWriteBps, w);
+                    }
+                }
+                catch { }
+                finally
+                {
+                    System.Threading.Volatile.Write(ref _ioSampleInFlight, 0);
+                }
+            });
         }
 
         private (double rxBps, double txBps) ReadNetThroughput()

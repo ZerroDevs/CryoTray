@@ -59,6 +59,13 @@ CryoTray does not control fans or voltages. Cooling Mode changes Windows process
 | Network use | GitHub Releases update checks and downloads only |
 | License | Apache License 2.0 |
 
+## What's New in v0.0.127
+- **Game-Safe Trim & Adaptive Cooldown**: Skips the active foreground game PID during **Game Ready** / **Autopilot** and enforces a **5–10 minute** in-game cooldown (bypassed only below `1.25 GB` free RAM).
+- **Pause BG Trim Controls**: Live session toggle added to both the **RAM dropdown** and **Tray right-click menu**, plus an optional (off-by-default) **`Auto-pause BG Trim while Game Ready is ON`** setting.
+- **Instant Non-Blocking Overlay**: Moved **SSD/NET** polling off the UI thread so opening the Overlay never stalls.
+- **Multi-Monitor Overlay Dragging**: Clamps `Custom` positions to the full **Virtual Desktop** instead of the primary monitor only.
+- **Shared VRAM Spillover Telemetry**: Dynamic amber/red **`+X.XG`** indicator in **Detailed (Pro)**, smart threshold alert (`>= 1.5 GB`) in **Compact Bar**, and **`SharedPeak`** logging in **Game Session History**.
+
 ## What's New in v0.0.126
 - **Global App Border Toggle (`Settings → View`)**: Live toggle (`ShowAppBorder`) to hide outer window frames across all 14 windows, the Overlay, and the Compare modal via `WindowFrameBorderBrush` without hiding icons or header text.
 - **Main Dashboard Visual Polish**: Reordered PCB hero traces cleanly behind masked chip boxes, seated the `1 min ⌄` timeframe dropdown flush with a seamlessly merged popup (`VerticalOffset="-1"`, `CornerRadius="0,0,4,4"`), snapped the mini Santa hat snugly onto the fan ring arc, and replaced the bottleneck pill with a flat colored dot + label (`● RAM Paging`).

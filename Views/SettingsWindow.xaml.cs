@@ -330,6 +330,10 @@ namespace CryoTray.Views
                         (ChkAutoBgTrimDuringGames.IsChecked == true) != s.AutoBackgroundTrimDuringGamesEnabled)
                     {
                         ChkAutoBgTrimDuringGames.IsChecked = s.AutoBackgroundTrimDuringGamesEnabled;
+                if (ChkAutoPauseBgTrimInGameReady != null)
+                {
+                    ChkAutoPauseBgTrimInGameReady.IsChecked = s.AutoPauseBgTrimInGameReady;
+                }
                     }
                     if (CmbTimerMode != null)
                     {
@@ -640,6 +644,10 @@ namespace CryoTray.Views
             if (ChkAutoBgTrimDuringGames != null)
             {
                 ChkAutoBgTrimDuringGames.IsChecked = s.AutoBackgroundTrimDuringGamesEnabled;
+                if (ChkAutoPauseBgTrimInGameReady != null)
+                {
+                    ChkAutoPauseBgTrimInGameReady.IsChecked = s.AutoPauseBgTrimInGameReady;
+                }
             }
             if (ChkAutoProtectLauncherVoice != null)
             {
@@ -3206,6 +3214,10 @@ namespace CryoTray.Views
             if (ChkAutoBgTrimDuringGames != null)
             {
                 s.AutoBackgroundTrimDuringGamesEnabled = ChkAutoBgTrimDuringGames.IsChecked == true;
+            }
+            if (ChkAutoPauseBgTrimInGameReady != null)
+            {
+                s.AutoPauseBgTrimInGameReady = ChkAutoPauseBgTrimInGameReady.IsChecked == true;
             }
             if (ChkAutoProtectLauncherVoice != null)
             {

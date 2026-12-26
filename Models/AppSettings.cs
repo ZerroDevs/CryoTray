@@ -197,6 +197,7 @@ namespace CryoTray.Models
 
         // Background app working-set trim during active games (excludes game, Game Mode / Autopilot apps, and critical OS/audio/display processes)
         public bool AutoBackgroundTrimDuringGamesEnabled { get; set; } = true;
+        public bool AutoPauseBgTrimInGameReady { get; set; } = false;
         public bool AutoGameSuiteActive { get; set; } = false;
         public AutoGameSuiteSnapshot? AutoGameSuiteBackup { get; set; }
         public bool AutoProtectGameLauncherAndVoice { get; set; } = false;

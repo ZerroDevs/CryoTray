@@ -129,6 +129,12 @@
     <sys:String x:Key="Ram_MenuClearStandby">Clear Standby RAM (Purge Standby Cache)</sys:String>
     <sys:String x:Key="Ram_MenuClearStandbyShort">Clear standby RAM</sys:String>
     <sys:String x:Key="Ram_MenuClearStandbyBadge">Standby list</sys:String>
+    <sys:String x:Key="Ram_MenuPauseBgTrim">Pause BG Trim (This Session)</sys:String>
+    <sys:String x:Key="Ram_MenuPauseBgTrimShort">Pause BG trim</sys:String>
+    <sys:String x:Key="Ram_MenuPauseBgTrimBadge">Session</sys:String>
+    <sys:String x:Key="Common_Paused">Paused</sys:String>
+    <sys:String x:Key="Settings_AutoPauseBgTrimGameReady">Auto-pause BG Trim while Game Ready is ON</sys:String>
+    <sys:String x:Key="Settings_AutoPauseBgTrimGameReadyDesc">Automatically pauses background RAM cleanup and Standby purge during Game Ready sessions (recommended for 8 GB VRAM cards). Off by default.</sys:String>
     <sys:String x:Key="Ram_StorageCleanup">Storage &amp; Cache Cleanup...</sys:String>
     <sys:String x:Key="Ram_StorageCleanupBadge">Utility</sys:String>
     <sys:String x:Key="StorageCleanup_Title">Storage &amp; Cache Cleanup</sys:String>

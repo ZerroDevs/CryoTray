@@ -129,6 +129,12 @@
     <sys:String x:Key="Ram_MenuClearStandby">مسح ذاكرة الاستعداد المؤقتة</sys:String>
     <sys:String x:Key="Ram_MenuClearStandbyShort">مسح ذاكرة الاستعداد</sys:String>
     <sys:String x:Key="Ram_MenuClearStandbyBadge">قائمة الاستعداد</sys:String>
+    <sys:String x:Key="Ram_MenuPauseBgTrim">إيقاف تنظيف الخلفية مؤقتاً (هذه الجلسة)</sys:String>
+    <sys:String x:Key="Ram_MenuPauseBgTrimShort">إيقاف تنظيف الخلفية</sys:String>
+    <sys:String x:Key="Ram_MenuPauseBgTrimBadge">مؤقت</sys:String>
+    <sys:String x:Key="Common_Paused">متوقف</sys:String>
+    <sys:String x:Key="Settings_AutoPauseBgTrimGameReady">إيقاف تنظيف الخلفية تلقائياً أثناء Game Ready</sys:String>
+    <sys:String x:Key="Settings_AutoPauseBgTrimGameReadyDesc">يوقف تنظيف الرام ومسح الـ Standby تلقائياً طوال جلسة Game Ready ويعيده فور إيقافها (مفيد لكروت 8 GB VRAM). مغلق افتراضياً.</sys:String>
     <sys:String x:Key="Ram_StorageCleanup">تنظيف الملفات المؤقتة والكاش...</sys:String>
     <sys:String x:Key="Ram_StorageCleanupBadge">أداة</sys:String>
     <sys:String x:Key="StorageCleanup_Title">تنظيف الملفات المؤقتة والكاش</sys:String>

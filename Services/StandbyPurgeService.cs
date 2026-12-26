@@ -19,7 +19,8 @@ namespace CryoTray.Services
         string ActiveGameProcess,
         DateTime? LastAttemptUtc,
         int LastTrimmedCount,
-        ulong LastFreedBytes);
+        ulong LastFreedBytes,
+        bool Paused = false);
 
     /// <summary>
     /// Opt-in standby-list-only cleanup and background-app working-set trim during active games.
@@ -41,6 +42,8 @@ namespace CryoTray.Services
         private const double CriticalFreeRamCeilingMb = 1536.0;
         private const double InGameAutoPurgeFreeCeilingMb = 768.0;
         private const double InGameAutoPurgeMinStandbyMb = 2048.0;
+        private const int InGameMinCooldownMinutes = 5;
+        private const double InGameCriticalBypassFreeMb = 1280.0;
         private const double HighVramBufferMb = 512.0;
         private const double HighVramRatioThreshold = 0.90;
         private const ulong EmergencyDropBytes = 500UL * 1024UL * 1024UL;
@@ -147,6 +150,7 @@ namespace CryoTray.Services
         private ulong _lastBgTrimFreedBytes;
         private int _consecutiveLowBgTrims;
         private bool _wasAutopilotActive;
+        private bool _sessionTrimPaused;
         private int _warmTrimPending;
         private ulong _lastSampleFreeBytes;
         private DateTime? _lastEmergencyTrimUtc;
@@ -165,8 +169,47 @@ namespace CryoTray.Services
         public ulong TotalBgTrimTrimmedWsBytes { get { lock (_statusSync) { return _totalBgTrimTrimmedWsBytes; } } }
         public long TotalAutoPurgeCount => Interlocked.Read(ref _totalAutoPurgeCount);
         public ulong TotalAutoPurgeFreedBytes { get { lock (_statusSync) { return _totalAutoPurgeFreedBytes; } } }
+        public bool IsSessionTrimPaused { get { lock (_statusSync) { return _sessionTrimPaused; } } }
 
         public event Action? StatusChanged;
+        public event Action<bool>? SessionTrimPausedChanged;
+
+        public void SetSessionTrimPaused(bool paused)
+        {
+            bool changed;
+            lock (_statusSync)
+            {
+                changed = _sessionTrimPaused != paused;
+                _sessionTrimPaused = paused;
+            }
+
+            if (changed)
+            {
+                SessionTrimPausedChanged?.Invoke(paused);
+                RaiseStatusChanged();
+            }
+        }
+
+        public void ToggleSessionTrimPaused() => SetSessionTrimPaused(!IsSessionTrimPaused);
+
+        internal static uint GetForegroundProcessId()
+        {
+            try
+            {
+                IntPtr hwnd = NativeMethods.GetForegroundWindow();
+                if (hwnd == IntPtr.Zero)
+                {
+                    return 0;
+                }
+
+                NativeMethods.GetWindowThreadProcessId(hwnd, out uint pid);
+                return pid;
+            }
+            catch
+            {
+                return 0;
+            }
+        }
 
         internal bool IsTimerRunningForTest => _timer != null;
 
@@ -194,11 +237,12 @@ namespace CryoTray.Services
             {
                 return new BackgroundTrimStatus(
                     SettingsService.Instance.Current.AutoBackgroundTrimDuringGamesEnabled,
-                    ap.IsActive,
+                    ap.IsActive || GameReadyService.Instance.IsActive,
                     ap.ProcessName,
                     _lastBgTrimUtc,
                     _lastBgTrimCount,
-                    _lastBgTrimFreedBytes);
+                    _lastBgTrimFreedBytes,
+                    _sessionTrimPaused);
             }
         }
 
@@ -501,7 +545,8 @@ namespace CryoTray.Services
 
         private bool EvaluateBackgroundTrim(AppSettings settings, AutopilotState apState, DateTime now)
         {
-            if (!apState.IsActive)
+            bool isGaming = apState.IsActive || GameReadyService.Instance.IsActive;
+            if (!isGaming || IsSessionTrimPaused)
             {
                 Volatile.Write(ref _warmTrimPending, 0);
                 return false;
@@ -580,11 +625,19 @@ namespace CryoTray.Services
             int effectiveCooldown = lowYieldStreak >= 2
                 ? Math.Clamp(baseCooldown * 2, 1, 60)
                 : baseCooldown;
+            if (isGaming)
+            {
+                int inGameFloor = lowYieldStreak >= 2
+                    ? InGameMinCooldownMinutes * 2
+                    : InGameMinCooldownMinutes;
+                effectiveCooldown = Math.Max(effectiveCooldown, inGameFloor);
+            }
 
-            if (!isWarmTrim && !emergencyDue &&
+            bool criticalBypass = hasBefore && freeMb < InGameCriticalBypassFreeMb;
+            if (!isWarmTrim && !emergencyDue && !criticalBypass &&
                 !ShouldTrimBackgroundApps(
                     settings.AutoBackgroundTrimDuringGamesEnabled,
-                    apState.IsActive,
+                    isGaming,
                     now,
                     lastBg,
                     effectiveCooldown))
@@ -609,6 +662,7 @@ namespace CryoTray.Services
             PopulateProtectedProcessSet(_protectedSetCache, settings, apState);
             var protectedSet = _protectedSetCache;
             int selfPid = Environment.ProcessId;
+            uint foregroundPid = isGaming ? GetForegroundProcessId() : 0;
             int trimmedCount = 0;
             ulong totalReclaimedWsBytes = 0;
 
@@ -616,7 +670,7 @@ namespace CryoTray.Services
             foreach (var kv in processes)
             {
                 uint pid = kv.Key;
-                if (pid <= 4 || pid == (uint)selfPid)
+                if (pid <= 4 || pid == (uint)selfPid || (foregroundPid > 0 && pid == foregroundPid))
                 {
                     continue;
                 }
@@ -753,7 +807,7 @@ namespace CryoTray.Services
                     EvaluateBackgroundTrim(settings, apState, now);
                 }
 
-                if (!settings.AutoStandbyPurgeEnabled)
+                if (!settings.AutoStandbyPurgeEnabled || IsSessionTrimPaused)
                 {
                     return;
                 }

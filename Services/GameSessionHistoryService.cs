@@ -17,6 +17,7 @@ namespace CryoTray.Services
         public double MaxCpuTempC { get; set; }
         public double AvgGpuTempC { get; set; }
         public double MaxGpuTempC { get; set; }
+        public double MaxSharedVramMb { get; set; }
         public ulong MinFreeRamBytes { get; set; }
         public ulong RamFreedBytes { get; set; }
         public long CleanupCount { get; set; }
@@ -70,6 +71,7 @@ namespace CryoTray.Services
         private double _gpuTempSum;
         private int _gpuTempCount;
         private double _gpuTempMax;
+        private double _sharedVramMaxMb;
 
         public event Action? Changed;
 
@@ -101,6 +103,7 @@ namespace CryoTray.Services
                 _gpuTempSum = 0;
                 _gpuTempCount = 0;
                 _gpuTempMax = 0;
+                _sharedVramMaxMb = 0;
                 if (!_tracking)
                 {
                     _tracking = true;
@@ -138,6 +141,7 @@ namespace CryoTray.Services
                         MaxCpuTempC = Math.Round(_cpuTempMax, 1),
                         AvgGpuTempC = _gpuTempCount > 0 ? Math.Round(_gpuTempSum / _gpuTempCount, 1) : 0,
                         MaxGpuTempC = Math.Round(_gpuTempMax, 1),
+                        MaxSharedVramMb = Math.Round(_sharedVramMaxMb, 0),
                         MinFreeRamBytes = minFreeRamBytes,
                         RamFreedBytes = ramFreedBytes,
                         CleanupCount = cleanupCount
@@ -228,8 +232,13 @@ namespace CryoTray.Services
                 : "--";
             string freed = MemoryTelemetryService.FormatBytes(s.RamFreedBytes);
             string dur = s.DurationMinutes.ToString("0.0", CultureInfo.InvariantCulture);
+            string shared = s.MaxSharedVramMb >= 64
+                ? (s.MaxSharedVramMb >= 1024
+                    ? $" | SharedPeak {s.MaxSharedVramMb / 1024.0:0.0}G"
+                    : $" | SharedPeak {Math.Round(s.MaxSharedVramMb)}M")
+                : "";
 
-            return $"• {s.GameName} · {dur}m | {cpu} | {gpu} | MinFree {minFree} | Freed {freed} ({s.CleanupCount}x)";
+            return $"• {s.GameName} · {dur}m | {cpu} | {gpu} | MinFree {minFree} | Freed {freed} ({s.CleanupCount}x){shared}";
         }
 
         public string FormatRecentSummary()
@@ -283,6 +292,11 @@ namespace CryoTray.Services
                     {
                         _gpuTempMax = t;
                     }
+                }
+
+                if (snap.GpuVramSharedUsedMb.HasValue && double.IsFinite(snap.GpuVramSharedUsedMb.Value) && snap.GpuVramSharedUsedMb.Value > _sharedVramMaxMb)
+                {
+                    _sharedVramMaxMb = snap.GpuVramSharedUsedMb.Value;
                 }
             }
         }

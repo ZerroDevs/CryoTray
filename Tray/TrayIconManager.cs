@@ -74,6 +74,7 @@ namespace CryoTray.Tray
         private MenuItem? _itemKeepAwakeStop;
         private MenuItem? _itemKeepAwakeDisplayOff;
         private MenuItem? _itemGameReady;
+        private MenuItem? _itemPauseBgTrim;
         private MenuItem? _itemAutoGame;
         private MenuItem? _itemDownloadTimer;
         private MenuItem? _itemStress;
@@ -169,6 +170,7 @@ namespace CryoTray.Tray
         public event Action? OnOpenDashboardRequested;
         public event Action? OnToggleCoolingRequested;
         public event Action? OnToggleGameReadyRequested;
+        public event Action? OnTogglePauseBgTrimRequested;
         public event Action<string>? OnPowerProfileRequested;
         public event Action<TimeSpan>? OnPauseCoolingRequested;
         public event Action? OnCancelCoolingPauseRequested;
@@ -454,6 +456,7 @@ namespace CryoTray.Tray
             _itemKeepAwake.Items.Add(_itemKeepAwakeDisplayOff);
 
             _itemGameReady = CreateMenuItem("Game Ready Mode", () => OnToggleGameReadyRequested?.Invoke(), isCheckable: true);
+            _itemPauseBgTrim = CreateMenuItem("Pause BG Trim", () => OnTogglePauseBgTrimRequested?.Invoke(), isCheckable: true);
             _itemAutoGame = CreateMenuItem("Auto Boost", () =>
             {
                 AutopilotService.ToggleAutoGameSuite();
@@ -476,6 +479,7 @@ namespace CryoTray.Tray
             menu.Items.Add(_itemCooling);
             menu.Items.Add(_itemGameReady);
             menu.Items.Add(_itemAutoGame);
+            menu.Items.Add(_itemPauseBgTrim);
             menu.Items.Add(_itemPowerProfiles);
             menu.Items.Add(_itemPauseCooling);
             menu.Items.Add(_itemKeepAwake);
@@ -580,6 +584,11 @@ namespace CryoTray.Tray
             {
                 _itemGameReady.IsChecked = GameReadyService.Instance.IsActive;
             }
+            if (_itemPauseBgTrim != null)
+            {
+                _itemPauseBgTrim.Header = LocalizationService.Get("Ram_MenuPauseBgTrimShort");
+                _itemPauseBgTrim.IsChecked = StandbyPurgeService.Instance.IsSessionTrimPaused;
+            }
             if (_itemAutoGame != null)
             {
                 _itemAutoGame.IsChecked = s.AutoGameSuiteActive;
@@ -652,6 +661,17 @@ namespace CryoTray.Tray
             });
         }
 
+        public void RefreshPauseBgTrimCheck()
+        {
+            Dispatch(() =>
+            {
+                if (_itemPauseBgTrim != null)
+                {
+                    _itemPauseBgTrim.IsChecked = StandbyPurgeService.Instance.IsSessionTrimPaused;
+                }
+            });
+        }
+
         public void ApplyLanguage()
         {
             if (_disposed)
@@ -679,6 +699,11 @@ namespace CryoTray.Tray
                 {
                     _itemGameReady.Header = LocalizationService.Get("Tray_GameReady");
                     _itemGameReady.IsChecked = GameReadyService.Instance.IsActive;
+                }
+                if (_itemPauseBgTrim != null)
+                {
+                    _itemPauseBgTrim.Header = LocalizationService.Get("Ram_MenuPauseBgTrimShort");
+                    _itemPauseBgTrim.IsChecked = StandbyPurgeService.Instance.IsSessionTrimPaused;
                 }
                 if (_itemAutoGame != null)
                 {
