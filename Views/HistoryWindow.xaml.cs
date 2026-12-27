@@ -640,6 +640,8 @@ namespace CryoTray.Views
             double bFreedGb = b.RamFreedBytes / (1024.0 * 1024.0 * 1024.0);
             AddRow("Net Free Gained", $"{aFreedGb:0.00} GB", $"{bFreedGb:0.00} GB", aFreedGb - bFreedGb, lowerIsBetter: false);
             AddRow("Cleanups", $"{a.CleanupCount}", $"{b.CleanupCount}", a.CleanupCount - b.CleanupCount, lowerIsBetter: true);
+            AddRow("Skipped (low yield)", $"{a.SkippedTrimCount}", $"{b.SkippedTrimCount}", a.SkippedTrimCount - b.SkippedTrimCount, lowerIsBetter: false);
+            AddRow("Peak Shared VRAM", $"{a.MaxSharedVramMb:0} MB", $"{b.MaxSharedVramMb:0} MB", a.MaxSharedVramMb - b.MaxSharedVramMb, lowerIsBetter: true);
             stack.Children.Add(tableCard);
 
             var footer = new StackPanel

@@ -21,6 +21,7 @@ namespace CryoTray.Services
         public ulong MinFreeRamBytes { get; set; }
         public ulong RamFreedBytes { get; set; }
         public long CleanupCount { get; set; }
+        public long SkippedTrimCount { get; set; }
     }
 
     /// <summary>
@@ -117,7 +118,21 @@ namespace CryoTray.Services
             }
         }
 
+        public double CurrentPeakSharedVramMb
+        {
+            get
+            {
+                lock (_lock)
+                {
+                    return _sharedVramMaxMb;
+                }
+            }
+        }
+
         public void EndSession(double durationMinutes, ulong minFreeRamBytes, ulong ramFreedBytes, long cleanupCount)
+            => EndSession(durationMinutes, minFreeRamBytes, ramFreedBytes, cleanupCount, 0);
+
+        public void EndSession(double durationMinutes, ulong minFreeRamBytes, ulong ramFreedBytes, long cleanupCount, long skippedTrimCount)
         {
             bool unsubscribe = false;
             GameSessionRecord? record = null;
@@ -144,7 +159,8 @@ namespace CryoTray.Services
                         MaxSharedVramMb = Math.Round(_sharedVramMaxMb, 0),
                         MinFreeRamBytes = minFreeRamBytes,
                         RamFreedBytes = ramFreedBytes,
-                        CleanupCount = cleanupCount
+                        CleanupCount = cleanupCount,
+                        SkippedTrimCount = skippedTrimCount
                     };
 
                     int limit = CurrentMaxSessions;
@@ -238,7 +254,8 @@ namespace CryoTray.Services
                     : $" | SharedPeak {Math.Round(s.MaxSharedVramMb)}M")
                 : "";
 
-            return $"• {s.GameName} · {dur}m | {cpu} | {gpu} | MinFree {minFree} | Freed {freed} ({s.CleanupCount}x){shared}";
+            string skipText = s.SkippedTrimCount > 0 ? $" / {s.SkippedTrimCount} skip" : "";
+            return $"• {s.GameName} · {dur}m | {cpu} | {gpu} | MinAvail {minFree} | Freed {freed} ({s.CleanupCount}x{skipText}){shared}";
         }
 
         public string FormatRecentSummary()

@@ -227,6 +227,51 @@ namespace CryoTray.Views
                 TxtCmpShared.Text = "";
                 TxtCmpShared.Visibility = Visibility.Collapsed;
             }
+            bool trimStorm = StandbyPurgeService.Instance.IsTrimStormActive;
+            double availMb = double.IsFinite(snapshot.RamTotalGb) && double.IsFinite(snapshot.RamUsedGb)
+                ? Math.Max(0.0, (snapshot.RamTotalGb - snapshot.RamUsedGb) * 1024.0)
+                : double.NaN;
+            if (trimStorm)
+            {
+                TxtCmpRamAlert.Text = "TRIM!";
+                TxtCmpRamAlert.Foreground = FrozenColorBrush(Color.FromRgb(0xF8, 0x71, 0x71));
+                TxtCmpRamAlert.Visibility = Visibility.Visible;
+            }
+            else if (double.IsFinite(availMb) && availMb < 1536.0)
+            {
+                TxtCmpRamAlert.Text = $"AVAIL {availMb / 1024.0:0.0}G";
+                TxtCmpRamAlert.Foreground = FrozenColorBrush(availMb < 1024.0
+                    ? Color.FromRgb(0xF8, 0x71, 0x71)
+                    : Color.FromRgb(0xFB, 0xBF, 0x24));
+                TxtCmpRamAlert.Visibility = Visibility.Visible;
+            }
+            else
+            {
+                TxtCmpRamAlert.Text = "";
+                TxtCmpRamAlert.Visibility = Visibility.Collapsed;
+            }
+            if (MemoryTelemetryService.TryReadBreakdown(out var memBd) && memBd.CommitLimitBytes > 0)
+            {
+                double commitPct = (memBd.CommittedBytes / (double)memBd.CommitLimitBytes) * 100.0;
+                if (commitPct >= 85.0)
+                {
+                    TxtCmpCommit.Text = $"PF {Math.Round(commitPct)}%";
+                    TxtCmpCommit.Foreground = FrozenColorBrush(commitPct >= 92.0
+                        ? Color.FromRgb(0xF8, 0x71, 0x71)
+                        : Color.FromRgb(0xFB, 0xBF, 0x24));
+                    TxtCmpCommit.Visibility = Visibility.Visible;
+                }
+                else
+                {
+                    TxtCmpCommit.Text = "";
+                    TxtCmpCommit.Visibility = Visibility.Collapsed;
+                }
+            }
+            else
+            {
+                TxtCmpCommit.Text = "";
+                TxtCmpCommit.Visibility = Visibility.Collapsed;
+            }
             TxtCmpPill.Text = pillText;
             TxtCmpPill.Foreground = pillBrush;
             BdrCmpPill.BorderBrush = pillBrush;
@@ -334,13 +379,35 @@ namespace CryoTray.Views
                 TxtDetDisks.Text = sb.ToString();
             }
 
-            // Live CryoTray freed RAM
+            // Live CryoTray freed RAM + Trim Guard status
             if (s.OverlayShowFreed)
             {
-                ulong freed = StandbyPurgeService.Instance.TotalAutoPurgeFreedBytes;
-                TxtDetFreed.Text = freed > 0
-                    ? $"CryoTray: +{FormatBytes(freed)} freed"
-                    : "CryoTray: monitoring";
+                var purgeSvc = StandbyPurgeService.Instance;
+                var trimStatus = purgeSvc.GetBackgroundTrimStatus();
+                if (trimStatus.Paused)
+                {
+                    TxtDetFreed.Text = "Trim: Paused";
+                }
+                else if (trimStatus.AutopilotActive)
+                {
+                    int backoff = purgeSvc.CurrentInGameBackoffSeconds;
+                    long skipped = purgeSvc.SessionSkippedLowYieldTrims;
+                    if (backoff > 90 || skipped > 0)
+                    {
+                        TxtDetFreed.Text = $"Trim: Backoff {backoff}s · {skipped} skip";
+                    }
+                    else
+                    {
+                        TxtDetFreed.Text = $"Trim: Active · {backoff}s";
+                    }
+                }
+                else
+                {
+                    ulong freed = purgeSvc.TotalAutoPurgeFreedBytes;
+                    TxtDetFreed.Text = freed > 0
+                        ? $"CryoTray: +{FormatBytes(freed)} freed"
+                        : "CryoTray: monitoring";
+                }
             }
 
             TxtDetPill.Text = pillText;

@@ -103,6 +103,7 @@ namespace CryoTray.Tests
             allPassed &= TestHistoryHealthWatchPresetsAndCliContracts();
             allPassed &= TestPerformanceOptimizationContracts();
             allPassed &= TestStandbyPurgeBackgroundTrim();
+            allPassed &= TestInGameHardCooldownAndBackoff();
             allPassed &= FollowUpVerificationTests.RunNonElevatedChecks();
 
             Console.WriteLine("==================================================");
@@ -189,6 +190,7 @@ namespace CryoTray.Tests
             allPassed &= TestHistoryHealthWatchPresetsAndCliContracts();
             allPassed &= TestPerformanceOptimizationContracts();
             allPassed &= TestStandbyPurgeBackgroundTrim();
+            allPassed &= TestInGameHardCooldownAndBackoff();
             allPassed &= FollowUpVerificationTests.RunNonElevatedChecks();
             allPassed &= UpdateVerificationTests.RunNonElevatedChecks();
 
@@ -8104,6 +8106,48 @@ namespace CryoTray.Tests
                     whatsNewBullets.Contains("verification suite", StringComparison.OrdinalIgnoreCase))
                 {
                     throw new Exception($"Dynamic What's New bullets invalid: {whatsNewBullets}");
+                }
+
+                Console.WriteLine("PASSED");
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"FAILED: {ex.Message}");
+                return false;
+            }
+        }
+
+        private static bool TestInGameHardCooldownAndBackoff()
+        {
+            Console.Write("[TEST] In-game hard cooldown & yield backoff... ");
+            try
+            {
+                int s1 = StandbyPurgeService.ComputeNextInGameCooldownSeconds(90, 10UL * 1024UL * 1024UL);
+                int s2 = StandbyPurgeService.ComputeNextInGameCooldownSeconds(s1, 4UL * 1024UL * 1024UL);
+                int s3 = StandbyPurgeService.ComputeNextInGameCooldownSeconds(s2, 0);
+                int reset = StandbyPurgeService.ComputeNextInGameCooldownSeconds(s3, 160UL * 1024UL * 1024UL);
+                if (s1 != 180 || s2 != 300 || s3 != 300 || reset != 90)
+                {
+                    throw new Exception($"Unexpected backoff progression: {s1}, {s2}, {s3}, reset={reset}");
+                }
+
+                DateTime now = new DateTime(2026, 12, 27, 20, 0, 0, DateTimeKind.Utc);
+                if (!StandbyPurgeService.IsInGameHardFloorMet(now, null, 90))
+                {
+                    throw new Exception("First trim with null timestamp should be allowed.");
+                }
+                if (StandbyPurgeService.IsInGameHardFloorMet(now, now.AddSeconds(-89), 90))
+                {
+                    throw new Exception("Trim at 89s should be blocked by 90s hard floor.");
+                }
+                if (!StandbyPurgeService.IsInGameHardFloorMet(now, now.AddSeconds(-90), 90))
+                {
+                    throw new Exception("Trim at 90s should be allowed.");
+                }
+                if (StandbyPurgeService.IsInGameHardFloorMet(now, now.AddSeconds(-150), 180))
+                {
+                    throw new Exception("Trim at 150s should be blocked by 180s backoff floor.");
                 }
 
                 Console.WriteLine("PASSED");

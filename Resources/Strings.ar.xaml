@@ -1020,7 +1020,7 @@ https://github.com/ZerroDevs/CryoTray</sys:String>
     <sys:String x:Key="Settings_AutoPurgeStatusFailed">فشل آخر تفريغ تلقائي · تحقق من صلاحيات المسؤول.</sys:String>
     <sys:String x:Key="Activity_AutoPurgeCompleted">تم التفريغ التلقائي لكاش Standby وتحرير {0}.</sys:String>
     <sys:String x:Key="Activity_BackgroundTrimCompleted">قلّم تنظيف الخلفية {0} تطبيقات وحرّر {1}.</sys:String>
-    <sys:String x:Key="Activity_RamSessionSummary">ملخص رام الجلسة لـ {0}: {1} تنظيفات، تم تحرير {2} خلال {3} دقيقة (أقل رام فاضية {4}).</sys:String>
+    <sys:String x:Key="Activity_RamSessionSummary">ملخص رام الجلسة لـ {0}: {1} تنظيفات، {5} متخطاة (منخفضة العائد)، تم تحرير {2} خلال {3} دقيقة (أقل رام متاحة {4}، أعلى Shared VRAM {6}).</sys:String>
     <sys:String x:Key="History_ScorecardTitle">بطاقة ما بعد اللعبة</sys:String>
     <sys:String x:Key="History_ScorecardCopy">نسخ</sys:String>
     <sys:String x:Key="History_ScorecardCopied">تم نسخ بطاقة الجلسة إلى الحافظة.</sys:String>

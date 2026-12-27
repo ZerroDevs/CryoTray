@@ -1020,7 +1020,7 @@ Cooling Mode on</sys:String>
     <sys:String x:Key="Settings_AutoPurgeStatusFailed">Last auto-purge failed · check administrator permissions.</sys:String>
     <sys:String x:Key="Activity_AutoPurgeCompleted">Automatic standby purge freed {0}.</sys:String>
     <sys:String x:Key="Activity_BackgroundTrimCompleted">Background game trim trimmed {0} apps and freed {1}.</sys:String>
-    <sys:String x:Key="Activity_RamSessionSummary">RAM session summary for {0}: {1} cleanups, {2} freed in {3} min (min free {4}).</sys:String>
+    <sys:String x:Key="Activity_RamSessionSummary">RAM session summary for {0}: {1} trimmed, {5} skipped (low yield), {2} freed in {3} min (min avail {4}, peak shared {6}).</sys:String>
     <sys:String x:Key="History_ScorecardTitle">POST-GAME SCORECARD</sys:String>
     <sys:String x:Key="History_ScorecardCopy">Copy</sys:String>
     <sys:String x:Key="History_ScorecardCopied">Scorecard copied to clipboard.</sys:String>
